@@ -33,6 +33,7 @@
 #include "network/Session.hpp"
 #include "machgui/menus_helper.hpp"
 #include "render/Font.hpp"
+#include "gui/Manager.hpp"
 
 #include <stdarg.h>
 
@@ -187,8 +188,7 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     if (! pStartupScreens_->startupData()->isHost())
     {
         pOKBtn->setEnabled(false);
-        pOKBtn->hasFocus(false);
-        pCancelBtn->hasFocus(true);
+        GuiManager::instance().setFocus(pCancelBtn);
     }
 
     // Scenario description

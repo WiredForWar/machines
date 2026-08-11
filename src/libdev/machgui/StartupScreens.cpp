@@ -3479,7 +3479,7 @@ bool MachGuiStartupScreens::doHandleFocusNavigation(const GuiKeyEvent& e)
         || e.key() == Device::KeyCode::LEFT_ARROW || e.key() == Device::KeyCode::RIGHT_ARROW || e.key() == Device::KeyCode::ENTER
         || e.key() == Device::KeyCode::ESCAPE)
     {
-        const GuiManager& guiManager = GuiManager::instance();
+        GuiManager& guiManager = GuiManager::instance();
         const GuiManager::FocusChain& focusChain = guiManager.focusChain();
 
         GuiDisplayable* pFocusControl = nullptr;
@@ -3637,14 +3637,12 @@ bool MachGuiStartupScreens::doHandleFocusNavigation(const GuiKeyEvent& e)
                 {
                     if (pNewFocusControl)
                     {
-                        pFocusControl->hasFocus(false);
-                        pNewFocusControl->hasFocus(true);
+                        guiManager.setFocus(pNewFocusControl);
                         MachGuiSoundManager::instance().playSound("gui/sounds/navkey.wav");
                     }
                 }
                 else
                 {
-                    pFocusControl->hasFocus(false);
                     MachGuiSoundManager::instance().playSound("gui/sounds/navkey.wav");
 
                     switch (navKey)
@@ -3652,12 +3650,12 @@ bool MachGuiStartupScreens::doHandleFocusNavigation(const GuiKeyEvent& e)
                         case GuiDisplayable::NavKey::UP_ARROW:
                         case GuiDisplayable::NavKey::LEFT_ARROW:
                         case GuiDisplayable::NavKey::TAB_BACKWARD:
-                            pPreviousFocusControl->hasFocus(true);
+                            guiManager.setFocus(pPreviousFocusControl);
                             break;
                         case GuiDisplayable::NavKey::DOWN_ARROW:
                         case GuiDisplayable::NavKey::RIGHT_ARROW:
                         case GuiDisplayable::NavKey::TAB_FOWARD:
-                            pNextFocusControl->hasFocus(true);
+                            guiManager.setFocus(pNextFocusControl);
                             break;
                     }
                 }

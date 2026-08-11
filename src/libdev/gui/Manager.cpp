@@ -212,6 +212,22 @@ bool GuiManager::canTakeFocus(const GuiDisplayable* pDisplayable) const
     return pDisplayable->acceptsFocus() && pDisplayable->isEnabled() && pDisplayable->isFocusEnabled();
 }
 
+void GuiManager::setFocus(GuiDisplayable* pDisplayable)
+{
+    PRE(pDisplayable != nullptr);
+
+    for (GuiDisplayable* pInChain : focusChain_)
+    {
+        if (pInChain != pDisplayable && pInChain->hasFocusSet())
+            pInChain->hasFocus(false);
+    }
+
+    if (!pDisplayable->hasFocusSet())
+        pDisplayable->hasFocus(true);
+
+    POST(pDisplayable->hasFocusSet());
+}
+
 void GuiManager::addToFocusChain(GuiDisplayable* pDisplayable)
 {
     PRE(pDisplayable != nullptr);

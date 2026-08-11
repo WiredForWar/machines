@@ -34,6 +34,7 @@
 #include "render/Display.hpp"
 
 #include "spdlog/spdlog.h"
+#include "gui/Manager.hpp"
 
 #include <stdio.h>
 
@@ -387,8 +388,7 @@ void MachGuiCtxSave::clearSelectedSaveGame()
     pSelectedSaveGame_ = nullptr;
     if (pDeleteBtn_->hasFocusSet())
     {
-        pOkBtn_->hasFocus(true);
-        pDeleteBtn_->hasFocus(false);
+        GuiManager::instance().setFocus(pOkBtn_);
     }
 
     pDeleteBtn_->setEnabled(false);
