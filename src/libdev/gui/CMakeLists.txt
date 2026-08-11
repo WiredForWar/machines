@@ -9,6 +9,8 @@ set(GUI_SOURCES
     Border.hpp
     Button.cpp
     Button.hpp
+    Container.cpp
+    Container.hpp
     Displayable.cpp
     Displayable.hpp
     EditBox.cpp
