@@ -156,3 +156,219 @@ void GuiBoxLayout::setGeometry(const Gui::Box& box)
         offset += alongExtent + spacing_;
     }
 }
+
+//////////////////////////////////////////////////////////////////////
+
+GuiGridLayout::GuiGridLayout(std::size_t horizontalSpacing, std::size_t verticalSpacing)
+    : horizontalSpacing_(horizontalSpacing)
+    , verticalSpacing_(verticalSpacing)
+{
+}
+
+GuiGridLayout::~GuiGridLayout() = default;
+
+std::size_t GuiGridLayout::horizontalSpacing() const
+{
+    return horizontalSpacing_;
+}
+
+std::size_t GuiGridLayout::verticalSpacing() const
+{
+    return verticalSpacing_;
+}
+
+void GuiGridLayout::add(GuiDisplayable* pDisplayable, std::size_t row, std::size_t column, Gui::Alignment alignment)
+{
+    PRE(pDisplayable != nullptr);
+
+    cells_.push_back({
+        .pDisplayable = pDisplayable,
+        .row = row,
+        .column = column,
+        .alignment = alignment,
+    });
+}
+
+void GuiGridLayout::add(std::unique_ptr<GuiLayout> pLayout, std::size_t row, std::size_t column)
+{
+    PRE(pLayout != nullptr);
+
+    cells_.push_back({
+        .pLayout = std::move(pLayout),
+        .row = row,
+        .column = column,
+    });
+}
+
+void GuiGridLayout::setRowMinimumHeight(std::size_t row, std::size_t height)
+{
+    if (rowMinimums_.size() <= row)
+        rowMinimums_.resize(row + 1);
+
+    rowMinimums_[row] = height;
+}
+
+void GuiGridLayout::setColumnMinimumWidth(std::size_t column, std::size_t width)
+{
+    if (columnMinimums_.size() <= column)
+        columnMinimums_.resize(column + 1);
+
+    columnMinimums_[column] = width;
+}
+
+std::size_t GuiGridLayout::rowCount() const
+{
+    std::size_t count = rowMinimums_.size();
+    for (const Cell& cell : cells_)
+        count = std::max(count, cell.row + 1);
+
+    return count;
+}
+
+std::size_t GuiGridLayout::columnCount() const
+{
+    std::size_t count = columnMinimums_.size();
+    for (const Cell& cell : cells_)
+        count = std::max(count, cell.column + 1);
+
+    return count;
+}
+
+Gui::Size GuiGridLayout::cellSize(const Cell& cell, Wanted wanted)
+{
+    if (cell.pDisplayable)
+    {
+        return wanted == Wanted::MINIMUM ? cell.pDisplayable->minimumSizeHint() : cell.pDisplayable->sizeHint();
+    }
+
+    return wanted == Wanted::MINIMUM ? cell.pLayout->minimumSizeHint() : cell.pLayout->sizeHint();
+}
+
+GuiGridLayout::Extents GuiGridLayout::columnWidths(Wanted wanted) const
+{
+    Extents widths(columnCount(), 0);
+
+    for (std::size_t column = 0; column != columnMinimums_.size(); ++column)
+        widths[column] = columnMinimums_[column];
+
+    for (const Cell& cell : cells_)
+        widths[cell.column] = std::max(widths[cell.column], cellSize(cell, wanted).width());
+
+    return widths;
+}
+
+GuiGridLayout::Extents GuiGridLayout::rowHeights(Wanted wanted) const
+{
+    Extents heights(rowCount(), 0);
+
+    for (std::size_t row = 0; row != rowMinimums_.size(); ++row)
+        heights[row] = rowMinimums_[row];
+
+    for (const Cell& cell : cells_)
+        heights[cell.row] = std::max(heights[cell.row], cellSize(cell, wanted).height());
+
+    return heights;
+}
+
+Gui::Size GuiGridLayout::totalSize(Wanted wanted) const
+{
+    const Extents widths = columnWidths(wanted);
+    const Extents heights = rowHeights(wanted);
+
+    MATHEX_SCALAR width = 0;
+    for (MATHEX_SCALAR columnWidth : widths)
+        width += columnWidth;
+
+    MATHEX_SCALAR height = 0;
+    for (MATHEX_SCALAR rowHeight : heights)
+        height += rowHeight;
+
+    if (widths.size() > 1)
+        width += horizontalSpacing_ * (widths.size() - 1);
+
+    if (heights.size() > 1)
+        height += verticalSpacing_ * (heights.size() - 1);
+
+    return Gui::Size(width, height);
+}
+
+Gui::Size GuiGridLayout::sizeHint() const
+{
+    return totalSize(Wanted::PREFERRED);
+}
+
+Gui::Size GuiGridLayout::minimumSizeHint() const
+{
+    return totalSize(Wanted::MINIMUM);
+}
+
+Gui::Box GuiGridLayout::placeInCell(const Gui::Box& cellBox, const Gui::Size& wanted, Gui::Alignment alignment)
+{
+    MATHEX_SCALAR x = cellBox.minCorner().x();
+    MATHEX_SCALAR width = cellBox.size().width();
+
+    if (alignment & Gui::AlignHorizontal_Mask)
+    {
+        width = std::min(wanted.width(), width);
+
+        if (alignment & Gui::AlignRight)
+            x += cellBox.size().width() - width;
+        else if (alignment & Gui::AlignHCenter)
+            x += (cellBox.size().width() - width) / 2;
+    }
+
+    MATHEX_SCALAR y = cellBox.minCorner().y();
+    MATHEX_SCALAR height = cellBox.size().height();
+
+    if (alignment & Gui::AlignVertical_Mask)
+    {
+        height = std::min(wanted.height(), height);
+
+        if (alignment & Gui::AlignBottom)
+            y += cellBox.size().height() - height;
+        else if (alignment & Gui::AlignVCenter)
+            y += (cellBox.size().height() - height) / 2;
+    }
+
+    return Gui::Box(Gui::Coord(x, y), Gui::Size(width, height));
+}
+
+void GuiGridLayout::setGeometry(const Gui::Box& box)
+{
+    const Extents widths = columnWidths(Wanted::PREFERRED);
+    const Extents heights = rowHeights(Wanted::PREFERRED);
+
+    Extents columnOffsets(widths.size(), 0);
+    MATHEX_SCALAR offset = 0;
+    for (std::size_t column = 0; column != widths.size(); ++column)
+    {
+        columnOffsets[column] = offset;
+        offset += widths[column] + horizontalSpacing_;
+    }
+
+    Extents rowOffsets(heights.size(), 0);
+    offset = 0;
+    for (std::size_t row = 0; row != heights.size(); ++row)
+    {
+        rowOffsets[row] = offset;
+        offset += heights[row] + verticalSpacing_;
+    }
+
+    for (const Cell& cell : cells_)
+    {
+        const Gui::Coord topLeft(
+            box.minCorner().x() + columnOffsets[cell.column],
+            box.minCorner().y() + rowOffsets[cell.row]);
+        const Gui::Box cellBox(topLeft, Gui::Size(widths[cell.column], heights[cell.row]));
+
+        if (cell.pDisplayable)
+        {
+            cell.pDisplayable->setRelativeBoundary(
+                placeInCell(cellBox, cellSize(cell, Wanted::PREFERRED), cell.alignment));
+        }
+        else
+        {
+            cell.pLayout->setGeometry(cellBox);
+        }
+    }
+}
