@@ -22,6 +22,7 @@
 #include "machgui/internal/strings.hpp"
 #include "gui/ResourceString.hpp"
 #include "render/Font.hpp"
+#include "gui/Manager.hpp"
 
 #include <stdio.h>
 
@@ -212,8 +213,7 @@ void MachGuiCtxLoad::updateSaveGameList()
     // Disable delete button, shift focus if necessary
     if (pDeleteBtn_->hasFocusSet())
     {
-        pOkBtn_->hasFocus(true);
-        pDeleteBtn_->hasFocus(false);
+        GuiManager::instance().setFocus(pOkBtn_);
     }
     pDeleteBtn_->setEnabled(false);
 

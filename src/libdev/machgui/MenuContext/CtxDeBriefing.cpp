@@ -28,6 +28,7 @@
 #include "system/PathName.hpp"
 #include "render/Device.hpp"
 #include "render/Display.hpp"
+#include "gui/Manager.hpp"
 
 namespace CtxDeBriefingImpl
 {
@@ -103,8 +104,7 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
 
 #ifdef DEMO
     pStatisticsButton->setEnabled(false);
-    pStatisticsButton->hasFocus(false);
-    pContinueButton->hasFocus(true);
+    GuiManager::instance().setFocus(pContinueButton);
 #endif
 
     if (pStartupScreens->currentContext() == MachGuiStartupScreens::CTX_MPDEBRIEFING)

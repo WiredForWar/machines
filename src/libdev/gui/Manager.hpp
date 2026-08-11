@@ -121,6 +121,12 @@ public:
     bool canTakeFocus(const GuiDisplayable* pDisplayable) const;
     // PRE( pDisplayable != nullptr );
 
+    // Move the keys to pDisplayable, taking them from whoever in the chain holds
+    // them. Asking for the one that already holds them changes nothing.
+    void setFocus(GuiDisplayable* pDisplayable);
+    // PRE( pDisplayable != nullptr );
+    // POST( pDisplayable->hasFocusSet() );
+
 private:
     GuiManager(const GuiManager&) = delete;
     bool operator==(const GuiManager&) const = delete;

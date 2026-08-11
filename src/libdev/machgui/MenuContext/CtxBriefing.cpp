@@ -32,6 +32,7 @@
 #include "render/Device.hpp"
 #include "render/Display.hpp"
 #include "device/CD.hpp"
+#include "gui/Manager.hpp"
 #include <algorithm>
 
 MachGuiCtxBriefing::MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens)
@@ -128,8 +129,7 @@ void MachGuiCtxBriefing::displayObjectives()
 
         if (pObjectiveBtn_->isFocusControl())
         {
-            pHintsBtn_->hasFocus(true);
-            pObjectiveBtn_->hasFocus(false);
+            GuiManager::instance().setFocus(pHintsBtn_);
         }
     }
     else
@@ -138,8 +138,7 @@ void MachGuiCtxBriefing::displayObjectives()
 
         if (pObjectiveBtn_->isFocusControl())
         {
-            pOkBtn_->hasFocus(true);
-            pObjectiveBtn_->hasFocus(false);
+            GuiManager::instance().setFocus(pOkBtn_);
         }
     }
 
@@ -206,8 +205,7 @@ void MachGuiCtxBriefing::displayHints()
 
     if (pHintsBtn_->isFocusControl())
     {
-        pObjectiveBtn_->hasFocus(true);
-        pHintsBtn_->hasFocus(false);
+        GuiManager::instance().setFocus(pObjectiveBtn_);
     }
 
     const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
