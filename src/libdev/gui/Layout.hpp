@@ -115,4 +115,86 @@ private:
 
 //////////////////////////////////////////////////////////////////////
 
+// Lays its contents out in rows and columns. A column is as wide as the widest
+// thing in it and a row as tall as the tallest, so what lines up across one row
+// lines up down every other. Consecutive rows and columns are separated by the
+// spacing.
+
+class GuiGridLayout : public GuiLayout
+// cannonical form revoked
+{
+public:
+    explicit GuiGridLayout(std::size_t horizontalSpacing = 0, std::size_t verticalSpacing = 0);
+    ~GuiGridLayout() override;
+
+    std::size_t horizontalSpacing() const;
+    std::size_t verticalSpacing() const;
+
+    // Puts the displayable in one cell. Given no alignment it fills the cell; a
+    // flag on an axis keeps its own extent on that axis and puts it where the flag
+    // says, so Gui::AlignTop keeps a control's height and still fills the column.
+    //
+    // The displayable keeps belonging to its parent. It must outlive this layout,
+    // or be dropped from it first.
+    void add(GuiDisplayable* pDisplayable, std::size_t row, std::size_t column, Gui::Alignment alignment = {});
+    // PRE( pDisplayable != nullptr );
+
+    void add(std::unique_ptr<GuiLayout> pLayout, std::size_t row, std::size_t column);
+    // PRE( pLayout != nullptr );
+
+    // A floor for a row or a column, for a grid whose spacing should not follow
+    // whatever happens to have been put in it.
+    void setRowMinimumHeight(std::size_t row, std::size_t height);
+    void setColumnMinimumWidth(std::size_t column, std::size_t width);
+
+    std::size_t rowCount() const;
+    std::size_t columnCount() const;
+
+    Gui::Size sizeHint() const override;
+    Gui::Size minimumSizeHint() const override;
+    void setGeometry(const Gui::Box& box) override;
+
+private:
+    GuiGridLayout(const GuiGridLayout&) = delete;
+    bool operator==(const GuiGridLayout&) const = delete;
+    GuiGridLayout& operator=(const GuiGridLayout&) = delete;
+
+    // Exactly one of the two says what the cell holds.
+    struct Cell
+    {
+        GuiDisplayable* pDisplayable{};
+        std::unique_ptr<GuiLayout> pLayout{};
+        std::size_t row{};
+        std::size_t column{};
+        Gui::Alignment alignment{};
+    };
+
+    using Cells = std::vector<Cell>;
+    using Extents = std::vector<MATHEX_SCALAR>;
+
+    enum class Wanted
+    {
+        PREFERRED,
+        MINIMUM,
+    };
+
+    static Gui::Size cellSize(const Cell& cell, Wanted wanted);
+
+    Extents columnWidths(Wanted wanted) const;
+    Extents rowHeights(Wanted wanted) const;
+    Gui::Size totalSize(Wanted wanted) const;
+
+    // Where in cellBox something of the given size goes, once the alignment has
+    // had its say on each axis.
+    static Gui::Box placeInCell(const Gui::Box& cellBox, const Gui::Size& wanted, Gui::Alignment alignment);
+
+    std::size_t horizontalSpacing_{};
+    std::size_t verticalSpacing_{};
+    Cells cells_{};
+    std::vector<std::size_t> rowMinimums_{};
+    std::vector<std::size_t> columnMinimums_{};
+};
+
+//////////////////////////////////////////////////////////////////////
+
 #endif // #ifndef _GUI_LAYOUT_HPP
