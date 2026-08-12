@@ -14,6 +14,7 @@
 #include "machlog/Actors/HardwareLab.hpp"
 #include "machlog/Tech/ResearchItem.hpp"
 #include "gui/gui.hpp"
+#include "gui/Layout.hpp"
 #include "gui/ProgressBar.hpp"
 #include "gui/Icon.hpp"
 #include "device/ButtonEvent.hpp"
@@ -34,20 +35,17 @@ MachHWResearchBank::MachHWResearchBank(
     const Gui::Boundary& relativeBoundary,
     MachLogHardwareLab* pHardwareLab,
     MachInGameScreen* pInGameScreen)
-    : GuiDisplayable(pParent, relativeBoundary, GuiDisplayable::LAYER3)
+    : GuiContainer(pParent, relativeBoundary, GuiDisplayable::LAYER3)
     , pHardwareLab_(pHardwareLab)
     , pIcons_(nullptr)
     , observingLab_(false)
 {
-
     // Construct the icon sequence depicting the queue
-    Gui::Box iconsArea(
-        MachGuiBufferScrollButton::width(),
-        0,
-        MachHWResearchBankIcons::reqWidth() + MachGuiBufferScrollButton::width(),
-        MachHWResearchBankIcons::reqHeight());
-
-    pIcons_ = new MachHWResearchBankIcons(this, iconsArea, pHardwareLab_, pInGameScreen);
+    pIcons_ = new MachHWResearchBankIcons(
+        this,
+        Gui::Box(Gui::Coord(), MachHWResearchBankIcons::reqWidth(), MachHWResearchBankIcons::reqHeight()),
+        pHardwareLab_,
+        pInGameScreen);
 
     // Become an observer of the lab
     pHardwareLab_->attach(this);
@@ -56,18 +54,18 @@ MachHWResearchBank::MachHWResearchBank(
     // Create and display a build progress indicator if required
     updateProgress();
 
-    pScrollLeft_ = new MachGuiBufferScrollButton(
-        this,
-        Gui::Coord(0, 0),
-        pIcons_,
-        MachGuiBufferScrollButton::LEFT,
-        pInGameScreen);
-    pScrollRight_ = new MachGuiBufferScrollButton(
-        this,
-        Gui::Coord(MachGuiBufferScrollButton::width() + MachHWResearchBankIcons::reqWidth(), 0),
-        pIcons_,
-        MachGuiBufferScrollButton::RIGHT,
-        pInGameScreen);
+    pScrollLeft_
+        = new MachGuiBufferScrollButton(this, Gui::Coord(), pIcons_, MachGuiBufferScrollButton::LEFT, pInGameScreen);
+    pScrollRight_
+        = new MachGuiBufferScrollButton(this, Gui::Coord(), pIcons_, MachGuiBufferScrollButton::RIGHT, pInGameScreen);
+
+    // As for the production bank: the queue between the two buttons that scroll it,
+    // each keeping the size it was drawn at and sitting against the top of the row.
+    auto pRow = std::make_unique<GuiGridLayout>();
+    pRow->add(pScrollLeft_, 0, 0, Gui::AlignTop);
+    pRow->add(pIcons_, 0, 1, Gui::AlignTop);
+    pRow->add(pScrollRight_, 0, 2, Gui::AlignTop);
+    setLayout(std::move(pRow));
 
     updateQueueIcons();
 
@@ -116,13 +114,6 @@ void MachHWResearchBank::updateProgress()
 
         pIcons_->updateProgress(percentComplete);
     }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// virtual
-void MachHWResearchBank::doDisplay()
-{
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
