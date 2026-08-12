@@ -19,8 +19,11 @@ namespace Align
         AlignVCenter = 0x20,
         AlignCenter = AlignHCenter | AlignVCenter,
 
+        // Line the text up with the rest of the row rather than the box around it.
+        AlignBaseline = 0x40,
+
         AlignHorizontal_Mask = AlignLeft | AlignRight | AlignHCenter,
-        AlignVertical_Mask = AlignTop | AlignBottom | AlignVCenter,
+        AlignVertical_Mask = AlignTop | AlignBottom | AlignVCenter | AlignBaseline,
     };
 
 } // namespace Align

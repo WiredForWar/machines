@@ -292,6 +292,21 @@ Gui::Size MachGuiMenuText::sizeHint() const
     return Gui::Size(widest, textHeight());
 }
 
+int MachGuiMenuText::baselineAt(MATHEX_SCALAR height) const
+{
+    if (strings_.empty())
+        return -1;
+
+    // The first line is the one that lines up with the rest of the row; the ones
+    // under it follow from it.
+    const MATHEX_SCALAR forOneLine = height - (static_cast<MATHEX_SCALAR>(textHeight()) - fontHeight_);
+
+    if (font_)
+        return Gui::baselineIn(forOneLine, *font_);
+
+    return Gui::baselineIn(forOneLine, Gui::getFont(bitmapFontPath_));
+}
+
 // virtual
 void MachGuiMenuText::doDisplay()
 {

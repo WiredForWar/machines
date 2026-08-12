@@ -219,3 +219,92 @@ TEST(GuiGridLayoutTests, SetGeometry_AskedTwice_PutsEverythingBackWhereItWas)
 
     EXPECT_EQ(first, pItem->relativeBoundary());
 }
+
+namespace
+{
+
+// A displayable whose text sits a fixed way down whatever height it is given, which
+// is what a control with a border and a font of its own behaves like.
+class TextItem : public GuiTest::Displayable
+{
+public:
+    TextItem(GuiDisplayable* pParent, const Gui::Size& size, int baseline)
+        : GuiTest::Displayable(pParent, Gui::Box(Gui::Coord(0, 0), size))
+        , baseline_(baseline)
+    {
+        setSizeHint(size);
+    }
+
+    int baselineAt(MATHEX_SCALAR /*height*/) const override { return baseline_; }
+
+private:
+    int baseline_{};
+};
+
+} // namespace
+
+TEST(GuiGridLayoutTests, Baseline_DropsTheShallowerOneOntoTheRowsLine)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    // Two things whose text sits at different depths in them. The deeper of the two
+    // sets the row's line and stays put; the other drops to meet it.
+    auto* pDeep = new TextItem(&root, Gui::Size(30, 20), 14);
+    auto* pShallow = new TextItem(&root, Gui::Size(30, 20), 9);
+
+    layout.add(pDeep, 0, 0, Gui::AlignBaseline);
+    layout.add(pShallow, 0, 1, Gui::AlignBaseline);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 100), layout.sizeHint()));
+
+    EXPECT_EQ(100, pDeep->relativeBoundary().minCorner().y());
+    EXPECT_EQ(105, pShallow->relativeBoundary().minCorner().y());
+
+    // Which is the point: the two lines of text end up at the same y.
+    EXPECT_EQ(
+        pDeep->relativeBoundary().minCorner().y() + pDeep->baselineAt(20),
+        pShallow->relativeBoundary().minCorner().y() + pShallow->baselineAt(20));
+}
+
+TEST(GuiGridLayoutTests, Baseline_LeavesAloneWhatDidNotAskAndWhatHasNoText)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    auto* pText = new TextItem(&root, Gui::Size(30, 20), 14);
+    GuiDisplayable* pPlain = itemOfSize(&root, Gui::Size(30, 20));
+    auto* pNotAsked = new TextItem(&root, Gui::Size(30, 20), 5);
+
+    layout.add(pText, 0, 0, Gui::AlignBaseline);
+    layout.add(pPlain, 0, 1, Gui::AlignBaseline);
+    layout.add(pNotAsked, 0, 2);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // A displayable with no text to line up says so, and is placed as it would have
+    // been; so is one that never asked.
+    EXPECT_EQ(-1, pPlain->baselineAt(20));
+    EXPECT_EQ(0, pPlain->relativeBoundary().minCorner().y());
+    EXPECT_EQ(0, pNotAsked->relativeBoundary().minCorner().y());
+}
+
+TEST(GuiGridLayoutTests, Baseline_IsWorkedOutRowByRow)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(0, 4);
+
+    auto* pFirstRow = new TextItem(&root, Gui::Size(30, 20), 6);
+    auto* pSecondRow = new TextItem(&root, Gui::Size(30, 20), 6);
+
+    layout.add(pFirstRow, 0, 0, Gui::AlignBaseline);
+    layout.add(new TextItem(&root, Gui::Size(30, 20), 11), 0, 1, Gui::AlignBaseline);
+    layout.add(pSecondRow, 1, 0, Gui::AlignBaseline);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // The first row's deeper neighbour pushes it down five; the second row has no
+    // such neighbour, so it sits where its own row starts.
+    EXPECT_EQ(5, pFirstRow->relativeBoundary().minCorner().y());
+    EXPECT_EQ(24, pSecondRow->relativeBoundary().minCorner().y());
+}

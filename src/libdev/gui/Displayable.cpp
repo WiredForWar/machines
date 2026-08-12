@@ -638,6 +638,11 @@ Gui::Size GuiDisplayable::minimumSizeHint() const
     return sizeHint();
 }
 
+int GuiDisplayable::baselineAt(MATHEX_SCALAR /*height*/) const
+{
+    return -1;
+}
+
 const Gui::Boundary& GuiDisplayable::relativeBoundary() const
 {
     return relativeBox_;

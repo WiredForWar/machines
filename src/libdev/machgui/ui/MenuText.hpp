@@ -37,6 +37,7 @@ public:
 
     // The size the text needs as it is already broken into lines.
     Gui::Size sizeHint() const override;
+    int baselineAt(MATHEX_SCALAR height) const override;
 
     static strings chopUpText(const std::string& text, size_t maxWidth, const GuiBmpFont& font);
     static strings chopUpText(

@@ -188,6 +188,13 @@ private:
     // had its say on each axis.
     static Gui::Box placeInCell(const Gui::Box& cellBox, const Gui::Size& wanted, Gui::Alignment alignment);
 
+    // How far down the cell the text in it sits, or -1 for a cell with no text to
+    // line up or one that did not ask to be lined up.
+    static int cellBaseline(const Cell& cell, MATHEX_SCALAR height);
+
+    // The line each row puts its text on, or -1 for a row nothing asked about.
+    Extents rowBaselines(const Extents& heights) const;
+
     std::size_t horizontalSpacing_{};
     std::size_t verticalSpacing_{};
     Cells cells_{};
