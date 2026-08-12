@@ -14,6 +14,7 @@
 #include "machlog/Actors/Machine.hpp"
 #include "machlog/Actors/Factory.hpp"
 #include "gui/gui.hpp"
+#include "gui/Layout.hpp"
 #include "device/ButtonEvent.hpp"
 
 #include <algorithm>
@@ -25,21 +26,17 @@ MachProductionBank::MachProductionBank(
     const Gui::Boundary& relativeBoundary,
     MachLogFactory* pFactory,
     MachInGameScreen* pInGameScreen)
-    : GuiDisplayable(pParent, relativeBoundary, GuiDisplayable::LAYER3)
+    : GuiContainer(pParent, relativeBoundary, GuiDisplayable::LAYER3)
     , pFactory_(pFactory)
     , pIcons_(nullptr)
-    , pProgressBar_(nullptr)
     , observingFactory_(false)
 {
-
     // Construct the icon sequence depicting the queue
-    Gui::Box iconsArea(
-        MachGuiBufferScrollButton::width(),
-        0,
-        MachProductionIcons::width() + MachGuiBufferScrollButton::width(),
-        MachProductionIcons::height());
-
-    pIcons_ = new MachProductionIcons(this, iconsArea, pFactory, pInGameScreen);
+    pIcons_ = new MachProductionIcons(
+        this,
+        Gui::Box(Gui::Coord(), MachProductionIcons::width(), MachProductionIcons::height()),
+        pFactory,
+        pInGameScreen);
 
     // Become an observer of the factory
     pFactory_->attach(this);
@@ -48,18 +45,19 @@ MachProductionBank::MachProductionBank(
     // Create and display a build progress indicator if required
     updateProgress();
 
-    pScrollLeft_ = new MachGuiBufferScrollButton(
-        this,
-        Gui::Coord(0, 0),
-        pIcons_,
-        MachGuiBufferScrollButton::LEFT,
-        pInGameScreen);
-    pScrollRight_ = new MachGuiBufferScrollButton(
-        this,
-        Gui::Coord(MachGuiBufferScrollButton::width() + MachProductionIcons::width(), 0),
-        pIcons_,
-        MachGuiBufferScrollButton::RIGHT,
-        pInGameScreen);
+    pScrollLeft_
+        = new MachGuiBufferScrollButton(this, Gui::Coord(), pIcons_, MachGuiBufferScrollButton::LEFT, pInGameScreen);
+    pScrollRight_
+        = new MachGuiBufferScrollButton(this, Gui::Coord(), pIcons_, MachGuiBufferScrollButton::RIGHT, pInGameScreen);
+
+    // The queue between the two buttons that scroll it, each keeping the size it was
+    // drawn at and sitting against the top of the row, since a bank is as tall as the
+    // tallest of the three and the other two have nothing to do with the rest.
+    auto pRow = std::make_unique<GuiGridLayout>();
+    pRow->add(pScrollLeft_, 0, 0, Gui::AlignTop);
+    pRow->add(pIcons_, 0, 1, Gui::AlignTop);
+    pRow->add(pScrollRight_, 0, 2, Gui::AlignTop);
+    setLayout(std::move(pRow));
 
     updateQueueIcons();
 
@@ -88,14 +86,6 @@ void MachProductionBank::CLASS_INVARIANT
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// static
-int MachProductionBank::requiredHeight()
-{
-    return 42 + 12; // Todo : remove hardcoded values
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 void MachProductionBank::updateQueueIcons()
 {
     pIcons_->updateIcons();
@@ -118,13 +108,6 @@ void MachProductionBank::updateProgress()
     {
         pIcons_->updateProgress(pFactory_->percentComplete());
     }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// virtual
-void MachProductionBank::doDisplay()
-{
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
