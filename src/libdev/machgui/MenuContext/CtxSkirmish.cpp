@@ -364,7 +364,7 @@ MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
             MachGui::menuScaleFactor() * SETTINGS_LB_MAXX,
             MachGui::menuScaleFactor() * SETTINGS_LB_MAXY),
         MachGui::menuScaleFactor() * (SETTINGS_LB_MAXX - SETTINGS_LB_MINX) / 2,
-        MachGuiDropDownListBoxCreator::reqHeight() + MachGui::menuScaleFactor() * 1,
+        MachGuiDropDownListBoxCreator::reqHeight(false) + MachGui::menuScaleFactor() * 1,
         1);
 
     initSettings();
