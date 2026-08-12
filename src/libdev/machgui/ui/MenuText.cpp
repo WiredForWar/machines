@@ -16,6 +16,7 @@
 #include "render/TextOptions.hpp"
 
 #include <cstring>
+#include <limits>
 
 namespace
 {
@@ -212,6 +213,20 @@ strings MachGuiMenuText::chopUpText(
 
 MachGuiMenuText::MachGuiMenuText(
     GuiDisplayable* pParent,
+    const ResolvedUiString& str,
+    const SysPathName& bitmapFontPath,
+    Gui::Alignment alignment)
+    : GuiDisplayable(pParent)
+    , bitmapFontPath_(bitmapFontPath)
+    , alignment_(alignment)
+{
+    breakIntoLines(str, std::numeric_limits<std::size_t>::max());
+
+    TEST_INVARIANT;
+}
+
+MachGuiMenuText::MachGuiMenuText(
+    GuiDisplayable* pParent,
     const Gui::Box& box,
     const ResolvedUiString& str,
     const SysPathName& bitmapFontPath,
@@ -220,10 +235,23 @@ MachGuiMenuText::MachGuiMenuText(
     , bitmapFontPath_(bitmapFontPath)
     , alignment_(alignment)
 {
-    const GuiBmpFont &font = Gui::getFont(bitmapFontPath_);
-    fontHeight_ = font.height();
+    breakIntoLines(str, width());
 
-    strings_ = chopUpText(str, width(), font);
+    TEST_INVARIANT;
+}
+
+MachGuiMenuText::MachGuiMenuText(
+    GuiDisplayable* pParent,
+    const ResolvedUiString& str,
+    const Ren::Font& font,
+    const Ren::TextOptions& options,
+    Gui::Alignment alignment)
+    : GuiDisplayable(pParent)
+    , font_(&font)
+    , textOptions_(options)
+    , alignment_(alignment)
+{
+    breakIntoLines(str, std::numeric_limits<std::size_t>::max());
 
     TEST_INVARIANT;
 }
@@ -240,11 +268,24 @@ MachGuiMenuText::MachGuiMenuText(
     , textOptions_(options)
     , alignment_(alignment)
 {
-    fontHeight_ = font.height();
-
-    strings_ = chopUpText(str, width(), font, textOptions_);
+    breakIntoLines(str, width());
 
     TEST_INVARIANT;
+}
+
+void MachGuiMenuText::breakIntoLines(const ResolvedUiString& str, std::size_t maxWidth)
+{
+    if (font_)
+    {
+        fontHeight_ = font_->height();
+        strings_ = chopUpText(str, maxWidth, *font_, textOptions_);
+    }
+    else
+    {
+        const GuiBmpFont& font = Gui::getFont(bitmapFontPath_);
+        fontHeight_ = font.height();
+        strings_ = chopUpText(str, maxWidth, font);
+    }
 }
 
 MachGuiMenuText::~MachGuiMenuText()

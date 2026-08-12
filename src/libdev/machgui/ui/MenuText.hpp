@@ -17,11 +17,28 @@ class MachGuiMenuText : public GuiDisplayable
 // Canonical form revoked
 {
 public:
+    // Given a box, the text is broken into lines to fit its width. Given none, it is
+    // broken only where it says to break and the box is left to whatever places it,
+    // which is what a layout wants: it asks how much room the lines need and gives it
+    // that much.
+    MachGuiMenuText(
+        GuiDisplayable* pParent,
+        const ResolvedUiString& str,
+        const SysPathName& bitmapFontPath,
+        Gui::Alignment alignment = Gui::AlignCenter);
+
     MachGuiMenuText(
         GuiDisplayable* pParent,
         const Gui::Box& box,
         const ResolvedUiString& str,
         const SysPathName& bitmapFontPath,
+        Gui::Alignment alignment = Gui::AlignCenter);
+
+    MachGuiMenuText(
+        GuiDisplayable* pParent,
+        const ResolvedUiString& str,
+        const Ren::Font& font,
+        const Ren::TextOptions& options,
         Gui::Alignment alignment = Gui::AlignCenter);
 
     MachGuiMenuText(
@@ -51,6 +68,10 @@ private:
 
     MachGuiMenuText(const MachGuiMenuText&) = delete;
     MachGuiMenuText& operator=(const MachGuiMenuText&) = delete;
+
+    // Breaks the text into the lines it will be drawn as, with the font already
+    // settled on. A width of none breaks it only where it says to break.
+    void breakIntoLines(const ResolvedUiString& str, std::size_t maxWidth);
 
     std::size_t lineWidth(const std::string& line) const;
     std::size_t textHeight() const;
