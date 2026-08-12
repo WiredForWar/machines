@@ -170,9 +170,12 @@ void MachGuiCheckBox::hasFocus(bool newValue)
 
 Gui::Size MachGuiCheckBox::sizeHint() const
 {
-    // As wide as it was made, since only whoever placed it knows what it lines up
-    // with, and as tall as its own content asks for.
-    return Gui::Size(width(), implicitHeight());
+    // The label, the gap after it and the indicator. A check box given more room than
+    // this keeps the indicator against its right hand edge and the label beside it.
+    constexpr int spacing{8};
+    const int chrome = (IndicatorSize.width() + spacing) * MachGui::menuScaleFactor();
+
+    return Gui::Size(font_.horizontalAdvance(label_) + chrome, implicitHeight());
 }
 
 int MachGuiCheckBox::implicitHeight()
