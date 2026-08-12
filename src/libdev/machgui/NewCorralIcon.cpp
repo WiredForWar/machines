@@ -495,13 +495,21 @@ MachGuiCorral::createList(GuiDisplayable*, const Gui::Coord& rel, MachInGameScre
     return pIcons_;
 }
 
+// The border grows with the art it is drawn around, so that the icon comes to the
+// room the corral keeps for it. Worked out once, since the box the icon is given and
+// the border drawn in it have to be told the same thing.
+static GuiBorderMetrics corralIconBorder()
+{
+    return GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor();
+}
+
 MachGuiNewCorralIcon::MachGuiNewCorralIcon(GuiDisplayable* pParent, const Gui::Coord& rel, const GuiBitmap& bitmap)
     : GuiButtonWithFilledBorder(
         pParent,
-        MachGuiNewCorralIcon::exteriorRelativeBoundary(bitmap, GuiBorderMetrics(1, 1, 1), rel),
-        GuiBorderMetrics(1, 1, 1),
+        MachGuiNewCorralIcon::exteriorRelativeBoundary(bitmap, corralIconBorder(), rel),
+        corralIconBorder(),
         GuiFilledBorderColours(Gui::BLACK(), MachGui::OFFWHITE(), MachGui::ALMOSTBLACK(), Gui::RED()),
-        Gui::Coord(1, 1))
+        Gui::Coord(1, 1) * Gui::uiScaleFactor())
     , bitmap_(bitmap)
 {
     // Intentionally Empty
