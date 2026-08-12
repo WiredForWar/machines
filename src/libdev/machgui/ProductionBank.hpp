@@ -15,18 +15,17 @@
 
 #include "base/base.hpp"
 #include "world4d/Subject/Observer.hpp"
-#include "gui/Displayable.hpp"
+#include "gui/Container.hpp"
 
 // Forward refs
 class MachProductionIcons;
 class MachLogFactory;
 class MachInGameScreen;
-class GuiFilledProgressBar;
 class MachGuiBufferScrollButton;
 
 // orthodox canonical (revoked)
 class MachProductionBank
-    : public GuiDisplayable
+    : public GuiContainer
     , public W4dObserver
 {
 public:
@@ -42,17 +41,11 @@ public:
     // dtor
     ~MachProductionBank() override;
 
-    // The required height for the bank
-    static int requiredHeight();
-
     // Update the queue icons
     void updateQueueIcons();
 
     // Update progress bars
     void updateProgress();
-
-    // inherited from GuiDisplayable...
-    void doDisplay() override;
 
     // The bank's factory
     MachLogFactory& factory();
@@ -88,7 +81,6 @@ private:
     // Data members
     MachLogFactory* pFactory_; // The factory being edited
     MachProductionIcons* pIcons_; // The icon sequence depicting the queue machine icons
-    GuiFilledProgressBar* pProgressBar_; // The progress of the current build icons
     bool observingFactory_; // True while the observer relation on the factory exists
     MachGuiBufferScrollButton* pScrollLeft_;
     MachGuiBufferScrollButton* pScrollRight_;
