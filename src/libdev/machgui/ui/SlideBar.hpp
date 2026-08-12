@@ -60,6 +60,8 @@ public:
 
     static size_t reqHeight();
 
+    Gui::Size sizeHint() const override;
+
     bool doHandleNavigationKey(NavKey, GuiDisplayable**) override;
 
     void hasFocus(bool newValue) override;

@@ -157,6 +157,13 @@ size_t MachGuiDropDownListBoxCreator::reqHeight(bool border)
     return getFont().capHeight() + 2 * (padding + borderThickness);
 }
 
+Gui::Size MachGuiDropDownListBoxCreator::sizeHint() const
+{
+    // As wide as it was made, since only whoever placed it knows what it lines up
+    // with, and as tall as its own content asks for.
+    return Gui::Size(width(), reqHeight(border_));
+}
+
 // virtual
 void MachGuiDropDownListBoxCreator::doHandleMouseEnterEvent(const GuiMouseEvent& /*rel*/)
 {

@@ -165,6 +165,13 @@ void MachGuiSlideBar::setValueChangedHandler(FloatValueChangedCallback callback)
 }
 
 // static
+Gui::Size MachGuiSlideBar::sizeHint() const
+{
+    // As wide as it was made, since only whoever placed it knows what it lines up
+    // with, and as tall as its own content asks for.
+    return Gui::Size(width(), reqHeight());
+}
+
 size_t MachGuiSlideBar::reqHeight()
 {
     return MachGui::slideBtnBmp().height() + 4 * MachGui::menuScaleFactor();

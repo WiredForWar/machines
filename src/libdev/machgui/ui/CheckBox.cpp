@@ -158,6 +158,13 @@ void MachGuiCheckBox::hasFocus(bool newValue)
     changed();
 }
 
+Gui::Size MachGuiCheckBox::sizeHint() const
+{
+    // As wide as it was made, since only whoever placed it knows what it lines up
+    // with, and as tall as its own content asks for.
+    return Gui::Size(width(), implicitHeight());
+}
+
 int MachGuiCheckBox::implicitHeight()
 {
     return IndicatorSize.height() * MachGui::menuScaleFactor();
