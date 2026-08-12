@@ -296,7 +296,7 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
             MachGui::menuScaleFactor() * SETTINGS_LB_MAXX,
             MachGui::menuScaleFactor() * SETTINGS_LB_MAXY),
         (SETTINGS_LB_MAXX - SETTINGS_LB_MINX) / 2 * MachGui::menuScaleFactor(),
-        MachGuiDropDownListBoxCreator::reqHeight() + 1 * MachGui::menuScaleFactor(),
+        MachGuiDropDownListBoxCreator::reqHeight(false) + 1 * MachGui::menuScaleFactor(),
         1);
 
     updateMapSizeList();

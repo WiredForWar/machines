@@ -58,7 +58,9 @@ public:
     void setAvailText(const GuiStrings& availText);
 
     // Get minimum height required for the gui item.
-    static size_t reqHeight();
+    // A drop down that draws a border needs the room for it; one that does not draw
+    // one would sit its text a border lower than the rest of its row if it kept it.
+    static size_t reqHeight(bool border);
 
     bool doHandleNavigationKey(NavKey, GuiDisplayable**) override;
     void hasFocus(bool) override;

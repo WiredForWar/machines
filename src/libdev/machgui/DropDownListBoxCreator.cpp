@@ -19,7 +19,7 @@ MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     GuiDisplayable* pParent,
     MachGuiStartupScreens* pStartupScreens,
     int width)
-    : GuiDisplayable(pParent, Gui::Box(0, 0, width, reqHeight()))
+    : GuiDisplayable(pParent, Gui::Box(0, 0, width, reqHeight(false)))
     , pStartupScreens_(pStartupScreens)
     , whiteFont_(false)
     , border_(false)
@@ -34,7 +34,7 @@ MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     MachGuiStartupScreens* pStartupScreens,
     int width,
     bool whiteFont)
-    : GuiDisplayable(pParent, Gui::Box(0, 0, width, reqHeight()))
+    : GuiDisplayable(pParent, Gui::Box(0, 0, width, reqHeight(false)))
     , pStartupScreens_(pStartupScreens)
     , whiteFont_(whiteFont)
     , border_(false)
@@ -51,7 +51,7 @@ MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     int width,
     bool whiteFont,
     bool border)
-    : GuiDisplayable(pParent, Gui::Box(relCoord, width, reqHeight()))
+    : GuiDisplayable(pParent, Gui::Box(relCoord, width, reqHeight(border)))
     , pStartupScreens_(pStartupScreens)
     , whiteFont_(whiteFont)
     , border_(border)
@@ -139,14 +139,22 @@ void MachGuiDropDownListBoxCreator::setAvailText(const GuiStrings& availText)
 }
 
 // static
-size_t MachGuiDropDownListBoxCreator::reqHeight()
+size_t MachGuiDropDownListBoxCreator::reqHeight(bool border)
 {
-    // The height of a row of the menus, which the slide bar takes from the button it
-    // slides and the check box from the box it draws. A drop down has no art of its
-    // own to take it from, so it is written down here as the line of text plus the
-    // five the other two come out at, and an item of the list it opens is built to
-    // the same figure so that opening one does not change the size of the row.
-    return getFont().height() + 5 * MachGui::menuScaleFactor();
+    const size_t scale = MachGui::menuScaleFactor();
+
+    // Room either side of the capitals, with the border outside it. Measured from the
+    // capitals and not from the height of a line, because a line keeps room above it
+    // for the few glyphs that reach higher than a capital, and a box built around the
+    // line rather than around what is drawn in it is short of that much at the bottom.
+    //
+    // Only a drop down that draws a border keeps the room for one. The capitals sit in
+    // the middle of whatever height this comes to, so room kept for a border that is
+    // never drawn is a gap above the capitals that nothing beside them has.
+    const size_t padding = 2 * scale;
+    const size_t borderThickness = border ? 1 * scale : 0;
+
+    return getFont().capHeight() + 2 * (padding + borderThickness);
 }
 
 // virtual
