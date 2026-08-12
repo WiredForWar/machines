@@ -301,21 +301,32 @@ void MachGuiMenuText::doDisplay()
     ASSERT_INFO(height());
     // ASSERT(totalHeight <= height(), "height required to render text is greater than the height assigned");
 
-    int startY = absoluteBoundary().minCorner().y();
-    Gui::Alignment verticalAlignment = alignment_ & Gui::AlignVertical_Mask;
-    if (!verticalAlignment) {
-        // Vertical center is the default behavior
-        verticalAlignment = Gui::AlignVCenter;
-    }
+    // Where the first line starts. Centring puts the capitals in the middle of the
+    // box rather than the line box around them, so that the text sits on the same
+    // line as anything drawn beside it in the same height of box.
+    auto startYFor = [&](int ascender, int capHeight) -> int {
+        const int boxTop = absoluteBoundary().minCorner().y();
 
-    if (verticalAlignment & Gui::AlignTop)
-        ;
-    else if (verticalAlignment & Gui::AlignVCenter)
-        startY += (height() - totalHeight) / 2.0;
-    else if (verticalAlignment & Gui::AlignBottom)
-        startY += height() - totalHeight;
+        Gui::Alignment verticalAlignment = alignment_ & Gui::AlignVertical_Mask;
+        if (!verticalAlignment) {
+            // Vertical center is the default behavior
+            verticalAlignment = Gui::AlignVCenter;
+        }
 
-    auto drawText = [&](auto textWidthCb, auto drawTextCb) {
+        if (verticalAlignment & Gui::AlignTop)
+            return boxTop;
+
+        if (verticalAlignment & Gui::AlignBottom)
+            return boxTop + height() - totalHeight;
+
+        // Every line past the first takes room off the box the first is centred in,
+        // which centres the block of them without centring each one.
+        const MATHEX_SCALAR forOneLine = height() - (totalHeight - fontHeight_);
+
+        return boxTop + Gui::baselineIn(forOneLine, capHeight) - ascender;
+    };
+
+    auto drawText = [&](int startY, auto textWidthCb, auto drawTextCb) {
         for (std::size_t i = 0; i < strings_.size(); ++i)
         {
             int textWidth = textWidthCb(strings_[i]);
@@ -344,7 +355,7 @@ void MachGuiMenuText::doDisplay()
             p.drawText(coord, text, textOptions_, font);
         };
 
-        drawText(textWidthCb, drawTextCb);
+        drawText(startYFor(font.ascender(), font.capHeight()), textWidthCb, drawTextCb);
     }
     else
     {
@@ -354,7 +365,7 @@ void MachGuiMenuText::doDisplay()
         auto drawTextCb
             = [&font](const Gui::Coord& coord, const std::string& text) { GuiPainter::instance().drawText(text, Ren::Point(coord.x(), coord.y()), font, 1000); };
 
-        drawText(textWidthCb, drawTextCb);
+        drawText(startYFor(font.ascender(), font.capHeight()), textWidthCb, drawTextCb);
     }
     // GuiPainter::instance().hollowRectangle(absoluteBoundary(), Gui::RED(), 1);
 }
