@@ -420,3 +420,103 @@ TEST(GuiGridLayoutTests, Stretch_CountsTowardsTheColumnsEvenWithNothingInThem)
 
     EXPECT_EQ(3u, layout.columnCount());
 }
+
+TEST(GuiGridLayoutTests, Span_TakesTheCellsItCoversAndTheSpacingBetweenThem)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(10, 4);
+
+    GuiDisplayable* pSpanning = itemOfSize(&root, Gui::Size(20, 5));
+    layout.add(itemOfSize(&root, Gui::Size(30, 10)), 0, 0);
+    layout.add(itemOfSize(&root, Gui::Size(50, 10)), 0, 1);
+    layout.add(pSpanning, 1, 0, 1, 2);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // Columns of 30 and 50 with ten between them, so the two of them come to 90.
+    EXPECT_EQ(Gui::Box(Gui::Coord(0, 14), Gui::Size(90, 5)), pSpanning->relativeBoundary());
+}
+
+TEST(GuiGridLayoutTests, Span_AsksNothingOfAnySingleColumnItCovers)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(10, 0);
+
+    GuiDisplayable* pNarrow = itemOfSize(&root, Gui::Size(30, 10));
+    layout.add(pNarrow, 1, 0);
+    layout.add(itemOfSize(&root, Gui::Size(50, 10)), 1, 1);
+    layout.add(itemOfSize(&root, Gui::Size(85, 10)), 0, 0, 1, 2);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // The heading is wide, but the columns under it already come to 90 between them,
+    // so it leaves them the widths their own contents asked for.
+    EXPECT_EQ(Gui::Size(90, 20), layout.sizeHint());
+    EXPECT_EQ(30, pNarrow->size().width());
+}
+
+TEST(GuiGridLayoutTests, Span_WidensTheLastColumnItCoversWhenTheyAreNotEnough)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(10, 0);
+
+    GuiDisplayable* pNarrow = itemOfSize(&root, Gui::Size(30, 10));
+    GuiDisplayable* pSecond = itemOfSize(&root, Gui::Size(50, 10));
+    layout.add(pNarrow, 1, 0);
+    layout.add(pSecond, 1, 1);
+    layout.add(itemOfSize(&root, Gui::Size(120, 10)), 0, 0, 1, 2);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // Ninety between them against the hundred and twenty wanted, so the thirty short
+    // goes to the second column and the first is left where it lines up.
+    EXPECT_EQ(Gui::Size(120, 20), layout.sizeHint());
+    EXPECT_EQ(30, pNarrow->size().width());
+    EXPECT_EQ(80, pSecond->size().width());
+}
+
+TEST(GuiGridLayoutTests, Span_DownTheRowsTakesTheHeightsAndTheSpacing)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(0, 6);
+
+    GuiDisplayable* pTall = itemOfSize(&root, Gui::Size(20, 10));
+    layout.add(itemOfSize(&root, Gui::Size(30, 10)), 0, 1);
+    layout.add(itemOfSize(&root, Gui::Size(30, 20)), 1, 1);
+    layout.add(pTall, 0, 0, 2, 1);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // Rows of 10 and 20 with six between them.
+    EXPECT_EQ(36, pTall->size().height());
+}
+
+TEST(GuiGridLayoutTests, Span_CountsTowardsTheRowsAndColumnsItReaches)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    layout.add(itemOfSize(&root, Gui::Size(30, 10)), 0, 0, 2, 3);
+
+    EXPECT_EQ(2u, layout.rowCount());
+    EXPECT_EQ(3u, layout.columnCount());
+}
+
+TEST(GuiGridLayoutTests, Span_DownTheRowsHasNoOneRowsBaselineToSitOn)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    auto* pSpanning = new TextItem(&root, Gui::Size(30, 20), 18);
+    auto* pNeighbour = new TextItem(&root, Gui::Size(30, 20), 5);
+
+    layout.add(pSpanning, 0, 0, 2, 1, Gui::AlignBaseline);
+    layout.add(pNeighbour, 0, 1, Gui::AlignBaseline);
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+
+    // It neither sets the row's line nor is moved onto it, so the deeper of the two
+    // does not push its neighbour down and both start where their rows do.
+    EXPECT_EQ(0, pSpanning->relativeBoundary().minCorner().y());
+    EXPECT_EQ(0, pNeighbour->relativeBoundary().minCorner().y());
+}

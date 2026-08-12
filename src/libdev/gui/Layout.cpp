@@ -189,6 +189,28 @@ void GuiGridLayout::add(GuiDisplayable* pDisplayable, std::size_t row, std::size
     });
 }
 
+void GuiGridLayout::add(
+    GuiDisplayable* pDisplayable,
+    std::size_t row,
+    std::size_t column,
+    std::size_t rowSpan,
+    std::size_t columnSpan,
+    Gui::Alignment alignment)
+{
+    PRE(pDisplayable != nullptr);
+    PRE(rowSpan != 0);
+    PRE(columnSpan != 0);
+
+    cells_.push_back({
+        .pDisplayable = pDisplayable,
+        .row = row,
+        .column = column,
+        .rowSpan = rowSpan,
+        .columnSpan = columnSpan,
+        .alignment = alignment,
+    });
+}
+
 void GuiGridLayout::add(std::unique_ptr<GuiLayout> pLayout, std::size_t row, std::size_t column)
 {
     PRE(pLayout != nullptr);
@@ -276,7 +298,7 @@ std::size_t GuiGridLayout::rowCount() const
 {
     std::size_t count = rowMinimums_.size();
     for (const Cell& cell : cells_)
-        count = std::max(count, cell.row + 1);
+        count = std::max(count, cell.row + cell.rowSpan);
 
     return count;
 }
@@ -285,7 +307,7 @@ std::size_t GuiGridLayout::columnCount() const
 {
     std::size_t count = std::max(columnMinimums_.size(), columnStretches_.size());
     for (const Cell& cell : cells_)
-        count = std::max(count, cell.column + 1);
+        count = std::max(count, cell.column + cell.columnSpan);
 
     return count;
 }
@@ -300,6 +322,19 @@ Gui::Size GuiGridLayout::cellSize(const Cell& cell, Wanted wanted)
     return wanted == Wanted::MINIMUM ? cell.pLayout->minimumSizeHint() : cell.pLayout->sizeHint();
 }
 
+MATHEX_SCALAR GuiGridLayout::spannedExtent(
+    const Extents& extents,
+    std::size_t first,
+    std::size_t count,
+    std::size_t spacing)
+{
+    MATHEX_SCALAR total = spacing * (count - 1);
+    for (std::size_t index = first; index != first + count; ++index)
+        total += extents[index];
+
+    return total;
+}
+
 GuiGridLayout::Extents GuiGridLayout::columnWidths(Wanted wanted) const
 {
     Extents widths(columnCount(), 0);
@@ -308,7 +343,24 @@ GuiGridLayout::Extents GuiGridLayout::columnWidths(Wanted wanted) const
         widths[column] = columnMinimums_[column];
 
     for (const Cell& cell : cells_)
-        widths[cell.column] = std::max(widths[cell.column], cellSize(cell, wanted).width());
+    {
+        if (cell.columnSpan == 1)
+            widths[cell.column] = std::max(widths[cell.column], cellSize(cell, wanted).width());
+    }
+
+    // Every column is now as wide as what sits in it alone, which is all a spanning
+    // cell needs to know to say whether it still wants more.
+    for (const Cell& cell : cells_)
+    {
+        if (cell.columnSpan == 1)
+            continue;
+
+        const MATHEX_SCALAR have = spannedExtent(widths, cell.column, cell.columnSpan, horizontalSpacing_);
+        const MATHEX_SCALAR wants = cellSize(cell, wanted).width();
+
+        if (wants > have)
+            widths[cell.column + cell.columnSpan - 1] += wants - have;
+    }
 
     return widths;
 }
@@ -321,7 +373,22 @@ GuiGridLayout::Extents GuiGridLayout::rowHeights(Wanted wanted) const
         heights[row] = rowMinimums_[row];
 
     for (const Cell& cell : cells_)
-        heights[cell.row] = std::max(heights[cell.row], cellSize(cell, wanted).height());
+    {
+        if (cell.rowSpan == 1)
+            heights[cell.row] = std::max(heights[cell.row], cellSize(cell, wanted).height());
+    }
+
+    for (const Cell& cell : cells_)
+    {
+        if (cell.rowSpan == 1)
+            continue;
+
+        const MATHEX_SCALAR have = spannedExtent(heights, cell.row, cell.rowSpan, verticalSpacing_);
+        const MATHEX_SCALAR wants = cellSize(cell, wanted).height();
+
+        if (wants > have)
+            heights[cell.row + cell.rowSpan - 1] += wants - have;
+    }
 
     return heights;
 }
@@ -417,7 +484,11 @@ void GuiGridLayout::setGeometry(const Gui::Box& box)
         const Gui::Coord topLeft(
             box.minCorner().x() + columnOffsets[cell.column],
             box.minCorner().y() + rowOffsets[cell.row]);
-        const Gui::Box cellBox(topLeft, Gui::Size(widths[cell.column], heights[cell.row]));
+        const Gui::Box cellBox(
+            topLeft,
+            Gui::Size(
+                spannedExtent(widths, cell.column, cell.columnSpan, horizontalSpacing_),
+                spannedExtent(heights, cell.row, cell.rowSpan, verticalSpacing_)));
 
         if (cell.pDisplayable)
         {
@@ -445,7 +516,8 @@ void GuiGridLayout::setGeometry(const Gui::Box& box)
 
 int GuiGridLayout::cellBaseline(const Cell& cell, MATHEX_SCALAR height)
 {
-    if (! cell.pDisplayable || ! (cell.alignment & Gui::AlignBaseline))
+    // A cell standing in more than one row has no one row's line to sit on.
+    if (! cell.pDisplayable || cell.rowSpan != 1 || ! (cell.alignment & Gui::AlignBaseline))
         return -1;
 
     return cell.pDisplayable->baselineAt(height);

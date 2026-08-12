@@ -139,6 +139,20 @@ public:
     void add(GuiDisplayable* pDisplayable, std::size_t row, std::size_t column, Gui::Alignment alignment = {});
     // PRE( pDisplayable != nullptr );
 
+    // Puts the displayable across several cells. It asks nothing of any single row or
+    // column it spans, only of what they come to between them, so a heading written
+    // across a grid does not decide how wide its first column is.
+    void add(
+        GuiDisplayable* pDisplayable,
+        std::size_t row,
+        std::size_t column,
+        std::size_t rowSpan,
+        std::size_t columnSpan,
+        Gui::Alignment alignment = {});
+    // PRE( pDisplayable != nullptr );
+    // PRE( rowSpan != 0 );
+    // PRE( columnSpan != 0 );
+
     void add(std::unique_ptr<GuiLayout> pLayout, std::size_t row, std::size_t column);
     // PRE( pLayout != nullptr );
 
@@ -172,6 +186,8 @@ private:
         std::unique_ptr<GuiLayout> pLayout{};
         std::size_t row{};
         std::size_t column{};
+        std::size_t rowSpan{1};
+        std::size_t columnSpan{1};
         Gui::Alignment alignment{};
     };
 
@@ -185,6 +201,10 @@ private:
     };
 
     static Gui::Size cellSize(const Cell& cell, Wanted wanted);
+
+    // What count consecutive extents come to, spacing included, starting at first.
+    static MATHEX_SCALAR
+    spannedExtent(const Extents& extents, std::size_t first, std::size_t count, std::size_t spacing);
 
     Extents columnWidths(Wanted wanted) const;
 
