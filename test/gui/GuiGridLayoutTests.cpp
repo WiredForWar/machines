@@ -308,3 +308,115 @@ TEST(GuiGridLayoutTests, Baseline_IsWorkedOutRowByRow)
     EXPECT_EQ(5, pFirstRow->relativeBoundary().minCorner().y());
     EXPECT_EQ(24, pSecondRow->relativeBoundary().minCorner().y());
 }
+
+TEST(GuiGridLayoutTests, Stretch_SharesTheSpareRoomBetweenTheColumnsThatAskedForIt)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(10, 0);
+
+    GuiDisplayable* pLeft = itemOfSize(&root, Gui::Size(30, 10));
+    GuiDisplayable* pMiddle = itemOfSize(&root, Gui::Size(30, 10));
+    GuiDisplayable* pFixed = itemOfSize(&root, Gui::Size(50, 10));
+
+    layout.add(pLeft, 0, 0);
+    layout.add(pMiddle, 0, 1);
+    layout.add(pFixed, 0, 2);
+
+    layout.setColumnStretch(0, 1);
+    layout.setColumnStretch(1, 1);
+
+    // Wanted 30 + 30 + 50 and two gaps of ten, so 130 in a box of 230 leaves 100 to
+    // share, fifty each. The column that did not ask keeps to its width.
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), Gui::Size(230, 10)));
+
+    EXPECT_EQ(Gui::Size(80, 10), pLeft->size());
+    EXPECT_EQ(Gui::Size(80, 10), pMiddle->size());
+    EXPECT_EQ(Gui::Size(50, 10), pFixed->size());
+
+    EXPECT_EQ(0, pLeft->relativeBoundary().minCorner().x());
+    EXPECT_EQ(90, pMiddle->relativeBoundary().minCorner().x());
+    EXPECT_EQ(180, pFixed->relativeBoundary().minCorner().x());
+}
+
+TEST(GuiGridLayoutTests, Stretch_InProportion)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    GuiDisplayable* pOne = itemOfSize(&root, Gui::Size(10, 10));
+    GuiDisplayable* pThree = itemOfSize(&root, Gui::Size(10, 10));
+
+    layout.add(pOne, 0, 0);
+    layout.add(pThree, 0, 1);
+    layout.setColumnStretch(0, 1);
+    layout.setColumnStretch(1, 3);
+
+    // Twenty wanted in a hundred leaves eighty, split one to three.
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), Gui::Size(100, 10)));
+
+    EXPECT_EQ(Gui::Size(30, 10), pOne->size());
+    EXPECT_EQ(Gui::Size(70, 10), pThree->size());
+}
+
+TEST(GuiGridLayoutTests, Stretch_KeepsToWholePixels)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    GuiDisplayable* pFirst = itemOfSize(&root, Gui::Size(10, 10));
+    GuiDisplayable* pLast = itemOfSize(&root, Gui::Size(10, 10));
+
+    layout.add(pFirst, 0, 0);
+    layout.add(pLast, 0, 1);
+    layout.setColumnStretch(0, 1);
+    layout.setColumnStretch(1, 1);
+
+    // Twenty wanted in forty five leaves twenty five, which does not halve. The odd
+    // pixel goes to the last that asked rather than to half a pixel each.
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), Gui::Size(45, 10)));
+
+    EXPECT_EQ(22, pFirst->size().width());
+    EXPECT_EQ(23, pLast->size().width());
+    EXPECT_EQ(45, pFirst->size().width() + pLast->size().width());
+}
+
+TEST(GuiGridLayoutTests, Stretch_SaysNothingWhenThereIsNoRoomToShare)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout;
+
+    GuiDisplayable* pItem = itemOfSize(&root, Gui::Size(30, 10));
+    layout.add(pItem, 0, 0);
+    layout.setColumnStretch(0, 1);
+
+    // Given exactly what it wanted, and given less than that, a stretching column is
+    // no different from one that never asked.
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), layout.sizeHint()));
+    EXPECT_EQ(30, pItem->size().width());
+
+    layout.setGeometry(Gui::Box(Gui::Coord(0, 0), Gui::Size(20, 10)));
+    EXPECT_EQ(30, pItem->size().width());
+}
+
+TEST(GuiGridLayoutTests, Stretch_LeavesTheSizeHintAlone)
+{
+    GuiTest::Root root(Gui::Box(0, 0, 500, 500));
+    GuiGridLayout layout(10, 0);
+
+    layout.add(itemOfSize(&root, Gui::Size(30, 10)), 0, 0);
+    layout.add(itemOfSize(&root, Gui::Size(50, 10)), 0, 1);
+    layout.setColumnStretch(0, 1);
+
+    // What it would like is what its contents need; stretch is about what to do with
+    // more room than that, so it says nothing here.
+    EXPECT_EQ(Gui::Size(90, 10), layout.sizeHint());
+}
+
+TEST(GuiGridLayoutTests, Stretch_CountsTowardsTheColumnsEvenWithNothingInThem)
+{
+    GuiGridLayout layout;
+
+    layout.setColumnStretch(2, 1);
+
+    EXPECT_EQ(3u, layout.columnCount());
+}
