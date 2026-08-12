@@ -97,13 +97,6 @@ void MachProductionBank::updateQueueIcons()
 void MachProductionBank::updateProgress()
 {
     // If the factory is building, we'll need a progress bar
-    MachLog::ObjectType objectType;
-    int subType;
-    MachLogMachine::Level hwLevel;
-    MachLogMachine::Level swLevel;
-    MachPhys::WeaponCombo wc;
-
-    // NB the arguments are for return value, passed by non-const reference.
     if (pFactory_->currentlyBuilding())
     {
         pIcons_->updateProgress(pFactory_->percentComplete());

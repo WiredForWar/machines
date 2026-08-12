@@ -21,7 +21,6 @@ class MachGuiBufferScrollButton;
 class MachHWResearchBankIcons;
 class MachLogHardwareLab;
 class MachInGameScreen;
-class DevKeyToCommandTranslator;
 
 // orthodox canonical (revoked)
 class MachHWResearchBank
@@ -49,10 +48,6 @@ public:
 
     // The hardware lab whose research queue is represented
     MachLogHardwareLab& hardwareLab();
-
-    // Called every time there is a buttonEvent. Returns true if the buttonEvent was
-    // processed (e.g. buttonEvent caused squad to be selected).
-    bool processButtonEvent(const DevButtonEvent& buttonEvent);
 
     ////////////////////////////////////////////////////////////////////////////////
     // Inherited from W4dObserver
