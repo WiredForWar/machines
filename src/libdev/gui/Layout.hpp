@@ -147,6 +147,12 @@ public:
     void setRowMinimumHeight(std::size_t row, std::size_t height);
     void setColumnMinimumWidth(std::size_t column, std::size_t width);
 
+    // How the room left over once every column has what it needs is shared out.
+    // Columns with a stretch divide it between them in proportion; the rest keep to
+    // their width. Nothing stretches unless told to, so a grid given exactly its
+    // preferred size lays out the same either way.
+    void setColumnStretch(std::size_t column, std::size_t stretch);
+
     std::size_t rowCount() const;
     std::size_t columnCount() const;
 
@@ -181,6 +187,10 @@ private:
     static Gui::Size cellSize(const Cell& cell, Wanted wanted);
 
     Extents columnWidths(Wanted wanted) const;
+
+    // The column widths once the room left over in a box of the given width has been
+    // shared out between the columns that stretch.
+    Extents stretchedColumnWidths(MATHEX_SCALAR width) const;
     Extents rowHeights(Wanted wanted) const;
     Gui::Size totalSize(Wanted wanted) const;
 
@@ -200,6 +210,7 @@ private:
     Cells cells_{};
     std::vector<std::size_t> rowMinimums_{};
     std::vector<std::size_t> columnMinimums_{};
+    std::vector<std::size_t> columnStretches_{};
 };
 
 //////////////////////////////////////////////////////////////////////

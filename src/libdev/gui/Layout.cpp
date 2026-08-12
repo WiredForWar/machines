@@ -216,6 +216,62 @@ void GuiGridLayout::setColumnMinimumWidth(std::size_t column, std::size_t width)
     columnMinimums_[column] = width;
 }
 
+void GuiGridLayout::setColumnStretch(std::size_t column, std::size_t stretch)
+{
+    if (columnStretches_.size() <= column)
+        columnStretches_.resize(column + 1);
+
+    columnStretches_[column] = stretch;
+}
+
+GuiGridLayout::Extents GuiGridLayout::stretchedColumnWidths(MATHEX_SCALAR width) const
+{
+    Extents widths = columnWidths(Wanted::PREFERRED);
+
+    std::size_t totalStretch = 0;
+    for (std::size_t stretch : columnStretches_)
+        totalStretch += stretch;
+
+    if (totalStretch == 0 || widths.empty())
+        return widths;
+
+    MATHEX_SCALAR wanted = 0;
+    for (MATHEX_SCALAR columnWidth : widths)
+        wanted += columnWidth;
+
+    wanted += horizontalSpacing_ * (widths.size() - 1);
+
+    const MATHEX_SCALAR spare = width - wanted;
+    if (spare <= 0)
+        return widths;
+
+    // Whole pixels, since half a column of one is not a place anything can be drawn.
+    // Whatever does not divide goes to the last column that stretches.
+    std::size_t lastStretching = 0;
+    for (std::size_t column = 0; column != columnStretches_.size(); ++column)
+    {
+        if (columnStretches_[column] != 0)
+            lastStretching = column;
+    }
+
+    MATHEX_SCALAR shared = 0;
+    for (std::size_t column = 0; column != columnStretches_.size(); ++column)
+    {
+        const std::size_t stretch = columnStretches_[column];
+        if (stretch == 0)
+            continue;
+
+        const MATHEX_SCALAR share = (column == lastStretching)
+            ? spare - shared
+            : std::floor((spare * stretch) / totalStretch);
+
+        widths[column] += share;
+        shared += share;
+    }
+
+    return widths;
+}
+
 std::size_t GuiGridLayout::rowCount() const
 {
     std::size_t count = rowMinimums_.size();
@@ -227,7 +283,7 @@ std::size_t GuiGridLayout::rowCount() const
 
 std::size_t GuiGridLayout::columnCount() const
 {
-    std::size_t count = columnMinimums_.size();
+    std::size_t count = std::max(columnMinimums_.size(), columnStretches_.size());
     for (const Cell& cell : cells_)
         count = std::max(count, cell.column + 1);
 
@@ -335,7 +391,7 @@ Gui::Box GuiGridLayout::placeInCell(const Gui::Box& cellBox, const Gui::Size& wa
 
 void GuiGridLayout::setGeometry(const Gui::Box& box)
 {
-    const Extents widths = columnWidths(Wanted::PREFERRED);
+    const Extents widths = stretchedColumnWidths(box.size().width());
     const Extents heights = rowHeights(Wanted::PREFERRED);
 
     Extents columnOffsets(widths.size(), 0);
