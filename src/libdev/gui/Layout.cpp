@@ -354,6 +354,8 @@ void GuiGridLayout::setGeometry(const Gui::Box& box)
         offset += heights[row] + verticalSpacing_;
     }
 
+    const Extents baselines = rowBaselines(heights);
+
     for (const Cell& cell : cells_)
     {
         const Gui::Coord topLeft(
@@ -363,12 +365,50 @@ void GuiGridLayout::setGeometry(const Gui::Box& box)
 
         if (cell.pDisplayable)
         {
-            cell.pDisplayable->setRelativeBoundary(
-                placeInCell(cellBox, cellSize(cell, Wanted::PREFERRED), cell.alignment));
+            Gui::Box placed = placeInCell(cellBox, cellSize(cell, Wanted::PREFERRED), cell.alignment);
+            const int own = cellBaseline(cell, placed.size().height());
+
+            if (baselines[cell.row] >= 0 && own >= 0)
+            {
+                // Drop it by however much shallower its own line is than the row's,
+                // which puts its text on the row's line without moving it within its
+                // own box.
+                placed = Gui::Box(
+                    Gui::Coord(placed.minCorner().x(), cellBox.minCorner().y() + baselines[cell.row] - own),
+                    placed.size());
+            }
+
+            cell.pDisplayable->setRelativeBoundary(placed);
         }
         else
         {
             cell.pLayout->setGeometry(cellBox);
         }
     }
+}
+
+int GuiGridLayout::cellBaseline(const Cell& cell, MATHEX_SCALAR height)
+{
+    if (! cell.pDisplayable || ! (cell.alignment & Gui::AlignBaseline))
+        return -1;
+
+    return cell.pDisplayable->baselineAt(height);
+}
+
+GuiGridLayout::Extents GuiGridLayout::rowBaselines(const Extents& heights) const
+{
+    // A row puts everything that asked on the deepest line any of them wanted, so
+    // that the one needing the most room above its text still has it.
+    Extents baselines(heights.size(), -1);
+
+    for (const Cell& cell : cells_)
+    {
+        const Gui::Size wanted = cellSize(cell, Wanted::PREFERRED);
+        const MATHEX_SCALAR height
+            = (cell.alignment & Gui::AlignVertical_Mask) ? std::min(wanted.height(), heights[cell.row]) : heights[cell.row];
+
+        baselines[cell.row] = std::max<MATHEX_SCALAR>(baselines[cell.row], cellBaseline(cell, height));
+    }
+
+    return baselines;
 }

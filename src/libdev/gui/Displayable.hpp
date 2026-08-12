@@ -153,6 +153,12 @@ public:
     virtual Gui::Size sizeHint() const;
     virtual Gui::Size minimumSizeHint() const;
 
+    // How far below the top of this displayable the text in it sits, for a given
+    // height of it, or -1 for one with no text to line up. A row of a layout takes
+    // the largest of these and gives every displayable in it the same one, so that
+    // what is written across the row reads as one line whatever it is set in.
+    virtual int baselineAt(MATHEX_SCALAR height) const;
+
     bool contains(Gui::XCoord x, Gui::YCoord y) const;
     // POST( iff( result, boundary().contains( Gui::Coord( x, y ) ) ) );
 
