@@ -65,10 +65,10 @@ public:
         : GuiBitmapButtonWithFilledBorder(
             pParent,
             rel,
-            GuiBorderMetrics(1, 1, 1),
+            GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
             GuiFilledBorderColours(MachGui::VERYDARKGREY(), Gui::LIGHTGREY(), Gui::DARKGREY(), Gui::GREEN()),
             MachGui::getScaledImage("gui/map/mapt.bmp"),
-            Gui::Coord(1, 1))
+            Gui::Coord(1, 1) * Gui::uiScaleFactor())
         , pMap_(nullptr)
         , pInGameScreen_(pInGameScreen)
     {
@@ -131,10 +131,10 @@ public:
         : GuiBitmapButtonWithFilledBorder(
             pParent,
             rel,
-            GuiBorderMetrics(1, 1, 1),
+            GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
             GuiFilledBorderColours(MachGui::VERYDARKGREY(), Gui::LIGHTGREY(), Gui::DARKGREY(), Gui::GREEN()),
             MachGui::getScaledImage("gui/map/mapm.bmp"),
-            Gui::Coord(1, 1))
+            Gui::Coord(1, 1) * Gui::uiScaleFactor())
         , pMap_(nullptr)
         , pInGameScreen_(pInGameScreen)
     {

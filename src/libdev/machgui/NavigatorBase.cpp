@@ -94,10 +94,10 @@ public:
         : GuiBitmapButtonWithFilledBorder(
             pParent,
             rel,
-            GuiBorderMetrics(1, 1, 1),
+            GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
             GuiFilledBorderColours(Gui::BLACK(), Gui::LIGHTGREY(), Gui::DARKGREY(), Gui::GREEN()),
             MachGui::getScaledImage(bitmapFilename.pathname()),
-            Gui::Coord(1, 1))
+            Gui::Coord(1, 1) * Gui::uiScaleFactor())
         , stringId_(stringId)
     {
     }
