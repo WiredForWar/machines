@@ -47,6 +47,8 @@ public:
 
     static int implicitHeight();
 
+    Gui::Size sizeHint() const override;
+
 protected:
     void doDisplay() override;
     void doHandleMouseClickEvent(const GuiMouseEvent& event) override;

@@ -62,6 +62,8 @@ public:
     // one would sit its text a border lower than the rest of its row if it kept it.
     static size_t reqHeight(bool border);
 
+    Gui::Size sizeHint() const override;
+
     bool doHandleNavigationKey(NavKey, GuiDisplayable**) override;
     void hasFocus(bool) override;
 
