@@ -13,7 +13,7 @@
 #define _MACHGUI_HWREBANK_HPP
 
 #include "base/base.hpp"
-#include "gui/Displayable.hpp"
+#include "gui/Container.hpp"
 #include "world4d/Subject/Observer.hpp"
 
 // Forward refs
@@ -25,7 +25,7 @@ class DevKeyToCommandTranslator;
 
 // orthodox canonical (revoked)
 class MachHWResearchBank
-    : public GuiDisplayable
+    : public GuiContainer
     , public W4dObserver
 {
 public:
@@ -46,9 +46,6 @@ public:
 
     // Update progress bars
     void updateProgress();
-
-    // inherited from GuiDisplayable...
-    void doDisplay() override;
 
     // The hardware lab whose research queue is represented
     MachLogHardwareLab& hardwareLab();
