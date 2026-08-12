@@ -2,8 +2,8 @@
 
 #include "gui/Layout.hpp"
 
-GuiContainer::GuiContainer(GuiDisplayable* pParent, const Gui::Box& box)
-    : GuiDisplayable(pParent, box)
+GuiContainer::GuiContainer(GuiDisplayable* pParent, const Gui::Box& box, Layer layer)
+    : GuiDisplayable(pParent, box, layer)
 {
 }
 

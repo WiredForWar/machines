@@ -15,7 +15,7 @@ class GuiLayout;
 class GuiContainer : public GuiDisplayable
 {
 public:
-    GuiContainer(GuiDisplayable* pParent, const Gui::Box& box);
+    GuiContainer(GuiDisplayable* pParent, const Gui::Box& box, Layer layer = LAYER1);
     ~GuiContainer() override;
 
     // Hands the placing of the children to pLayout, dropping whatever was placing
