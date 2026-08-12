@@ -51,6 +51,7 @@ public:
 
 protected:
     void doDisplay() override;
+    void doResized() override;
     void doHandleMouseClickEvent(const GuiMouseEvent& event) override;
     void doHandleMouseEnterEvent(const GuiMouseEvent& event) override;
     void doHandleContainsMouseEvent(const GuiMouseEvent& event) override;
@@ -64,6 +65,10 @@ private:
     MachGuiCheckBox& operator=(const MachGuiCheckBox&) = delete;
 
     std::string label_;
+    // The label ends a gap short of the indicator, both of them measured from the
+    // right hand edge, so this follows the width.
+    void updateTextPosition();
+
     Gui::Coord textPos_{};
     bool isChecked_{};
     bool isHighlighted_{};

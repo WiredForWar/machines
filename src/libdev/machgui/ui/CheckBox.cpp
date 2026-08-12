@@ -41,15 +41,25 @@ MachGuiCheckBox::MachGuiCheckBox(
     checkHighlightBmp_.enableColourKeying();
     uncheckHighlightBmp_.enableColourKeying();
 
-    const auto ScaledSize = IndicatorSize * MachGui::menuScaleFactor();
-    Gui::Coord indicatorPosition(absoluteBoundary().bottomRight() - Gui::Vec(ScaledSize.width(), ScaledSize.height()));
-
-    constexpr int spacing{8};
-    textPos_ = Gui::Coord(
-        width() - (IndicatorSize.width() + spacing) * MachGui::menuScaleFactor() - font_.horizontalAdvance(label_),
-        font_.height() > height() ? 0 : (height() - font_.height()) / 2);
+    updateTextPosition();
 
     TEST_INVARIANT;
+}
+
+void MachGuiCheckBox::updateTextPosition()
+{
+    // The indicator sits in the corner, and the label ends a gap short of it, so both
+    // of them follow the right hand edge wherever it goes.
+    constexpr int spacing{8};
+
+    textPos_ = Gui::Coord(
+        width() - (IndicatorSize.width() + spacing) * MachGui::menuScaleFactor() - font_.horizontalAdvance(label_),
+        font_.height() > height() ? 0 : Gui::textTopIn(height(), font_));
+}
+
+void MachGuiCheckBox::doResized()
+{
+    updateTextPosition();
 }
 
 MachGuiCheckBox::~MachGuiCheckBox()
