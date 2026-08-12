@@ -91,10 +91,15 @@ public:
         : GuiBitmapButtonWithFilledBorder(
             pParent,
             rel,
-            GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
+            // TEMPORARY, to be dropped once the art is right: the two times art
+            // for a construction navigator icon is 48 by 59 where twice its own
+            // 24 by 29 is 48 by 58, and the row it goes in keeps 33 times the
+            // scale for it. The four pixels an unscaled border takes are the only
+            // thing still leaving room for that extra row.
+            GuiBorderMetrics(1, 1, 1),
             GuiFilledBorderColours(Gui::BLACK(), Gui::LIGHTGREY(), Gui::DARKGREY(), Gui::GREEN()),
             MachGui::getScaledImage(bitmapFilename.pathname()),
-            Gui::Coord(1, 1) * Gui::uiScaleFactor())
+            Gui::Coord(1, 1))
         , stringId_(stringId)
     {
     }
