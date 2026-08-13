@@ -244,6 +244,12 @@ void MachGuiDropDownListBoxCreator::doDisplay()
         absoluteBoundary().minCorner().x() + 1 * MachGui::menuScaleFactor() + offset,
         absoluteBoundary().minCorner().y() + Gui::textTopIn(height(), getFont()));
 
+    // The highlight covers the whole box. Where there is a border it is drawn over the
+    // highlight afterwards, leaving it filling the room inside; where there is none
+    // there is nothing to cover it and it fills the box. Drawn a scaled pixel short it
+    // came out right only when a border made up the difference, and a borderless drop
+    // down was left highlighted a pixel short under its text.
+
     if (!isEnabled())
     {
         GuiPainter::instance()
@@ -255,14 +261,14 @@ void MachGuiDropDownListBoxCreator::doDisplay()
         {
             GuiPainter::instance().blit(
                 MachGui::longYellowGlowBmp(),
-                Gui::Box(0, 0, width(), height() - 1 * MachGui::menuScaleFactor()),
+                Gui::Box(0, 0, width(), height()),
                 absoluteBoundary().minCorner());
         }
         else
         {
             GuiPainter::instance().blit(
                 MachGui::longGlowBmp(),
-                Gui::Box(0, 0, width(), height() - 1 * MachGui::menuScaleFactor()),
+                Gui::Box(0, 0, width(), height()),
                 absoluteBoundary().minCorner());
         }
         GuiPainter::instance().drawText(currentText(), Ren::Point(textPos.x(), textPos.y()), getHighlightFont(), width() - offset2);
@@ -273,7 +279,7 @@ void MachGuiDropDownListBoxCreator::doDisplay()
         {
             GuiPainter::instance().blit(
                 MachGui::longYellowGlowBmp(),
-                Gui::Box(0, 0, width(), height() - 1 * MachGui::menuScaleFactor()),
+                Gui::Box(0, 0, width(), height()),
                 absoluteBoundary().minCorner());
 
             GuiPainter::instance().drawText(currentText(), Ren::Point(textPos.x(), textPos.y()), getHighlightFont(), width() - offset2);
