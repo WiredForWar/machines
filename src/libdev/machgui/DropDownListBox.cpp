@@ -50,22 +50,24 @@ GuiBmpFont MachGuiDropDownListBoxItem::getWhiteFont()
 // virtual
 void MachGuiDropDownListBoxItem::doDisplay()
 {
-    // An item stands one scaled pixel short of its own height, since it shares that
-    // pixel with the item below it, and the highlight is drawn to that shorter figure.
-    // The capitals sit in the middle of it, which is not a whole number of scaled
-    // pixels down: it is one and a half of them, so it has to be worked out rather
-    // than written down.
-    const int itemHeight = static_cast<int>(height()) - 1 * static_cast<int>(MachGui::menuScaleFactor());
-
+    // An item is as tall as the drop down it opens from, and the first of them stands
+    // exactly over it, so the capitals go in the middle of the whole height, as they
+    // do in the drop down itself. Measured from anything shorter they would step up
+    // by a pixel as the list opened, and sit high inside the border an unhighlighted
+    // item draws round itself.
+    //
+    // The scaled pixel an item shares with the one below it is in the spacing the
+    // list is given, not in anything drawn here: everything an item draws, fill,
+    // border and highlight alike, covers the whole of it.
     const Ren::Point textCoord(
         absoluteBoundary().minCorner().x() + 2 * MachGui::menuScaleFactor(),
-        absoluteBoundary().minCorner().y() + Gui::textTopIn(itemHeight, whiteFont_ ? getWhiteFont() : getFont()));
+        absoluteBoundary().minCorner().y() + Gui::textTopIn(height(), whiteFont_ ? getWhiteFont() : getFont()));
 
     if (isSelected())
     {
         GuiPainter::instance().blit(
             MachGui::longGlowBmp(),
-            Gui::Box(0, 0, width(), height() - 1 * MachGui::menuScaleFactor()),
+            Gui::Box(0, 0, width(), height()),
             absoluteBoundary().minCorner());
         GuiPainter::instance().drawText(text(), textCoord, getUnderlineFont(), width());
     }
@@ -73,7 +75,7 @@ void MachGuiDropDownListBoxItem::doDisplay()
     {
         GuiPainter::instance().blit(
             MachGui::longGlowBmp(),
-            Gui::Box(0, 0, width(), height() - 1 * MachGui::menuScaleFactor()),
+            Gui::Box(0, 0, width(), height()),
             absoluteBoundary().minCorner());
         GuiPainter::instance().drawText(text(), textCoord, getHighlightFont(), width());
     }
