@@ -35,7 +35,9 @@ public:
     // POST( value() >= minValue_ );
     // POST( value() <= maxValue_ );
 
-    MachGuiSlideBar(GuiDisplayable* pParent, Gui::Coord topLeft, std::size_t width);
+    // How tall it is follows from the button that slides along it. Whatever places it
+    // says where it goes.
+    MachGuiSlideBar(GuiDisplayable* pParent, std::size_t width);
     // POST( minValue_ == 0.0 );
     // POST( maxValue_ == 1.0 );
     // POST( value() == minValue_ );

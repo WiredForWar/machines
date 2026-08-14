@@ -18,30 +18,11 @@
 MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     GuiDisplayable* pParent,
     MachGuiStartupScreens* pStartupScreens,
-    int width)
-    : GuiDisplayable(pParent, Gui::Box(0, 0, width, reqHeight(false)))
-    , pStartupScreens_(pStartupScreens)
-    , whiteFont_(false)
-    , border_(false)
-{
-    setAcceptsFocus(true);
-
-    TEST_INVARIANT;
-}
-
-MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
-    GuiDisplayable* pParent,
-    MachGuiStartupScreens* pStartupScreens,
     int width,
-    bool whiteFont)
-    : GuiDisplayable(pParent, Gui::Box(0, 0, width, reqHeight(false)))
-    , pStartupScreens_(pStartupScreens)
-    , whiteFont_(whiteFont)
-    , border_(false)
+    bool whiteFont,
+    bool border)
+    : MachGuiDropDownListBoxCreator(pParent, pStartupScreens, Gui::Coord{}, width, whiteFont, border)
 {
-    setAcceptsFocus(true);
-
-    TEST_INVARIANT;
 }
 
 MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(

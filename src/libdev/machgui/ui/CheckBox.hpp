@@ -24,12 +24,10 @@ class MachGuiCheckBox
 public:
     using Callback = std::function<void(MachGuiCheckBox*)>;
 
-    // The coord specifying the postion of the box is the top left corner of the box,
-    // not the text label to the right of it.
-    MachGuiCheckBox(
-        GuiDisplayable* pParent,
-        const Gui::Box& box,
-        const ResolvedUiString& label);
+    // Takes the room the label, the gap after it and the indicator need. Whatever
+    // places it says where it goes, and a check box given more room than this keeps
+    // the indicator against its right hand edge.
+    MachGuiCheckBox(GuiDisplayable* pParent, const ResolvedUiString& label);
     ~MachGuiCheckBox() override;
 
     // Check/uncheck box
