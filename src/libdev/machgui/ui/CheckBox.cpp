@@ -165,17 +165,13 @@ void MachGuiCheckBox::hasFocus(bool newValue)
 
 Gui::Size MachGuiCheckBox::sizeHint() const
 {
-    // The label, the gap after it and the indicator. A check box given more room than
-    // this keeps the indicator against its right hand edge and the label beside it.
+    // The label, the gap after it and the indicator, and as tall as the indicator.
     constexpr int spacing{8};
     const int chrome = (IndicatorSize.width() + spacing) * MachGui::menuScaleFactor();
 
-    return Gui::Size(font_.horizontalAdvance(label_) + chrome, implicitHeight());
-}
-
-int MachGuiCheckBox::implicitHeight()
-{
-    return IndicatorSize.height() * MachGui::menuScaleFactor();
+    return Gui::Size(
+        font_.horizontalAdvance(label_) + chrome,
+        IndicatorSize.height() * MachGui::menuScaleFactor());
 }
 
 // virtual
