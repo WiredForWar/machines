@@ -34,8 +34,14 @@ public:
 
     // TODO: Eliminate entirely MachGuiStartupScreens from these constructors. The list is
     // placed against it and parented to it; the root would do for both.
-    MachGuiDropDownListBoxCreator(GuiDisplayable* pParent, MachGuiStartupScreens*, int width);
-    MachGuiDropDownListBoxCreator(GuiDisplayable* pParent, MachGuiStartupScreens*, int width, bool whiteFont);
+    // How tall it is follows from the text it shows. Given no corner, whatever places
+    // it says where it goes.
+    MachGuiDropDownListBoxCreator(
+        GuiDisplayable* pParent,
+        MachGuiStartupScreens*,
+        int width,
+        bool whiteFont = false,
+        bool border = false);
     MachGuiDropDownListBoxCreator(
         GuiDisplayable* pParent,
         MachGuiStartupScreens*,

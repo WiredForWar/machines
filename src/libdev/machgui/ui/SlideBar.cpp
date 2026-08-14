@@ -37,11 +37,8 @@ MachGuiSlideBar::MachGuiSlideBar(
     TEST_INVARIANT;
 }
 
-MachGuiSlideBar::MachGuiSlideBar(
-    GuiDisplayable* pParent,
-    Gui::Coord topLeft,
-    std::size_t width)
-    : GuiDisplayable(pParent, Gui::Box(topLeft, width, reqHeight()))
+MachGuiSlideBar::MachGuiSlideBar(GuiDisplayable* pParent, std::size_t width)
+    : GuiDisplayable(pParent, Gui::Box(Gui::Coord{}, width, reqHeight()))
     , highlighted_(false)
 {
     setAcceptsFocus(true);

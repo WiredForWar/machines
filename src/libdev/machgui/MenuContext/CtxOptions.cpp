@@ -6,48 +6,51 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/MenuContext/CtxOptions.hpp"
-#include "ctl/List.hpp"
-#include "system/ConfigVariables.hpp"
-#include "system/PathName.hpp"
-#include "system/Registry.hpp"
-#include "system/MemoryCaps.hpp"
-#include "sound/Mixer.hpp"
 
-#include "world4d/Sound/SoundManager.hpp"
-#include "world4d/Manager.hpp"
-#include "world4d/Scene/SceneManager.hpp"
-#include "render/Font.hpp"
-#include "render/Device.hpp"
-#include "render/Display.hpp"
-#include "render/RenderVariables.hpp"
-#include "render/WindowMode.hpp"
-#include "render/Capabilities.hpp"
-#include "gui/ResourceString.hpp"
-#include "gui/Font.hpp"
-#include "gui/Image.hpp"
-#include "machphys/ComplexityManager.hpp"
-#include "machphys/ComplexityItem.hpp"
-#include "machgui/VSyncMode.hpp"
+#include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/InputLayout.hpp"
+#include "machgui/MessageBoxResponder.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/VSyncMode.hpp"
 #include "machgui/gui.hpp"
+#include "machgui/internal/SoundManager.hpp"
+#include "machgui/internal/strings.hpp"
+#include "machgui/ui/CheckBox.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/MessageBoxResponder.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
 #include "machgui/ui/SlideBar.hpp"
-#include "machgui/DropDownListBoxCreator.hpp"
-#include "machgui/ui/CheckBox.hpp"
-#include "machgui/internal/SoundManager.hpp"
-#include "machgui/internal/strings.hpp"
-#include "machlog/Races.hpp"
-#include "machlog/Actors/Actor.hpp"
 
-#define OPTIONS_AREA_MINX 95
-#define OPTIONS_AREA_MINY 50
-#define OPTIMISATIONS_AREA_MINX OPTIONS_AREA_MINX
-#define OPTIMISATIONS_AREA_MINY 239
+#include "machlog/Actors/Actor.hpp"
+#include "machlog/Races.hpp"
+#include "machphys/ComplexityItem.hpp"
+#include "machphys/ComplexityManager.hpp"
+
+#include "world4d/Manager.hpp"
+#include "world4d/Scene/SceneManager.hpp"
+#include "world4d/Sound/SoundManager.hpp"
+
+#include "gui/Container.hpp"
+#include "gui/Font.hpp"
+#include "gui/Image.hpp"
+#include "gui/Layout.hpp"
+#include "gui/ResourceString.hpp"
+
+#include "render/Capabilities.hpp"
+#include "render/Device.hpp"
+#include "render/Display.hpp"
+#include "render/Font.hpp"
+#include "render/RenderVariables.hpp"
+#include "render/WindowMode.hpp"
+
+#include "sound/Mixer.hpp"
+
+#include "ctl/List.hpp"
+#include "system/ConfigVariables.hpp"
+#include "system/MemoryCaps.hpp"
+#include "system/PathName.hpp"
+#include "system/Registry.hpp"
 
 namespace
 {
@@ -85,11 +88,23 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
     // Get the display, required for things like gamma correction, display drivers etc
     RenDisplay* pDisplay_ = W4dManager::instance().sceneManager()->pDevice()->display();
 
-    // Create buttons
+    const uint menuScaleFactor = MachGui::menuScaleFactor();
+
+    // Everything on the screen fills the space between these two corners, in three
+    // columns: a check box, the label naming the control across from it, and the
+    // control. The control is the width it is; the other two divide whatever is left,
+    // so that what is written in either ends against the same edge all the way down.
+    const Gui::Box optionsArea(
+        Gui::Coord(92, 50) * menuScaleFactor,
+        Gui::Coord(532, 377) * menuScaleFactor);
+    const uint spacing = 9 * menuScaleFactor;
+    const uint controlWidth = 153 * menuScaleFactor;
+
+    // Create buttons.
+    // Where each button goes is settled by the artwork, not by anything around it.
     {
-        const uint menuScaleFactor = MachGui::menuScaleFactor();
-        const Gui::Coord okTopLeft = Gui::Coord(85, 377) * menuScaleFactor;
         const Gui::Size buttonSize = Gui::Size(206, 46) * menuScaleFactor;
+        const Gui::Coord okTopLeft = Gui::Coord(85, 377) * menuScaleFactor;
         const Gui::Coord cancelTopLeft = Gui::Coord(337, 377) * menuScaleFactor;
 
         MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
@@ -108,107 +123,87 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
         pOkBtn->defaultControl(true);
     }
 
-    // Display large headings
-    const Ren::Font& font = MachGui::Menu::font();
-    GuiResourceString optionsHeading(IDS_MENULB_OPTIONS);
-    new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            Gui::Coord(OPTIONS_AREA_MINX, OPTIONS_AREA_MINY) * MachGui::menuScaleFactor(),
-            Gui::Size(
-                font.horizontalAdvance(optionsHeading.asString(), MachGui::Menu::menuLightTextOptions()),
-                font.height() + 2 * MachGui::menuScaleFactor())),
-        IDS_MENULB_OPTIONS,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
+    enum Column
+    {
+        CHECK_BOX_COLUMN,
+        LABEL_COLUMN,
+        CONTROL_COLUMN,
+        COLUMN_COUNT,
+    };
 
-    GuiResourceString optimisationsHeading(IDS_MENULB_OPTIMISATIONS);
-    new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            Gui::Coord(OPTIMISATIONS_AREA_MINX, OPTIMISATIONS_AREA_MINY) * MachGui::menuScaleFactor(),
-            Gui::Size(
-                font.horizontalAdvance(optimisationsHeading.asString(), MachGui::Menu::menuLightTextOptions()),
-                font.height() + 2 * MachGui::menuScaleFactor())),
-        IDS_MENULB_OPTIMISATIONS,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-    // Initialise gui items
+    auto* pArea = new GuiContainer(pStartupScreens, optionsArea);
+    auto pGrid = std::make_unique<GuiGridLayout>(spacing, spacing);
 
-    const uint menuScaleFactor = MachGui::menuScaleFactor();
-    const uint firstColumnX = 92 * menuScaleFactor;
-    const uint contentY = 79 * menuScaleFactor;
-    const uint firstColumnWidth = 157 * menuScaleFactor;
-    const uint columnSpacing = 3 * menuScaleFactor;
-    const uint secondColumnX = firstColumnX + firstColumnWidth + columnSpacing;
-    const uint secondColumnTextWidth = 120 * menuScaleFactor;
-    const uint secondColumnSpacing = 7 * menuScaleFactor;
-    const uint secondColumnInputX = secondColumnX + secondColumnTextWidth + secondColumnSpacing;
-    const uint secondColumnInputWidth = 153 * menuScaleFactor;
-    const uint rowHeight = MachGuiCheckBox::implicitHeight();
-    const uint verticalSpacing = 9 * menuScaleFactor;
-    int itemsIn1stColumn{};
-    int itemsIn2ndColumn{};
+    pGrid->setColumnStretch(CHECK_BOX_COLUMN, 1);
+    pGrid->setColumnStretch(LABEL_COLUMN, 1);
+    pGrid->setColumnMinimumWidth(CONTROL_COLUMN, controlWidth);
+
+    // The check boxes and the labelled controls count their rows apart, neither
+    // knowing how many the other holds. A heading stands across all three columns and
+    // starts the two counts again below itself.
+    std::size_t checkBoxRow{};
+    std::size_t controlRow{};
+
+    // Nothing is told where it goes or how much room it has. Each is built at the size
+    // it asks for and the grid places it, which is the only thing that knows what a
+    // row can spare.
+    auto addHeading = [&](const ResolvedUiString& heading)
+    {
+        const std::size_t row = std::max(checkBoxRow, controlRow);
+
+        pGrid->add(
+            new MachGuiMenuText(
+                pArea,
+                heading,
+                MachGui::Menu::font(),
+                MachGui::Menu::menuLightTextOptions(),
+                Gui::AlignLeft),
+            row,
+            CHECK_BOX_COLUMN,
+            1,
+            COLUMN_COUNT);
+
+        checkBoxRow = row + 1;
+        controlRow = row + 1;
+    };
 
     auto addCheckBox = [&](const ResolvedUiString& label) -> MachGuiCheckBox*
     {
-        const uint y = contentY + (rowHeight + verticalSpacing) * itemsIn1stColumn;
-        auto* checkBox = new MachGuiCheckBox(
-            pStartupScreens,
-            Gui::Box(
-                Gui::Coord(firstColumnX, y),
-                Gui::Size(firstColumnWidth, rowHeight)),
-            label);
-        ++itemsIn1stColumn;
+        auto* checkBox = new MachGuiCheckBox(pArea, label);
+        pGrid->add(checkBox, checkBoxRow, CHECK_BOX_COLUMN);
+        ++checkBoxRow;
         return checkBox;
+    };
+
+    auto addControlLabel = [&](const ResolvedUiString& label)
+    {
+        pGrid->add(
+            new MachGuiMenuText(pArea, label, MachGui::Menu::smallFontLight(), Gui::AlignRight),
+            controlRow,
+            LABEL_COLUMN);
     };
 
     auto addSliderBar = [&](const ResolvedUiString& label) -> MachGuiSlideBar*
     {
-        const uint y = contentY + (rowHeight + verticalSpacing) * itemsIn2ndColumn;
+        addControlLabel(label);
 
-        new MachGuiMenuText(
-            pStartupScreens,
-            Gui::Box(
-                Gui::Coord(secondColumnX, y),
-                Gui::Size(secondColumnTextWidth, rowHeight)),
-            label,
-            MachGui::Menu::smallFontLight(),
-            Gui::AlignRight);
-
-        auto* slider = new MachGuiSlideBar(
-            pStartupScreens,
-            Gui::Coord(secondColumnInputX, y),
-            secondColumnInputWidth);
-        ++itemsIn2ndColumn;
+        auto* slider = new MachGuiSlideBar(pArea, controlWidth);
+        pGrid->add(slider, controlRow, CONTROL_COLUMN);
+        ++controlRow;
         return slider;
     };
 
     auto addDropDown = [&](const ResolvedUiString& label) -> MachGuiDropDownListBoxCreator*
     {
-        const uint y = contentY + (rowHeight + verticalSpacing) * itemsIn2ndColumn;
+        addControlLabel(label);
 
-        new MachGuiMenuText(
-            pStartupScreens,
-            Gui::Box(
-                Gui::Coord(secondColumnX, y),
-                Gui::Size(secondColumnTextWidth, rowHeight)),
-            label,
-            MachGui::Menu::smallFontLight(),
-            Gui::AlignRight);
-
-        auto* dropDown = new MachGuiDropDownListBoxCreator(
-            pStartupScreens,
-            pStartupScreens,
-            Gui::Coord(secondColumnInputX, y),
-            secondColumnInputWidth,
-            false,
-            true);
-        ++itemsIn2ndColumn;
+        auto* dropDown = new MachGuiDropDownListBoxCreator(pArea, pStartupScreens, controlWidth, false, true);
+        pGrid->add(dropDown, controlRow, CONTROL_COLUMN);
+        ++controlRow;
         return dropDown;
     };
+
+    addHeading(IDS_MENULB_OPTIONS);
 
     // Create check boxes
     pSound3d_ = addCheckBox(IDS_MENU_3DSOUND);
@@ -266,70 +261,31 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
         Config::uiGroundCameraAcceleration.set(v);
     });
 
+    addHeading(IDS_MENULB_OPTIMISATIONS);
+
+    for (const MachPhysComplexityBooleanItem* item : MachPhysComplexityManager::instance().booleanItems())
     {
-        const MachPhysComplexityManager::BooleanItems& boolItems = MachPhysComplexityManager::instance().booleanItems();
-        // Access boolean items
-        uint index = 0;
-        const auto optimizationAreaCoord = Gui::Coord(95, OPTIMISATIONS_AREA_MINY + 33) * MachGui::menuScaleFactor();
-        const int verticalStep = 20 * MachGui::menuScaleFactor();
-        const int boxWidth = 157 * MachGui::menuScaleFactor();
-        for (const MachPhysComplexityBooleanItem *item : boolItems)
-        {
-            booleanOptimisations_.push_back(new MachGuiCheckBox(
-                pStartupScreens,
-                Gui::Box(
-                    optimizationAreaCoord + Gui::Coord(0, verticalStep * index),
-                    MexSize2d(boxWidth, MachGuiCheckBox::implicitHeight())),
-                item->id()));
-            ++index;
-        }
+        booleanOptimisations_.push_back(addCheckBox(item->id()));
     }
 
+    for (const MachPhysComplexityChoiceItem* item : MachPhysComplexityManager::instance().choiceItems())
     {
-        // Access all the choices items, their id and # of choice per id
-        const MachPhysComplexityManager::ChoiceItems& chItems = MachPhysComplexityManager::instance().choiceItems();
-        uint index = 0;
-        // The label and the control beside it start on the line the check boxes in the
-        // column to the left of them start on, as they do in the options above.
-        const int optimisationsY = (OPTIMISATIONS_AREA_MINY + 33) * MachGui::menuScaleFactor();
-        const auto optimizationAreaCoord = Gui::Coord(secondColumnX, optimisationsY);
-        const auto choicesBaseCoord = Gui::Coord(secondColumnInputX, optimisationsY);
-        for (MachPhysComplexityManager::ChoiceItems::const_iterator it = chItems.begin(); it != chItems.end(); ++it)
+        const uint id = item->id();
+
+        // The choices are the strings following the one naming the item.
+        GuiStrings choices;
+        choices.reserve(item->nChoices());
+        for (uint choice = 0; choice != item->nChoices(); ++choice)
         {
-            uint id = (*it)->id();
-            uint nch = (*it)->nChoices();
-
-            GuiStrings choices;
-            choices.reserve(nch);
-
-            for (uint ch = 0; ch < nch; ++ch)
-            {
-                GuiResourceString choice(ch + id + 1);
-                choices.push_back(choice.asString());
-            }
-            GuiResourceString choiceTitle(id);
-
-            new MachGuiMenuText(
-                pStartupScreens,
-                Gui::Box(
-                    optimizationAreaCoord + Gui::Vec(0, verticalSpacing * index),
-                    Gui::Size(secondColumnTextWidth, rowHeight)),
-                id,
-                MachGui::Menu::smallFontLight(),
-                Gui::AlignRight);
-
-            auto* choiceDropDown = new MachGuiDropDownListBoxCreator(
-                pStartupScreens,
-                pStartupScreens,
-                choicesBaseCoord + Gui::Coord(0, verticalSpacing * index),
-                secondColumnInputWidth,
-                false,
-                true);
-            choiceDropDown->setAvailText(choices);
-            choicesOptimisations_.push_back(choiceDropDown);
-            ++index;
+            choices.push_back(GuiResourceString(id + choice + 1).asString());
         }
+
+        MachGuiDropDownListBoxCreator* choiceDropDown = addDropDown(id);
+        choiceDropDown->setAvailText(choices);
+        choicesOptimisations_.push_back(choiceDropDown);
     }
+
+    pArea->setLayout(std::move(pGrid));
 
     // Retain original settings in case user cancels subsequent settings
     musicVolume_ = Config::musicVolume.get();
