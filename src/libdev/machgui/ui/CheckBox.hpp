@@ -43,8 +43,6 @@ public:
     bool executeControl() override;
     void hasFocus(bool) override;
 
-    static int implicitHeight();
-
     Gui::Size sizeHint() const override;
 
 protected:

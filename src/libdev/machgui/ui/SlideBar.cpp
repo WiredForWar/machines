@@ -15,13 +15,8 @@
 
 constexpr float BorderWidth{2};
 
-MachGuiSlideBar::MachGuiSlideBar(
-    GuiDisplayable* pParent,
-    Gui::Coord topLeft,
-    size_t width,
-    float minVal,
-    float maxVal)
-    : GuiDisplayable(pParent, Gui::Box(topLeft, width, reqHeight()))
+MachGuiSlideBar::MachGuiSlideBar(GuiDisplayable* pParent, std::size_t width, float minVal, float maxVal)
+    : GuiDisplayable(pParent, Gui::Box(Gui::Coord{}, width, reqHeight()))
     , minValue_(minVal)
     , maxValue_(maxVal)
     , highlighted_(false)

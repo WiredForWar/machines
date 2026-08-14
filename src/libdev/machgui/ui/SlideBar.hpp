@@ -26,17 +26,12 @@ class MachGuiSlideBar
 public:
     using FloatValueChangedCallback = std::function<void(float newValue)>;
 
-    MachGuiSlideBar(
-        GuiDisplayable* pParent,
-        Gui::Coord topLeft,
-        size_t width,
-        float minVal,
-        float maxVal);
+    // How tall it is follows from the button that slides along it. Whatever places it
+    // says where it goes.
+    MachGuiSlideBar(GuiDisplayable* pParent, std::size_t width, float minVal, float maxVal);
     // POST( value() >= minValue_ );
     // POST( value() <= maxValue_ );
 
-    // How tall it is follows from the button that slides along it. Whatever places it
-    // says where it goes.
     MachGuiSlideBar(GuiDisplayable* pParent, std::size_t width);
     // POST( minValue_ == 0.0 );
     // POST( maxValue_ == 1.0 );
