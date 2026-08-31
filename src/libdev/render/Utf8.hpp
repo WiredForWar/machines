@@ -1,7 +1,9 @@
 #pragma once
 
-#include <cstddef>
+#include <string>
 #include <string_view>
+
+#include <cstddef>
 
 namespace Ren::Unicode
 {
@@ -24,5 +26,15 @@ constexpr bool isCodepoint(char32_t value)
 // ReplacementCharacter and advances a single byte. A malformed string therefore degrades
 // into replacement characters instead of hanging or reading past the end.
 char32_t nextCodepoint(std::string_view text, std::size_t& pos);
+
+// Appends the bytes that spell a character in UTF-8.
+//
+// A value isCodepoint() rejects is written as ReplacementCharacter rather than refused, so
+// what comes out is always well-formed and a caller never has to handle a failure it has no
+// answer for.
+void appendUtf8(std::string& text, char32_t codepoint);
+
+// One character on its own, for a caller with nothing to append to.
+std::string toUtf8(char32_t codepoint);
 
 } // namespace Ren::Unicode
