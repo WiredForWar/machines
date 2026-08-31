@@ -339,10 +339,11 @@ void Painter::drawText(int x, int y, std::string_view text, const Font& font, co
     int charactersKnown{};
 
     x = originX;
-    for (size_t i = 0; i < text.size(); ++i)
+    std::size_t pos{0};
+    while (pos < text.size())
     {
-        char character = text[i];
-        if (character == '\n')
+        const char32_t character = Unicode::nextCodepoint(text, pos);
+        if (character == U'\n')
         {
             if (options.underline() && lineEndX != lineStartX)
             {

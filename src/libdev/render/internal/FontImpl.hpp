@@ -56,7 +56,8 @@ public:
         float ty2{};
     };
 
-    const CharData* getChar(int32_t c) const;
+    // The art for a character, or nothing if the font does not have it.
+    const CharData* getChar(char32_t codepoint) const;
 
 protected:
     int ascender_ = 0;
