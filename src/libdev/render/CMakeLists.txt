@@ -47,6 +47,8 @@ set(RENDER_SOURCES
     FogMode.hpp
     Font.cpp
     Font.hpp
+    FontManifest.cpp
+    FontManifest.hpp
     FontsManager.cpp
     FontsManager.hpp
     FrameSampler.cpp
@@ -245,6 +247,7 @@ target_link_libraries(render PRIVATE
     SDL3::SDL3
     SDL3_image::SDL3_image
     Freetype::Freetype
+    nlohmann_json::nlohmann_json
 )
 
 # The parts every GL backend needs and none of them should own: the mapping from

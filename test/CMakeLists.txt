@@ -97,6 +97,7 @@ append_test(UtlBoundedIdGeneratorTests utility/BoundedIdGeneratorTests.cpp)
 append_test(ColourTests render/ColourTests.cpp)
 append_test(DisplayModeCatalogueTests render/DisplayModeCatalogueTests.cpp)
 append_test(FrameSamplerTests render/FrameSamplerTests.cpp)
+append_test(RenFontManifestTests render/FontManifestTests.cpp)
 append_test(TextWrapTests render/TextWrapTests.cpp)
 append_test(RenUtf8Tests render/Utf8Tests.cpp)
 
