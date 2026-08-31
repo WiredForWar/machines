@@ -7,6 +7,8 @@
 
 #include "CommandNukeAttack.hpp"
 
+#include "machgui/Icons.hpp"
+
 #include "ctl/PtrVector.hpp"
 #include "mathex/Transform3d.hpp"
 
@@ -284,7 +286,7 @@ std::string MachGuiNukeAttackCommand::getCursorPromptText() const
 
     MachPhys::BuildingMaterialUnits cost = MachPhysData::instance().generalData().nukeLaunchCost();
 
-    const GuiString launchCost = std::format("{}{}", GuiBmpFont::bmuPointsIndex(), cost);
+    const GuiString launchCost = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Bmu), cost);
 
     return promptText + " " + Gui::formatResourceString(IDS_LAUNCH_COST_BMU, launchCost);
 }

@@ -7,6 +7,8 @@
 
 #include "CommandDeconstruct.hpp"
 
+#include "machgui/Icons.hpp"
+
 #include "gui/Font.hpp"
 #include "gui/ResourceString.hpp"
 
@@ -202,7 +204,7 @@ bool MachGuiDeconstructCommand::addPromptTextCommandInfo(const MachActor* pActor
         MachPhys::BuildingMaterialUnits secondHandBMUs
             = totalBMUs * MachLogRaces::instance().stats().secondhandRefundablePercentage();
 
-        const GuiString refund = std::format("{}{}", GuiBmpFont::bmuPointsIndex(), secondHandBMUs);
+        const GuiString refund = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Bmu), secondHandBMUs);
 
         prompt += ", " + Gui::formatResourceString(IDS_BMUPOINTS_ON_DECONSTRUCTION, refund);
         return true;

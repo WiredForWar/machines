@@ -7,6 +7,7 @@
 #include "ctl/Vector.hpp"
 #include "machgui/NewResearchIcon.hpp"
 #include "machgui/ActorBitmaps.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/BuildProgressBar.hpp"
 #include "machgui/ActorStringIdRestorer.hpp"
 #include "machgui/InGameScreen.hpp"
@@ -213,9 +214,9 @@ void MachHWResearchBankIcon::displayCursorPromptText()
 
     // Add bmu cost and rp cost to end of prompt text
     const GuiString bmuCost
-        = std::format("{}{}", GuiBmpFont::bmuPointsIndex(), pResearchItem_->buildingCost());
+        = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Bmu), pResearchItem_->buildingCost());
     const GuiString researchCost
-        = std::format("{}{}", GuiBmpFont::researchPointsIndex(), pResearchItem_->researchCost());
+        = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Research), pResearchItem_->researchCost());
 
     if (pResearchItem_->buildingCost() != 0)
         prompt += "\n" + Gui::formatResourceString(IDS_COST_WITH_RP, bmuCost, researchCost);

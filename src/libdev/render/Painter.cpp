@@ -10,6 +10,7 @@
 #include "render/Surface.hpp"
 #include "render/Font.hpp"
 #include "render/TextOptions.hpp"
+#include "render/Utf8.hpp"
 #include "render/Device.hpp"
 #include "render/internal/SurfaceBody.hpp"
 #include "render/internal/ColourPack.hpp"
@@ -506,18 +507,20 @@ void Painter::drawText(
     {
         int endAbsPos = absPos.x - maxWidth;
 
-        for (int i = text.length(); i > 0;)
+        std::size_t pos = text.size();
+        while (pos > 0)
         {
-            --i;
+            const char32_t codepoint = Unicode::previousCodepoint(text, pos);
 
-            if (text[i] == ' ')
+            if (codepoint == U' ')
             {
                 absPos.x -= font.spaceCharWidth() + font.spacing();
             }
-            else if (font.charWidth(text[i]))
+            else if (const std::optional<BmpFontGlyph> art = font.glyph(codepoint);
+                     art && art->width)
             {
                 if (font.fontType() == BmpFont::PROPORTIONAL)
-                    absPos.x -= font.charWidth(text[i]) + font.spacing();
+                    absPos.x -= art->width + font.spacing();
                 else
                     absPos.x -= font.maxCharWidth() + font.spacing();
 
@@ -525,12 +528,12 @@ void Painter::drawText(
                 {
                     blit(
                         font.fontBitmap(),
-                        Rect(font.charOffset((unsigned char)text[i]), 0, font.charWidth(text[i]) + 1, font.glyphHeight()),
+                        Rect(art->offset, 0, art->width + 1, font.glyphHeight()),
                         absPos);
                 }
                 else
                 {
-                    i = 0;
+                    pos = 0;
                 }
             }
         }
@@ -539,30 +542,33 @@ void Painter::drawText(
     {
         int endAbsPos = absPos.x + maxWidth;
 
-        for (int i = 0; i < text.length(); ++i)
+        std::size_t pos = 0;
+        while (pos < text.size())
         {
-            if (text[i] == ' ')
+            const char32_t codepoint = Unicode::nextCodepoint(text, pos);
+
+            if (codepoint == U' ')
             {
                 absPos.x += font.spaceCharWidth() + font.spacing();
             }
-            else if (font.charWidth(text[i]))
+            else if (const std::optional<BmpFontGlyph> art = font.glyph(codepoint);
+                     art && art->width)
             {
-                if (absPos.x + font.charWidth(text[i]) <= endAbsPos)
+                if (absPos.x + static_cast<int>(art->width) <= endAbsPos)
                 {
                     blit(
                         font.fontBitmap(),
-                        Rect(
-                            font.charOffset((unsigned char)text[i]), 0, font.charWidth(text[i]) + 1, font.glyphHeight()),
+                        Rect(art->offset, 0, art->width + 1, font.glyphHeight()),
                         absPos);
 
                     if (font.fontType() == BmpFont::PROPORTIONAL)
-                        absPos.x += font.charWidth(text[i]) + font.spacing();
+                        absPos.x += art->width + font.spacing();
                     else
                         absPos.x += font.maxCharWidth() + font.spacing();
                 }
                 else
                 {
-                    i = text.length();
+                    pos = text.size();
                 }
             }
         }

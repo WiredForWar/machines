@@ -8,6 +8,7 @@
 #include "gui/ResourceString.hpp"
 #include "gui/Font.hpp"
 #include "machgui/DispositionChangeNotifiable.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/Network/MultiplayerSession.hpp"
 #include "machgui/InGameChatMessages.hpp"
 #include "machlog/Controllers/Controller.hpp"
@@ -96,16 +97,16 @@ std::string MachGuiDispositionChangeNotifiable::getDisplayName(MachPhys::Race ra
     switch (race)
     {
         case MachPhys::RED:
-            name.assign(1, GuiBmpFont::redCharIndex());
+            name = MachGui::Icon::text(MachGui::Icon::RaceRed);
             break;
         case MachPhys::GREEN:
-            name.assign(1, GuiBmpFont::greenCharIndex());
+            name = MachGui::Icon::text(MachGui::Icon::RaceGreen);
             break;
         case MachPhys::BLUE:
-            name.assign(1, GuiBmpFont::blueCharIndex());
+            name = MachGui::Icon::text(MachGui::Icon::RaceBlue);
             break;
         case MachPhys::YELLOW:
-            name.assign(1, GuiBmpFont::yellowCharIndex());
+            name = MachGui::Icon::text(MachGui::Icon::RaceYellow);
             break;
 
         case MachPhys::N_RACES:

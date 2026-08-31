@@ -6,6 +6,7 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/BuildMachineIcon.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/ProductionBank.hpp"
 #include "machgui/ActorBitmaps.hpp"
 #include "machgui/ActorStringIdRestorer.hpp"
@@ -117,7 +118,7 @@ void MachBuildMachineIcon::doHandleMouseEnterEvent(const GuiMouseEvent& mouseEve
 
     // Add bmu cost to end of prompt text
     const GuiString cost
-        = std::format("{}{}", GuiBmpFont::bmuPointsIndex(), researchItem_.factoryInstanceCost());
+        = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Bmu), researchItem_.factoryInstanceCost());
 
     prompt += "\n" + Gui::formatResourceString(IDS_COST, cost);
 

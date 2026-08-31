@@ -7,6 +7,8 @@
 
 #include "machgui/InGameScreen.hpp"
 #include "machgui/HWResearchBank.hpp"
+#include "machgui/Icons.hpp"
+#include "render/Utf8.hpp"
 #include "machgui/Cameras.hpp"
 #include "machgui/ConsoleDropDown.hpp"
 #include "machgui/SquadronBank.hpp"
@@ -651,10 +653,10 @@ bool MachInGameScreen::addPromptTextMachineInfo(const MachActor* pActor, GuiStri
             buffer,
             sizeof(buffer),
             "\n"
-            "%c%d %c%d",
-            GuiBmpFont::healthPointsIndex(),
+            "%s%d %s%d",
+            MachGui::Icon::text(MachGui::Icon::Health).c_str(),
             pActor->hp(),
-            GuiBmpFont::armorPointsIndex(),
+            MachGui::Icon::text(MachGui::Icon::Armour).c_str(),
             pActor->armour());
 
         prompt += buffer;
@@ -665,8 +667,8 @@ bool MachInGameScreen::addPromptTextMachineInfo(const MachActor* pActor, GuiStri
             snprintf(
                 buffer,
                 sizeof(buffer),
-                " %c%d",
-                GuiBmpFont::researchPointsIndex(),
+                " %s%d",
+                MachGui::Icon::text(MachGui::Icon::Research).c_str(),
                 pActor->asTechnician().data().researchRate());
             prompt += buffer;
         }
@@ -678,8 +680,8 @@ bool MachInGameScreen::addPromptTextMachineInfo(const MachActor* pActor, GuiStri
                 buffer,
                 sizeof(buffer),
                 " "
-                "%c%d/%d",
-                GuiBmpFont::bmuPointsIndex(),
+                "%s%d/%d",
+                MachGui::Icon::text(MachGui::Icon::Bmu).c_str(),
                 pActor->asResourceCarrier().amountCarried(),
                 pActor->asResourceCarrier().data().capacity());
 
@@ -699,23 +701,23 @@ bool MachInGameScreen::addPromptTextMachineInfo(const MachActor* pActor, GuiStri
                 if (first)
                 {
                     prompt += ' ';
-                    prompt += GuiBmpFont::apcListStartIndex();
+                    prompt += MachGui::Icon::text(MachGui::Icon::ApcListStart);
                     first = false;
                 }
 
                 switch ((*iter)->objectType())
                 {
                     case MachLog::ADMINISTRATOR:
-                        prompt += GuiBmpFont::apcAdministratorIndex();
+                        prompt += MachGui::Icon::text(MachGui::Icon::ApcAdministrator);
                         break;
                     case MachLog::AGGRESSOR:
-                        prompt += GuiBmpFont::apcAggressorIndex();
+                        prompt += MachGui::Icon::text(MachGui::Icon::ApcAggressor);
                         break;
                     case MachLog::APC:
                         ASSERT_FAIL("APCs are not allowed inside APCs");
                         break;
                     default:
-                        prompt += GuiBmpFont::apcCivilianIndex();
+                        prompt += MachGui::Icon::text(MachGui::Icon::ApcCivilian);
                         break;
                 }
 
@@ -723,13 +725,14 @@ bool MachInGameScreen::addPromptTextMachineInfo(const MachActor* pActor, GuiStri
                 // If more than 10 machines in APC then end with ... to indicate more machines.
                 if (count == 10 && count != apc.machines().size())
                 {
-                    prompt += GuiBmpFont::apcMoreIndex();
+                    // An ellipsis is an ordinary character, so it needs no icon of its own.
+                    prompt += Ren::Unicode::toUtf8(U'\u2026');
                 }
             }
 
             if (! first)
             {
-                prompt += GuiBmpFont::apcListEndIndex();
+                prompt += MachGui::Icon::text(MachGui::Icon::ApcListEnd);
             }
         }
 
@@ -767,7 +770,12 @@ bool MachInGameScreen::addPromptTextConstructionInfo(const MachActor* pActor, Gu
             }
 
             // Add BMU info
-            snprintf(buffer, sizeof(buffer), " %c%d", GuiBmpFont::bmuPointsIndex(), bmusLeft);
+            snprintf(
+                buffer,
+                sizeof(buffer),
+                " %s%d",
+                MachGui::Icon::text(MachGui::Icon::Bmu).c_str(),
+                bmusLeft);
             prompt += buffer;
         }
 
@@ -785,10 +793,10 @@ bool MachInGameScreen::addPromptTextConstructionInfo(const MachActor* pActor, Gu
             buffer,
             sizeof(buffer),
             "\n"
-            "%c%d %c%d",
-            GuiBmpFont::healthPointsIndex(),
+            "%s%d %s%d",
+            MachGui::Icon::text(MachGui::Icon::Health).c_str(),
             pActor->hp(),
-            GuiBmpFont::armorPointsIndex(),
+            MachGui::Icon::text(MachGui::Icon::Armour).c_str(),
             pActor->armour());
 
         prompt += buffer;
@@ -808,10 +816,10 @@ bool MachInGameScreen::addPromptTextConstructionInfo(const MachActor* pActor, Gu
                 buffer,
                 sizeof(buffer),
                 " "
-                "%c%d %c%d",
-                GuiBmpFont::bmuPointsIndex(),
+                "%s%d %s%d",
+                MachGui::Icon::text(MachGui::Icon::Bmu).c_str(),
                 bmusLeft,
-                GuiBmpFont::bmuMinedPointsIndex(),
+                MachGui::Icon::text(MachGui::Icon::BmuMined).c_str(),
                 pActor->asMine().ore());
 
             prompt += buffer;
@@ -823,8 +831,8 @@ bool MachInGameScreen::addPromptTextConstructionInfo(const MachActor* pActor, Gu
             snprintf(
                 buffer,
                 sizeof(buffer),
-                " %c%.0f",
-                GuiBmpFont::researchPointsIndex(),
+                " %s%.0f",
+                MachGui::Icon::text(MachGui::Icon::Research).c_str(),
                 pActor->asHardwareLab().totalResearchRate());
             prompt += buffer;
         }
@@ -856,10 +864,10 @@ bool MachInGameScreen::addPromptTextArtefactInfo(const MachActor* pActor, GuiStr
             buffer,
             sizeof(buffer),
             "\n"
-            "%c%d %c%d",
-            GuiBmpFont::healthPointsIndex(),
+            "%s%d %s%d",
+            MachGui::Icon::text(MachGui::Icon::Health).c_str(),
             pActor->hp(),
-            GuiBmpFont::armorPointsIndex(),
+            MachGui::Icon::text(MachGui::Icon::Armour).c_str(),
             pActor->armour());
 
         prompt += buffer;
@@ -878,7 +886,12 @@ bool MachInGameScreen::addPromptTextDebrisInfo(const MachActor* pActor, GuiStrin
         char buffer[20];
 
         // Display BMU value for Debris
-        snprintf(buffer, sizeof(buffer), " %c%d", GuiBmpFont::bmuPointsIndex(), pActor->asDebris().quantity());
+        snprintf(
+            buffer,
+            sizeof(buffer),
+            " %s%d",
+            MachGui::Icon::text(MachGui::Icon::Bmu).c_str(),
+            pActor->asDebris().quantity());
         prompt += buffer;
 
         processed = true;
@@ -899,8 +912,8 @@ bool MachInGameScreen::addPromptTextOreHolographInfo(const MachActor* pActor, Gu
         snprintf(
             buffer,
             sizeof(buffer),
-            " %c%d",
-            GuiBmpFont::bmuPointsIndex(),
+            " %s%d",
+            MachGui::Icon::text(MachGui::Icon::Bmu).c_str(),
             pActor->asOreHolograph().mineralSite().amountOfOre());
         prompt += buffer;
 
