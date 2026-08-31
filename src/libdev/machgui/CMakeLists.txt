@@ -94,6 +94,8 @@ set(MACHGUI_SOURCES
     IInputRegistry.hpp
     IconWithCounter.cpp
     IconWithCounter.hpp
+    Icons.cpp
+    Icons.hpp
     InGameChatMessages.cpp
     InGameChatMessages.hpp
     InGameChatMessagesDisplay.cpp
