@@ -6,11 +6,17 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "render/BmpFont.hpp"
+#include "render/FontManifest.hpp"
 #include "render/Painter.hpp"
 #include "render/internal/BmpFontCore.hpp"
 #include "render/Surface.hpp"
 #include "base/Diag.hpp"
 #include "base/Persistence.hpp"
+
+#include "spdlog/spdlog.h"
+
+#include <optional>
+#include <utility>
 
 PER_DEFINE_PERSISTENT(BmpFontCoreCharData);
 
@@ -44,6 +50,34 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
     else
     {
         calculateProportionalFontWidthData(persistFontPath);
+    }
+
+    readManifest(fontPath);
+}
+
+void BmpFontCore::readManifest(const SysPathName& fontPath)
+{
+    const std::optional<Ren::FontManifest> manifest = Ren::loadFontManifest(fontPath.pathname());
+    if (!manifest.has_value())
+        return;
+
+    // Cells are ordinal, so a manifest that accounts for a different number of them than
+    // the marker line separates is describing different art, and every character past the
+    // first disagreement would come out as its neighbour.
+    if (manifest->atlases.size() != 1 || manifest->atlases.front().cellCount != charData_.size())
+    {
+        spdlog::warn(
+            "Font manifest for {} describes {} cells in {} atlases, but the art has {}",
+            fontPath.pathname(),
+            manifest->atlases.empty() ? 0 : manifest->atlases.front().cellCount,
+            manifest->atlases.size(),
+            charData_.size());
+        return;
+    }
+
+    for (const std::pair<const char32_t, Ren::GlyphLocation>& glyph : manifest->glyphs)
+    {
+        glyphCells_.emplace(glyph.first, glyph.second.cell);
     }
 }
 
@@ -319,6 +353,17 @@ size_t BmpFont::charWidth(char c) const
         return pFontCore_->charData_[index].width_;
     }
     return 0;
+}
+
+std::optional<BmpFontGlyph> BmpFont::glyph(char32_t codepoint) const
+{
+    const std::unordered_map<char32_t, std::size_t>::const_iterator it
+        = pFontCore_->glyphCells_.find(codepoint);
+    if (it == pFontCore_->glyphCells_.end() || it->second >= pFontCore_->charData_.size())
+        return {};
+
+    const BmpFontCoreCharData& cell = pFontCore_->charData_[it->second];
+    return BmpFontGlyph{ .offset = cell.offset_, .width = cell.width_ };
 }
 
 size_t BmpFont::maxCharWidth() const
