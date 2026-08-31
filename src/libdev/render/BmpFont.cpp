@@ -13,6 +13,7 @@
 #include "render/Utf8.hpp"
 #include "base/Diag.hpp"
 #include "base/Persistence.hpp"
+#include "system/VFS.hpp"
 
 #include "spdlog/spdlog.h"
 
@@ -23,14 +24,25 @@ PER_DEFINE_PERSISTENT(BmpFontCoreCharData);
 
 BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const Ren::BmpFontMetrics& metrics)
 {
-    fontBmp_ = RenSurface::createSharedSurface(fontPath.pathname());
-    fontBmp_.enableColourKeying();
     fontPath_ = fontPath;
     coreCount_ = 1;
 
+    if (!readManifest(fontPath))
+    {
+        // No manifest, or one that does not fit: the font is the single image it was asked
+        // for, indexed by the character's own number.
+        atlases_.push_back(loadAtlas(fontPath));
+    }
+
+    for (const BmpFontCoreAtlas& atlas : atlases_)
+    {
+        for (const BmpFontCoreCharData& cell : atlas.charData)
+            maxCharWidth_ = std::max(maxCharWidth_, cell.width_);
+    }
+
     // Preserve the scaled line height for layout. Some upscaled glyphs extend
     // below it into the rows above the atlas's final marker row.
-    charHeight_ = fontBmp_.height() - scale;
+    charHeight_ = atlases_.front().surface.height() - scale;
 
     // The art is scaled whole, so the metrics of the art scale with it. An atlas
     // nobody has written the metrics down for is taken to be all ascender and all
@@ -41,101 +53,126 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
     ascender_ = metrics.ascender ? metrics.ascender * scaled : lineHeight;
     descender_ = metrics.descender * scaled;
     capHeight_ = metrics.capHeight ? metrics.capHeight * scaled : lineHeight;
-
-    SysPathName persistFontPath = fontPath;
-    persistFontPath.extension("bin");
-    if (persistFontPath.existsAsFile())
-    {
-        createFromBinaryFile(persistFontPath);
-    }
-    else
-    {
-        calculateProportionalFontWidthData(persistFontPath);
-    }
-
-    readManifest(fontPath);
 }
 
-void BmpFontCore::readManifest(const SysPathName& fontPath)
+BmpFontCoreAtlas BmpFontCore::loadAtlas(const SysPathName& atlasPath)
+{
+    BmpFontCoreAtlas atlas;
+    atlas.surface = RenSurface::createSharedSurface(atlasPath.pathname());
+    atlas.surface.enableColourKeying();
+
+    SysPathName cachePath = atlasPath;
+    cachePath.extension("bin");
+    if (cachePath.existsAsFile())
+        createFromBinaryFile(atlas, cachePath);
+    else
+        calculateProportionalFontWidthData(atlas, cachePath);
+
+    return atlas;
+}
+
+bool BmpFontCore::readManifest(const SysPathName& fontPath)
 {
     const std::optional<Ren::FontManifest> manifest = Ren::loadFontManifest(fontPath.pathname());
     if (!manifest.has_value())
-        return;
+        return false;
 
-    // Cells are ordinal, so a manifest that accounts for a different number of them than
-    // the marker line separates is describing different art, and every character past the
-    // first disagreement would come out as its neighbour.
-    if (manifest->atlases.size() != 1 || manifest->atlases.front().cellCount != charData_.size())
+    std::vector<BmpFontCoreAtlas> loaded;
+    for (const Ren::FontAtlas& described : manifest->atlases)
     {
-        spdlog::warn(
-            "Font manifest for {} describes {} cells in {} atlases, but the art has {}",
-            fontPath.pathname(),
-            manifest->atlases.empty() ? 0 : manifest->atlases.front().cellCount,
-            manifest->atlases.size(),
-            charData_.size());
-        return;
+        const SysPathName path = described.file.empty()
+            ? fontPath
+            : SysPathName(System::findFile(Ren::fontAtlasPath(fontPath.pathname(), described.file)));
+
+        if (!described.file.empty() && !path.existsAsFile())
+        {
+            spdlog::warn(
+                "Font manifest for {} names {}, which is not there",
+                fontPath.pathname(),
+                path.pathname());
+            return false;
+        }
+
+        BmpFontCoreAtlas atlas = loadAtlas(path);
+
+        // Cells are ordinal, so an atlas whose marker line separates a different number of
+        // them than the manifest accounts for is different art, and every character past
+        // the first disagreement would come out as its neighbour.
+        if (atlas.charData.size() != described.cellCount)
+        {
+            spdlog::warn(
+                "Font manifest for {} describes {} cells in {}, but the art has {}",
+                fontPath.pathname(),
+                described.cellCount,
+                path.pathname(),
+                atlas.charData.size());
+            return false;
+        }
+
+        loaded.push_back(std::move(atlas));
     }
 
-    for (const std::pair<const char32_t, Ren::GlyphLocation>& glyph : manifest->glyphs)
-    {
-        glyphCells_.emplace(glyph.first, glyph.second.cell);
-    }
+    if (loaded.empty())
+        return false;
+
+    atlases_ = std::move(loaded);
+    glyphs_ = manifest->glyphs;
+
+    return true;
 }
 
-void BmpFontCore::createFromBinaryFile(const SysPathName& persistFontPath)
+void BmpFontCore::createFromBinaryFile(BmpFontCoreAtlas& atlas, const SysPathName& cachePath)
 {
-    DEBUG_STREAM(DIAG_NEIL, "BmpFontCore::createFromBinaryFile " << persistFontPath << std::endl);
-    std::ifstream str(persistFontPath.c_str(), std::ios::binary);
+    DEBUG_STREAM(DIAG_NEIL, "BmpFontCore::createFromBinaryFile " << cachePath << std::endl);
+    std::ifstream str(cachePath.c_str(), std::ios::binary);
     PerIstream istr(str);
 
-    istr >> charData_;
-    istr >> maxCharWidth_;
-    DEBUG_STREAM(DIAG_NEIL, "BmpFontCore::createFromBinaryFile exit maxCharWidth_ " << maxCharWidth_ << std::endl);
+    size_t ignoredMaxCharWidth = 0;
+    istr >> atlas.charData;
+    istr >> ignoredMaxCharWidth;
 }
 
-void BmpFontCore::calculateProportionalFontWidthData(const SysPathName& persistFontPath)
+void BmpFontCore::calculateProportionalFontWidthData(BmpFontCoreAtlas& atlas, const SysPathName& cachePath)
 {
     int bmpXPos = 0;
-    maxCharWidth_ = 0;
+    size_t widest = 0;
 
-    while (bmpXPos < fontBmp_.width())
+    while (bmpXPos < atlas.surface.width())
     {
         int startXPos = bmpXPos;
 
-        while (bmpXPos < fontBmp_.width() && !endOfChar(bmpXPos))
+        while (bmpXPos < atlas.surface.width() && !endOfChar(atlas.surface, bmpXPos))
         {
             ++bmpXPos;
         }
 
         BmpFontCoreCharData newCharData;
         newCharData.width_ = bmpXPos - startXPos;
-        // If this is widest character then update maxCharWidth_
-        maxCharWidth_ = std::max(maxCharWidth_, newCharData.width_);
+        widest = std::max(widest, newCharData.width_);
         newCharData.offset_ = startXPos;
-        charData_.push_back(newCharData);
+        atlas.charData.push_back(newCharData);
 
         ++bmpXPos;
     }
 
-    std::ofstream str(persistFontPath.c_str(), std::ios::binary);
+    std::ofstream str(cachePath.c_str(), std::ios::binary);
     PerOstream ostr(str);
 
-    ostr << charData_;
-    ostr << maxCharWidth_;
+    ostr << atlas.charData;
+    ostr << widest;
 
     DEBUG_STREAM(
         DIAG_NEIL,
-        "BmpFontCore::calculateProportionalFontWidthData ( num chars : " << charData_.size() << " ) maxCharWidth_ "
-                                                                         << maxCharWidth_ << std::endl);
+        "BmpFontCore::calculateProportionalFontWidthData ( num chars : " << atlas.charData.size() << " )"
+                                                                         << std::endl);
 }
 
-bool BmpFontCore::endOfChar(int x)
+bool BmpFontCore::endOfChar(const RenSurface& surface, int x)
 {
     RenColour colour;
-    static const RenColour white = RenColour::white();;
-    int height = fontBmp_.height();
+    static const RenColour white = RenColour::white();
 
-    fontBmp_.getPixel(x, height - 1, &colour);
+    surface.getPixel(x, surface.height() - 1, &colour);
 
     return colour.operator==(white);
 }
@@ -227,11 +264,6 @@ size_t BmpFont::height() const
     return pFontCore_->charHeight_;
 }
 
-size_t BmpFont::glyphHeight() const
-{
-    return fontBitmap().height() - 1;
-}
-
 int BmpFont::ascender() const
 {
     return pFontCore_->ascender_;
@@ -249,39 +281,43 @@ int BmpFont::capHeight() const
 
 std::optional<BmpFontGlyph> BmpFont::glyph(char32_t codepoint) const
 {
-    std::size_t index{};
+    Ren::GlyphLocation where{};
 
-    if (pFontCore_->glyphCells_.empty())
+    if (pFontCore_->glyphs_.empty())
     {
-        // Nobody has said what this atlas holds, so the only reading left is the one the
-        // art was cut under: the cell is the character's own number.
-        index = static_cast<std::size_t>(codepoint);
+        // Nobody has said what this art holds, so the only reading left is the one it was
+        // cut under: one image, and the cell is the character's own number.
+        where.cell = static_cast<std::size_t>(codepoint);
     }
     else
     {
-        const std::unordered_map<char32_t, std::size_t>::const_iterator it
-            = pFontCore_->glyphCells_.find(codepoint);
-        if (it == pFontCore_->glyphCells_.end())
+        const std::unordered_map<char32_t, Ren::GlyphLocation>::const_iterator it
+            = pFontCore_->glyphs_.find(codepoint);
+        if (it == pFontCore_->glyphs_.end())
             return {};
 
-        index = it->second;
+        where = it->second;
     }
 
-    if (index >= pFontCore_->charData_.size())
+    if (where.atlas >= pFontCore_->atlases_.size())
         return {};
 
-    const BmpFontCoreCharData& cell = pFontCore_->charData_[index];
-    return BmpFontGlyph{ .offset = cell.offset_, .width = cell.width_ };
+    const BmpFontCoreAtlas& atlas = pFontCore_->atlases_[where.atlas];
+    if (where.cell >= atlas.charData.size())
+        return {};
+
+    const BmpFontCoreCharData& cell = atlas.charData[where.cell];
+
+    return BmpFontGlyph{
+        .atlas = &atlas.surface,
+        .offset = cell.offset_,
+        .width = cell.width_,
+    };
 }
 
 size_t BmpFont::maxCharWidth() const
 {
     return pFontCore_->maxCharWidth_;
-}
-
-const RenSurface& BmpFont::fontBitmap() const
-{
-    return pFontCore_->fontBmp_;
 }
 
 const RenColour& BmpFont::underlineColour() const

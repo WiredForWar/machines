@@ -528,8 +528,8 @@ void Painter::drawText(
                 if (absPos.x >= endAbsPos)
                 {
                     blit(
-                        font.fontBitmap(),
-                        Rect(art->offset, 0, art->width + 1, font.glyphHeight()),
+                        *art->atlas,
+                        Rect(art->offset, 0, art->width + 1, art->atlas->height() - 1),
                         absPos);
                 }
                 else
@@ -558,8 +558,8 @@ void Painter::drawText(
                 if (absPos.x + static_cast<int>(art->width) <= endAbsPos)
                 {
                     blit(
-                        font.fontBitmap(),
-                        Rect(art->offset, 0, art->width + 1, font.glyphHeight()),
+                        *art->atlas,
+                        Rect(art->offset, 0, art->width + 1, art->atlas->height() - 1),
                         absPos);
 
                     if (font.fontType() == BmpFont::PROPORTIONAL)

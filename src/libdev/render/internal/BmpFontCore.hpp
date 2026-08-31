@@ -5,8 +5,11 @@
 #include "system/PathName.hpp"
 #include "ctl/Vector.hpp"
 
+#include "render/FontManifest.hpp"
+
 #include <cstddef>
 #include <unordered_map>
+#include <vector>
 
 struct BmpFontCoreCharData
 {
@@ -18,22 +21,35 @@ struct BmpFontCoreCharData
 PER_READ_WRITE(BmpFontCoreCharData);
 PER_DECLARE_PERSISTENT(BmpFontCoreCharData);
 
+// One image of a font's art, and where along it each of its cells sits.
+struct BmpFontCoreAtlas
+{
+    RenSurface surface;
+    ctl_vector<BmpFontCoreCharData> charData;
+};
+
 struct BmpFontCore
 {
     BmpFontCore(const SysPathName& fontPath, std::size_t scale, const Ren::BmpFontMetrics& metrics);
 
-    void calculateProportionalFontWidthData(const SysPathName& persistFontPath);
-    void createFromBinaryFile(const SysPathName& persistFontPath);
-    void readManifest(const SysPathName& fontPath);
+    // Reads an image and cuts it into cells, using the cached widths beside it if there are
+    // any and writing them if there are not.
+    BmpFontCoreAtlas loadAtlas(const SysPathName& atlasPath);
 
-    bool endOfChar(int);
+    static void calculateProportionalFontWidthData(BmpFontCoreAtlas& atlas, const SysPathName& cachePath);
+    static void createFromBinaryFile(BmpFontCoreAtlas& atlas, const SysPathName& cachePath);
 
-    RenSurface fontBmp_;
-    ctl_vector<BmpFontCoreCharData> charData_;
+    // Loads the atlases a manifest names and maps its characters onto them. Answers whether
+    // the manifest could be used; a font falls back to its own single image if not.
+    bool readManifest(const SysPathName& fontPath);
 
-    // Which cell of charData_ holds a character. Empty for an atlas with no manifest
-    // beside it, whose cells nothing has put a name to.
-    std::unordered_map<char32_t, std::size_t> glyphCells_;
+    static bool endOfChar(const RenSurface& surface, int x);
+
+    std::vector<BmpFontCoreAtlas> atlases_;
+
+    // Where each character is. Empty for a font with no manifest beside it, whose cells
+    // nothing has put a name to.
+    std::unordered_map<char32_t, Ren::GlyphLocation> glyphs_;
 
     SysPathName fontPath_;
     size_t coreCount_{};
