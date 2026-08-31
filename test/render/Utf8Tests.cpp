@@ -145,3 +145,77 @@ TEST(RenUtf8Tests, Decoding_AlwaysTerminates)
     const std::string hostile("\xff\xfe\xc0\x80\xed\xa0\x80\xf8\x88\x80\x80\x80", 12);
     EXPECT_EQ(hostile.size(), decodeAll(hostile).size());
 }
+
+TEST(RenUtf8Tests, Encoding_UsesTheShortestSequenceForEachRange)
+{
+    EXPECT_EQ(std::string("A"), Ren::Unicode::toUtf8(U'A'));
+    EXPECT_EQ(std::string("\xc3\xa4"), Ren::Unicode::toUtf8(0x00E4)); // a dieresis
+    EXPECT_EQ(std::string("\xe2\x80\x94"), Ren::Unicode::toUtf8(0x2014)); // em dash
+    EXPECT_EQ(std::string("\xf0\x9f\x92\xa1"), Ren::Unicode::toUtf8(0x1F4A1)); // a bulb
+
+    // The boundaries the width changes at.
+    EXPECT_EQ(1u, Ren::Unicode::toUtf8(0x7F).size());
+    EXPECT_EQ(2u, Ren::Unicode::toUtf8(0x80).size());
+    EXPECT_EQ(2u, Ren::Unicode::toUtf8(0x7FF).size());
+    EXPECT_EQ(3u, Ren::Unicode::toUtf8(0x800).size());
+    EXPECT_EQ(3u, Ren::Unicode::toUtf8(0xFFFF).size());
+    EXPECT_EQ(4u, Ren::Unicode::toUtf8(0x10000).size());
+    EXPECT_EQ(4u, Ren::Unicode::toUtf8(0x10FFFF).size());
+}
+
+TEST(RenUtf8Tests, Encoding_WritesNulAsOneByte)
+{
+    // Not a character anything draws, but a codepoint like any other: it must not come
+    // out as the two-byte form that would let a C string carry it.
+    EXPECT_EQ(std::string("\0", 1), Ren::Unicode::toUtf8(U'\0'));
+}
+
+TEST(RenUtf8Tests, Encoding_AppendsRatherThanReplaces)
+{
+    std::string text("cost ");
+    Ren::Unicode::appendUtf8(text, 0xE001);
+    text += "30";
+
+    EXPECT_EQ(std::string("cost \xee\x80\x81") + "30", text);
+}
+
+TEST(RenUtf8Tests, PrivateUse_RoundTrips)
+{
+    // The icons live in the Private Use area, so what the encoder writes for one has to
+    // decode back to the same character.
+    for (const char32_t icon : { 0xE000, 0xE004, 0xE014, 0xE023, 0xE033, 0xE040 })
+    {
+        const std::string encoded = Ren::Unicode::toUtf8(icon);
+        EXPECT_EQ(3u, encoded.size()) << static_cast<unsigned>(icon);
+
+        std::size_t pos{0};
+        EXPECT_EQ(icon, Ren::Unicode::nextCodepoint(encoded, pos))
+            << static_cast<unsigned>(icon);
+        EXPECT_EQ(encoded.size(), pos);
+    }
+}
+
+TEST(RenUtf8Tests, Encoding_WhatIsNoCharacterBecomesTheReplacement)
+{
+    const std::string replacement = Ren::Unicode::toUtf8(ReplacementCharacter);
+
+    EXPECT_EQ(replacement, Ren::Unicode::toUtf8(0xD800));
+    EXPECT_EQ(replacement, Ren::Unicode::toUtf8(0xDFFF));
+    EXPECT_EQ(replacement, Ren::Unicode::toUtf8(0x110000));
+    EXPECT_EQ(replacement, Ren::Unicode::toUtf8(0xFFFFFFFF));
+}
+
+TEST(RenUtf8Tests, EverythingEncodable_DecodesBackToItself)
+{
+    for (char32_t codepoint = 0; codepoint <= 0x10FFFF; ++codepoint)
+    {
+        if (!Ren::Unicode::isCodepoint(codepoint))
+            continue;
+
+        const std::string encoded = Ren::Unicode::toUtf8(codepoint);
+        std::size_t pos{0};
+        ASSERT_EQ(codepoint, Ren::Unicode::nextCodepoint(encoded, pos))
+            << static_cast<unsigned>(codepoint);
+        ASSERT_EQ(encoded.size(), pos) << static_cast<unsigned>(codepoint);
+    }
+}

@@ -77,4 +77,41 @@ char32_t nextCodepoint(std::string_view text, std::size_t& pos)
     return result;
 }
 
+void appendUtf8(std::string& text, char32_t codepoint)
+{
+    if (!isCodepoint(codepoint))
+        codepoint = ReplacementCharacter;
+
+    if (codepoint < 0x80)
+    {
+        text += static_cast<char>(codepoint);
+    }
+    else if (codepoint < 0x800)
+    {
+        text += static_cast<char>(0xC0 | (codepoint >> 6));
+        text += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+    else if (codepoint < 0x10000)
+    {
+        text += static_cast<char>(0xE0 | (codepoint >> 12));
+        text += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        text += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+    else
+    {
+        text += static_cast<char>(0xF0 | (codepoint >> 18));
+        text += static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F));
+        text += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        text += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+}
+
+std::string toUtf8(char32_t codepoint)
+{
+    std::string text;
+    appendUtf8(text, codepoint);
+
+    return text;
+}
+
 } // namespace Ren::Unicode
