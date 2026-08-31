@@ -175,7 +175,11 @@ bool GuiSingleLineEditBox::doHandleCharEvent(const GuiCharEvent& e)
     }
     else
     {
-        if (font_.charWidth(e.getChar()) <= 0)
+        // A typed key arrives as one byte, which is its own character for everything this
+        // box accepts.
+        const std::optional<Ren::BmpFontGlyph> art
+            = font_.glyph(static_cast<unsigned char>(e.getChar()));
+        if (!art || art->width == 0)
             return false;
     }
 

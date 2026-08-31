@@ -77,11 +77,12 @@ public:
     int descender() const;
     int capHeight() const;
 
-    size_t charWidth(char c) const;
-
     // Where a character's art sits in the atlas, or nothing if the font does not have that
-    // character. Only a font with a manifest beside its atlas can answer this, since the
-    // art alone says nothing about which character a cell carries.
+    // character.
+    //
+    // A font with a manifest beside its atlas knows which cell carries which character. One
+    // without is indexed by the character's own number, which is what the art was cut under
+    // and is right for the ASCII every atlas begins with.
     std::optional<BmpFontGlyph> glyph(char32_t codepoint) const;
 
     // The maximum width of a character in the font. The spacing that will be used by
@@ -90,9 +91,6 @@ public:
 
     // The font's glyph bitmap atlas.
     const RenSurface& fontBitmap() const;
-
-    // Horizontal offset (in pixels) of glyph for character c in the atlas.
-    size_t charOffset(unsigned char c) const;
 
     const RenColour& underlineColour() const;
 
@@ -117,32 +115,6 @@ public:
     int horizontalAdvance(const std::string_view& text) const;
 
     const SysPathName& fontPath() const;
-
-    static char redCharIndex();
-    static char greenCharIndex();
-    static char blueCharIndex();
-    static char yellowCharIndex();
-
-    static char arrowUpIndex();
-    static char arrowDownIndex();
-    static char arrowLeftIndex();
-    static char arrowRightIndex();
-
-    static char healthPointsIndex(); // 1980 // 0x9d
-    static char armorPointsIndex(); // 1990 // 0x80
-    static char bmuPointsIndex(); // 1991 // 0x81
-    static char bmuMinedPointsIndex(); // 1992 // 0x99
-    static char researchPointsIndex(); // 2012 // 0x9e
-
-    // The machines an APC is carrying, listed between the two brackets. One
-    // symbol covers every machine that is neither an administrator nor an
-    // aggressor, and the ellipsis stands for the ones past the tenth.
-    static char apcListStartIndex(); // 2280 // 0xa5
-    static char apcListEndIndex(); // 2290 // 0xa6
-    static char apcAdministratorIndex(); // 2210 // 0xa2
-    static char apcAggressorIndex(); // 2220 // 0xa3
-    static char apcCivilianIndex(); // 2230 // 0xa4
-    static char apcMoreIndex(); // 2300 // 0x85
 
 private:
     void CLASS_INVARIANT;
