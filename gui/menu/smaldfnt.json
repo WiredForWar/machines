@@ -1,0 +1,20 @@
+{
+    "name": "smaldfnt",
+    "atlases": [
+        {
+            "file": "smaldfnt.bmp",
+            "map": [
+                { "skip": 32 }, // cells 0x00 to 0x1F carry no character
+                { "range": ["U+0020","U+007E"] }, // 0x20
+                { "list": [
+                    "U+E040", null,     null,     "U+201A", "U+0192", "U+201E", "U+2026", "U+2020", // 0x7F
+                    "U+2021", "U+02C6", "U+2030", "U+0160", "U+2039", "U+0152", null,     null, // 0x87
+                    null,     null,     "U+2018", "U+2019", "U+201C", "U+201D", "U+2022", "U+2013", // 0x8F
+                    "U+2014", "U+02DC", "U+2122", "U+0161", "U+203A", "U+0153", null,     null, // 0x97
+                    "U+0178" // 0x9F
+                ] },
+                { "range": ["U+00A0","U+00FF"] } // 0xA0
+            ]
+        }
+    ]
+}
