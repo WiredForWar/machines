@@ -98,6 +98,7 @@ append_test(ColourTests render/ColourTests.cpp)
 append_test(DisplayModeCatalogueTests render/DisplayModeCatalogueTests.cpp)
 append_test(FrameSamplerTests render/FrameSamplerTests.cpp)
 append_test(TextWrapTests render/TextWrapTests.cpp)
+append_test(RenUtf8Tests render/Utf8Tests.cpp)
 
 #### Create executables
 list(LENGTH TESTS_SRCS len1)

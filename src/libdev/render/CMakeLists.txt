@@ -146,6 +146,8 @@ set(RENDER_SOURCES
     TTFPolygonImpl.cpp
     TTFTriangles.cpp
     TTFTriangles.hpp
+    Utf8.cpp
+    Utf8.hpp
     UVFlip.cpp
     UVFlip.hpp
     UVTransform.cpp
