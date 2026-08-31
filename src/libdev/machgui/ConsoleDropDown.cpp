@@ -4,6 +4,7 @@
 #include "gui/GuiPainter.hpp"
 #include "gui/Manager.hpp"
 #include "machgui/gui.hpp"
+#include "machgui/ui/MenuStyle.hpp"
 
 #include "render/Device.hpp"
 #include "render/TextWrap.hpp"
@@ -21,7 +22,7 @@
 namespace
 {
 
-constexpr const char kConsoleFontPath[] = "gui/menu/promtfnt.bmp";
+constexpr const char kConsoleFontName[] = "prompt_gold";
 
 } // namespace
 
@@ -33,7 +34,7 @@ MachGuiConsoleDropDown::MachGuiConsoleDropDown(GuiDisplayable* parent) :
     borderThickness_ = static_cast<int>(4 * Gui::uiScaleFactor());
     inputPadding_ = static_cast<int>(8 * Gui::uiScaleFactor());
 
-    inputFont_ = Gui::getFont(MachGui::getScaledImagePath(kConsoleFontPath));
+    inputFont_ = Gui::getFont(MachGui::Menu::fontPath(kConsoleFontName));
     inputAreaHeight_ = static_cast<int>(inputFont_.height()) + 2 * inputPadding_ + borderThickness_;
 
     inputBox_ = std::make_unique<MachGuiSingleLineEditBox>(this, Gui::Box{}, inputFont_);

@@ -9,6 +9,7 @@
 #include "machgui/IInputRegistry.hpp"
 #include "machgui/PromptText.hpp"
 #include "machgui/Cameras.hpp"
+#include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/Network/MessageLimits.hpp"
 #include "machgui/InGameChatMessages.hpp"
@@ -51,8 +52,8 @@ MachPromptText::MachPromptText(
     GuiDisplayable* pPassEventsTo)
     : GuiSingleLineEditBox(pParent, relativeBoundary)
 {
-    std::string normalFont = MachGui::getScaledImagePath("gui/menu/promtfnt");
-    std::string shadowFont = MachGui::getScaledImagePath("gui/menu/promdfnt");
+    std::string normalFont = MachGui::Menu::fontPath("prompt_gold");
+    std::string shadowFont = MachGui::Menu::fontPath("prompt_shadow");
 
     font_ = Gui::getFont(normalFont);
 

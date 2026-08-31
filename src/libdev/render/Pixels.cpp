@@ -2,10 +2,42 @@
 
 #include <SDL3_image/SDL_image.h>
 
+#include <algorithm>
+
 #include <cstddef>
 
 namespace Ren
 {
+
+Pixels readImage(const std::string& path)
+{
+    SDL_Surface* loaded = IMG_Load(path.c_str());
+    if (!loaded)
+        return {};
+
+    // Whatever the file held, hand it back in the one layout everything here expects.
+    SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(loaded);
+    if (!rgba)
+        return {};
+
+    Pixels pixels{ .width = rgba->w, .height = rgba->h };
+    pixels.rgba.resize(static_cast<std::size_t>(rgba->w) * rgba->h * 4);
+
+    // A surface's rows are padded to its pitch, which the caller's are not.
+    const auto* from = static_cast<const unsigned char*>(rgba->pixels);
+    for (int y = 0; y != rgba->h; ++y)
+    {
+        std::copy_n(
+            from + static_cast<std::size_t>(y) * rgba->pitch,
+            static_cast<std::size_t>(rgba->w) * 4,
+            pixels.rgba.data() + static_cast<std::size_t>(y) * rgba->w * 4);
+    }
+
+    SDL_DestroySurface(rgba);
+
+    return pixels;
+}
 
 namespace PixelsImpl
 {

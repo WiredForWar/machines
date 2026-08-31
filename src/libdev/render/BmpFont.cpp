@@ -8,6 +8,7 @@
 #include "render/BmpFont.hpp"
 #include "render/FontManifest.hpp"
 #include "render/Painter.hpp"
+#include "render/Pixels.hpp"
 #include "render/internal/BmpFontCore.hpp"
 #include "render/Surface.hpp"
 #include "render/Utf8.hpp"
@@ -47,12 +48,18 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
     // The art is scaled whole, so the metrics of the art scale with it. An atlas
     // nobody has written the metrics down for is taken to be all ascender and all
     // capital, which places its text where it was placed before there were any.
+    //
+    // A manifest that states them wins: it sits beside the art it describes, where a
+    // caller passing them in is one more place for the two to drift apart.
+    const Ren::BmpFontMetrics& stated
+        = manifest_.has_value() && manifest_->metrics.ascender ? manifest_->metrics : metrics;
+
     const int lineHeight = static_cast<int>(charHeight_);
     const int scaled = static_cast<int>(scale);
 
-    ascender_ = metrics.ascender ? metrics.ascender * scaled : lineHeight;
-    descender_ = metrics.descender * scaled;
-    capHeight_ = metrics.capHeight ? metrics.capHeight * scaled : lineHeight;
+    ascender_ = stated.ascender ? stated.ascender * scaled : lineHeight;
+    descender_ = stated.descender * scaled;
+    capHeight_ = stated.capHeight ? stated.capHeight * scaled : lineHeight;
 
     // Last, because a palette runs down a character and so needs to know how tall one is.
     if (manifest_.has_value() && manifest_->palette.has_value())
@@ -62,6 +69,7 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
 BmpFontCoreAtlas BmpFontCore::loadAtlas(const SysPathName& atlasPath)
 {
     BmpFontCoreAtlas atlas;
+    atlas.path = atlasPath;
     atlas.surface = RenSurface::createSharedSurface(atlasPath.pathname());
     atlas.surface.enableColourKeying();
 
@@ -182,10 +190,15 @@ void BmpFontCore::applyPalette(const Ren::FontManifest& manifest)
             continue;
 
         BmpFontCoreAtlas& atlas = atlases_[index];
-        Ren::Pixels pixels = atlas.surface.readPixels();
+
+        // Read the file rather than the surface. A surface's own readback goes through the
+        // device and only answers inside a frame, and fonts are built long before there is
+        // one -- asking it here aborts on a precondition.
+        Ren::Pixels pixels = Ren::readImage(atlas.path.pathname());
         if (pixels.isEmpty())
         {
-            spdlog::warn("Font {} cannot read back the art it is to colour", manifest.name);
+            spdlog::warn(
+                "Font {} cannot read {} back to colour it", manifest.name, atlas.path.pathname());
             continue;
         }
 

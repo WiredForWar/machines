@@ -14,6 +14,7 @@
 #include "machgui/Network/MultiplayerSession.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/internal/SoundManager.hpp"
+#include "machgui/ui/MenuStyle.hpp"
 #include "gui/Font.hpp"
 #include <fstream>
 
@@ -89,7 +90,7 @@ void MachGuiInGameChatMessages::addMessage(const std::string& message)
     MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
 
     // Chop up text if it is too long to fit on one line
-    GuiBmpFont font = Gui::getFont(MachGui::getScaledImagePath("gui/menu/promtfnt.bmp"));
+    GuiBmpFont font = Gui::getFont(MachGui::Menu::fontPath("prompt_gold"));
     strings choppedUpText = MachGuiMenuText::chopUpText(message, reqWidth(), font);
 
     // Add text to list of chat messages
@@ -230,7 +231,7 @@ int MachGuiInGameChatMessages::reqWidth()
 // static
 int MachGuiInGameChatMessages::reqHeight()
 {
-    GuiBmpFont font = Gui::getFont(MachGui::getScaledImagePath("gui/menu/promtfnt.bmp"));
+    GuiBmpFont font = Gui::getFont(MachGui::Menu::fontPath("prompt_gold"));
 
     return (font.height() + 1 * Gui::uiScaleFactor()) * 5;
 }
