@@ -19,6 +19,7 @@
 #include "render/render.hpp"
 #include "system/PathName.hpp"
 
+#include <optional>
 #include <string_view>
 
 #include <cstddef>
@@ -40,6 +41,13 @@ struct BmpFontMetrics
     int ascender{};
     int descender{};
     int capHeight{};
+};
+
+// One character's art within an atlas, in pixels from its left edge.
+struct BmpFontGlyph
+{
+    std::size_t offset{};
+    std::size_t width{};
 };
 
 class BmpFont
@@ -70,6 +78,11 @@ public:
     int capHeight() const;
 
     size_t charWidth(char c) const;
+
+    // Where a character's art sits in the atlas, or nothing if the font does not have that
+    // character. Only a font with a manifest beside its atlas can answer this, since the
+    // art alone says nothing about which character a cell carries.
+    std::optional<BmpFontGlyph> glyph(char32_t codepoint) const;
 
     // The maximum width of a character in the font. The spacing that will be used by
     // Fixed space fonts

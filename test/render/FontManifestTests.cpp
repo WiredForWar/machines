@@ -192,6 +192,42 @@ TEST(RenFontManifestTests, StructuralMistakes_AreRejected)
         rejected(R"({"name":"t","atlases":[{"file":"f","map":[{"nonsense":1}]}]})"));
 }
 
+TEST(RenFontManifestTests, Comments_AreAllowed)
+{
+    // A manifest is a table only a human reading it against the art can check, so it has
+    // to be able to say which cell a row starts at.
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "test", // the font this describes
+        "atlases": [ { "file": "t.png", "map": [
+            /* cells 0 to 31 hold no character */
+            { "skip": 32 },
+            { "range": ["U+0041", "U+0042"] } // 0x20
+        ] } ]
+    })");
+
+    EXPECT_EQ(34u, manifest.atlases[0].cellCount);
+    EXPECT_EQ(32u, manifest.glyphs.at(U'A').cell);
+}
+
+TEST(RenFontManifestTests, ManifestPath_SitsBesideTheAtlas)
+{
+    EXPECT_EQ("gui/menu/smallfnt.json", Ren::fontManifestPath("gui/menu/smallfnt.bmp"));
+    EXPECT_EQ("gui/menu/promtfnt.json", Ren::fontManifestPath("gui/menu/promtfnt.png"));
+}
+
+TEST(RenFontManifestTests, ManifestPath_IsSharedByEveryScale)
+{
+    // The character a cell carries does not change with the size the art was drawn at.
+    EXPECT_EQ("gui/menu/smallfnt.json", Ren::fontManifestPath("gui/menu/smallfnt_2x.png"));
+    EXPECT_EQ("gui/menu/smallfnt.json", Ren::fontManifestPath("gui/menu/smallfnt_2x.bmp"));
+}
+
+TEST(RenFontManifestTests, ManifestPath_LeavesADottedDirectoryAlone)
+{
+    EXPECT_EQ("c:/games/my.game/gui/smallfnt.json", Ren::fontManifestPath("c:/games/my.game/gui/smallfnt.bmp"));
+    EXPECT_EQ("no_extension.json", Ren::fontManifestPath("no_extension"));
+}
+
 TEST(RenFontManifestTests, Failure_LeavesNoManifestBehind)
 {
     std::string error;

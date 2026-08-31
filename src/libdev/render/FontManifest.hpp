@@ -47,4 +47,14 @@ struct FontManifest
 // cells to pass over. Two runs may not claim the same character.
 std::optional<FontManifest> parseFontManifest(std::string_view text, std::string* error);
 
+// Where to look for the manifest describing an atlas. The character a cell carries is the
+// same whatever size the art was drawn at, so one manifest serves every scale and a scaled
+// atlas is described under its unscaled name.
+std::string fontManifestPath(std::string_view atlasPath);
+
+// Reads and parses the manifest for an atlas, if it has one. Returns nothing when there is
+// no manifest to read, and when there is one that does not parse, having said so through
+// the log.
+std::optional<FontManifest> loadFontManifest(std::string_view atlasPath);
+
 } // namespace Ren

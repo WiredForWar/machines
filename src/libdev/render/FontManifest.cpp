@@ -1,9 +1,14 @@
 #include "render/FontManifest.hpp"
 #include "render/Utf8.hpp"
+#include "system/PathName.hpp"
+#include "system/VFS.hpp"
 
 #include <nlohmann/json.hpp>
+#include "spdlog/spdlog.h"
 
 #include <charconv>
+#include <fstream>
+#include <iterator>
 #include <limits>
 
 namespace FontManifestImpl
@@ -195,7 +200,10 @@ std::optional<FontManifest> parseFontManifest(std::string_view text, std::string
     std::string& reported = error ? *error : ignored;
     reported.clear();
 
-    const Json document = Json::parse(text, nullptr, false);
+    // Comments are allowed. A manifest is a table of a couple of hundred cells that only a
+    // human reading it against the art can check, and saying which cell a row starts at is
+    // most of what makes that possible.
+    const Json document = Json::parse(text, nullptr, false, true);
     if (document.is_discarded() || !document.is_object())
     {
         reported = "the manifest is not a JSON object";
@@ -262,6 +270,46 @@ std::optional<FontManifest> parseFontManifest(std::string_view text, std::string
         if (!reader.readAtlas(atlases[i], i))
             return {};
     }
+
+    return manifest;
+}
+
+std::string fontManifestPath(std::string_view atlasPath)
+{
+    std::string path(atlasPath);
+
+    const std::size_t dot = path.find_last_of('.');
+    const std::size_t lastSeparator = path.find_last_of("/\\");
+    if (dot != std::string::npos && (lastSeparator == std::string::npos || dot > lastSeparator))
+        path.erase(dot);
+
+    constexpr std::string_view scaledSuffix{ "_2x" };
+    if (path.size() > scaledSuffix.size() && path.compare(path.size() - scaledSuffix.size(), scaledSuffix.size(), scaledSuffix) == 0)
+        path.erase(path.size() - scaledSuffix.size());
+
+    path += ".json";
+    return path;
+}
+
+std::optional<FontManifest> loadFontManifest(std::string_view atlasPath)
+{
+    const std::string path = System::findFile(fontManifestPath(atlasPath));
+    if (! SysPathName::existsAsFile(path))
+        return {};
+
+    std::ifstream stream(path, std::ios::binary);
+    if (! stream)
+    {
+        spdlog::warn("Font manifest {} cannot be opened", path);
+        return {};
+    }
+
+    const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+
+    std::string error;
+    std::optional<FontManifest> manifest = parseFontManifest(text, &error);
+    if (! manifest.has_value())
+        spdlog::warn("Font manifest {} is not usable: {}", path, error);
 
     return manifest;
 }
