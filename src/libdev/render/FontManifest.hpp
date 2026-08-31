@@ -22,6 +22,9 @@ struct GlyphLocation
 
 struct FontAtlas
 {
+    // The image this atlas's art is in, named relative to the manifest. Empty means the
+    // image the font itself was loaded from, which is what a font whose art is all in one
+    // file has always meant.
     std::string file;
 
     // How many cells the manifest accounts for. The atlas is only the one the manifest
@@ -56,5 +59,10 @@ std::string fontManifestPath(std::string_view atlasPath);
 // no manifest to read, and when there is one that does not parse, having said so through
 // the log.
 std::optional<FontManifest> loadFontManifest(std::string_view atlasPath);
+
+// Where an atlas the manifest names sits, at the scale the font was asked for. A font
+// loaded as "gui/fonts/menu_2x.png" draws from art at 2x too, so a manifest naming
+// "ascii.png" means "gui/fonts/ascii_2x.png".
+std::string fontAtlasPath(std::string_view fontPath, std::string_view atlasFile);
 
 } // namespace Ren

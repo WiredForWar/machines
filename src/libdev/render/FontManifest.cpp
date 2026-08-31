@@ -169,7 +169,12 @@ bool ManifestReader::readRun(const Json& run, std::size_t atlasIndex, std::size_
 
 bool ManifestReader::readAtlas(const Json& atlas, std::size_t atlasIndex)
 {
-    if (!atlas.is_object() || !atlas.contains("file") || !atlas.at("file").is_string())
+    if (!atlas.is_object())
+        return fail("an atlas is an object");
+
+    // A font whose art is all in one image need not name it: it is the image the font was
+    // asked for. Only once the art is cut up does each piece need naming.
+    if (atlas.contains("file") && !atlas.at("file").is_string())
         return fail("an atlas names the file its art is in");
 
     if (!atlas.contains("map") || !atlas.at("map").is_array())
@@ -182,7 +187,10 @@ bool ManifestReader::readAtlas(const Json& atlas, std::size_t atlasIndex)
             return false;
     }
 
-    manifest_.atlases.push_back({ .file = atlas.at("file").get<std::string>(), .cellCount = cell });
+    manifest_.atlases.push_back({
+        .file = atlas.contains("file") ? atlas.at("file").get<std::string>() : std::string(),
+        .cellCount = cell,
+    });
     return true;
 }
 
@@ -289,6 +297,34 @@ std::string fontManifestPath(std::string_view atlasPath)
 
     path += ".json";
     return path;
+}
+
+std::string fontAtlasPath(std::string_view fontPath, std::string_view atlasFile)
+{
+    std::string path(fontPath);
+
+    const std::size_t lastSeparator = path.find_last_of("/\\");
+    const std::string directory
+        = lastSeparator == std::string::npos ? std::string() : path.substr(0, lastSeparator + 1);
+
+    // The scale is carried by the font's own name, and every atlas it draws from is at the
+    // same one. Splice it in before the extension, where the art is named.
+    std::string stem(atlasFile);
+    std::string extension;
+    const std::size_t dot = stem.find_last_of('.');
+    if (dot != std::string::npos)
+    {
+        extension = stem.substr(dot);
+        stem.erase(dot);
+    }
+
+    constexpr std::string_view scaledSuffix{ "_2x" };
+    const std::size_t fontDot = path.find_last_of('.');
+    const std::string fontStem = fontDot == std::string::npos ? path : path.substr(0, fontDot);
+    const bool scaled = fontStem.size() > scaledSuffix.size()
+        && fontStem.compare(fontStem.size() - scaledSuffix.size(), scaledSuffix.size(), scaledSuffix) == 0;
+
+    return directory + stem + (scaled ? std::string(scaledSuffix) : std::string()) + extension;
 }
 
 std::optional<FontManifest> loadFontManifest(std::string_view atlasPath)

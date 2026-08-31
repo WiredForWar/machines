@@ -183,7 +183,7 @@ TEST(RenFontManifestTests, StructuralMistakes_AreRejected)
     EXPECT_EQ("the manifest lists no atlases", rejected(R"({"name":"t","atlases":[]})"));
     EXPECT_EQ(
         "an atlas names the file its art is in",
-        rejected(R"({"name":"t","atlases":[{"map":[]}]})"));
+        rejected(R"({"name":"t","atlases":[{"file":7,"map":[]}]})"));
     EXPECT_EQ(
         "an atlas maps its cells onto characters",
         rejected(R"({"name":"t","atlases":[{"file":"f"}]})"));
@@ -207,6 +207,59 @@ TEST(RenFontManifestTests, Comments_AreAllowed)
 
     EXPECT_EQ(34u, manifest.atlases[0].cellCount);
     EXPECT_EQ(32u, manifest.glyphs.at(U'A').cell);
+}
+
+TEST(RenFontManifestTests, AtlasWithoutAFile_MeansTheFontsOwnArt)
+{
+    // Which is what every font whose art is all in one image has always meant.
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "test",
+        "atlases": [ { "map": [ { "range": ["U+0041", "U+0043"] } ] } ]
+    })");
+
+    ASSERT_EQ(1u, manifest.atlases.size());
+    EXPECT_TRUE(manifest.atlases[0].file.empty());
+    EXPECT_EQ(3u, manifest.atlases[0].cellCount);
+    EXPECT_EQ(0u, manifest.glyphs.at(U'A').atlas);
+}
+
+TEST(RenFontManifestTests, AtlasPath_TakesTheScaleFromTheFontAskedFor)
+{
+    // The font names the scale; every image it draws from is at that same scale.
+    EXPECT_EQ(
+        "gui/fonts/ascii.png",
+        Ren::fontAtlasPath("gui/fonts/menu.png", "ascii.png"));
+    EXPECT_EQ(
+        "gui/fonts/ascii_2x.png",
+        Ren::fontAtlasPath("gui/fonts/menu_2x.png", "ascii.png"));
+
+    // The atlas keeps its own extension, which need not be the font's.
+    EXPECT_EQ(
+        "gui/fonts/icons_2x.png",
+        Ren::fontAtlasPath("gui/fonts/menu_2x.bmp", "icons.png"));
+}
+
+TEST(RenFontManifestTests, AtlasPath_SitsBesideTheFont)
+{
+    EXPECT_EQ("ascii.png", Ren::fontAtlasPath("menu.png", "ascii.png"));
+    EXPECT_EQ(
+        "c:/games/my.game/gui/ascii.png",
+        Ren::fontAtlasPath("c:/games/my.game/gui/menu.bmp", "ascii.png"));
+}
+
+TEST(RenFontManifestTests, SeveralAtlases_EachNameTheirOwnArt)
+{
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "test",
+        "atlases": [
+            { "file": "text.png", "map": [ { "range": ["U+0041", "U+0042"] } ] },
+            { "file": "icons.png", "map": [ { "list": ["U+E000"] } ] }
+        ]
+    })");
+
+    EXPECT_EQ("text.png", manifest.atlases[0].file);
+    EXPECT_EQ("icons.png", manifest.atlases[1].file);
+    EXPECT_EQ(1u, manifest.glyphs.at(0xE000).atlas);
 }
 
 TEST(RenFontManifestTests, ManifestPath_SitsBesideTheAtlas)

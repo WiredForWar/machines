@@ -43,9 +43,13 @@ struct BmpFontMetrics
     int capHeight{};
 };
 
-// One character's art within an atlas, in pixels from its left edge.
+// One character's art: the image holding it, and where along that image it sits.
+//
+// A font's art may be cut across several images -- letters in one, icons in another -- so
+// where a character is drawn from is part of the answer, not something a caller can assume.
 struct BmpFontGlyph
 {
+    const RenSurface* atlas{};
     std::size_t offset{};
     std::size_t width{};
 };
@@ -72,7 +76,6 @@ public:
     ~BmpFont();
 
     size_t height() const;
-    size_t glyphHeight() const;
     int ascender() const;
     int descender() const;
     int capHeight() const;
@@ -88,9 +91,6 @@ public:
     // The maximum width of a character in the font. The spacing that will be used by
     // Fixed space fonts
     size_t maxCharWidth() const;
-
-    // The font's glyph bitmap atlas.
-    const RenSurface& fontBitmap() const;
 
     const RenColour& underlineColour() const;
 

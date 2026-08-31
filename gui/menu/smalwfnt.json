@@ -2,7 +2,6 @@
     "name": "smalwfnt",
     "atlases": [
         {
-            "file": "smalwfnt.bmp",
             "map": [
                 { "skip": 32 }, // cells 0x00 to 0x1F carry no character
                 { "range": ["U+0020","U+007E"] }, // 0x20
