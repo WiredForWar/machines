@@ -1,0 +1,176 @@
+{
+    "name": "menu_gold",
+    "metrics": {
+        "ascender": 6,
+        "descender": 0,
+        "capHeight": 5
+    },
+    "palette": {
+        "stops": [
+            [
+                0.0,
+                "#FFFFFF"
+            ],
+            [
+                0.1667,
+                "#FFFFEF"
+            ],
+            [
+                0.3333,
+                "#FFFFDE"
+            ],
+            [
+                0.5,
+                "#FFFFCE"
+            ],
+            [
+                0.6667,
+                "#FFFFBD"
+            ],
+            [
+                0.8333,
+                "#FFFFB5"
+            ]
+        ]
+    },
+    "atlases": [
+        {
+            "file": "small_ascii.png",
+            "map": [
+                {
+                    "range": [
+                        "U+0020",
+                        "U+007E"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "small_latin1.png",
+            "map": [
+                {
+                    "range": [
+                        "U+00A0",
+                        "U+00FF"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "small_punctuation.png",
+            "map": [
+                {
+                    "list": [
+                        "U+0152",
+                        "U+0153"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+0160",
+                        "U+0161"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+0178"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+0192"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+02C6"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+02DC"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+2013",
+                        "U+2014"
+                    ]
+                },
+                {
+                    "range": [
+                        "U+2018",
+                        "U+201A"
+                    ]
+                },
+                {
+                    "range": [
+                        "U+201C",
+                        "U+201E"
+                    ]
+                },
+                {
+                    "range": [
+                        "U+2020",
+                        "U+2022"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+2026"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+2030"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+2039",
+                        "U+203A"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+2122"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "small_icons.png",
+            "map": [
+                {
+                    "range": [
+                        "U+E000",
+                        "U+E004"
+                    ]
+                },
+                {
+                    "range": [
+                        "U+E010",
+                        "U+E014"
+                    ]
+                },
+                {
+                    "range": [
+                        "U+E020",
+                        "U+E023"
+                    ]
+                },
+                {
+                    "range": [
+                        "U+E030",
+                        "U+E033"
+                    ]
+                },
+                {
+                    "list": [
+                        "U+E040"
+                    ]
+                }
+            ]
+        }
+    ]
+}
