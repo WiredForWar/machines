@@ -5,6 +5,7 @@
 #include "gui/Font.hpp"
 #include "gui/ResourceString.hpp"
 
+#include "machgui/Icons.hpp"
 #include "machgui/internal/strings.hpp"
 
 #include <sstream>
@@ -53,13 +54,13 @@ std::string toDisplayString(Device::KeyCode keyCode, KeysDisplayFormat format)
         case Device::KeyCode::LEFT_CONTROL:
             return ResolvedUiString(IDS_COMPACT_KEYNAME_LEFT_CONTROL);
         case Device::KeyCode::UP_ARROW:
-            return { GuiBmpFont::arrowUpIndex() };
+            return MachGui::Icon::text(MachGui::Icon::ArrowUp);
         case Device::KeyCode::DOWN_ARROW:
-            return { GuiBmpFont::arrowDownIndex() };
+            return MachGui::Icon::text(MachGui::Icon::ArrowDown);
         case Device::KeyCode::LEFT_ARROW:
-            return { GuiBmpFont::arrowLeftIndex() };
+            return MachGui::Icon::text(MachGui::Icon::ArrowLeft);
         case Device::KeyCode::RIGHT_ARROW:
-            return { GuiBmpFont::arrowRightIndex() };
+            return MachGui::Icon::text(MachGui::Icon::ArrowRight);
         case Device::KeyCode::INSERT:
             return ResolvedUiString(IDS_COMPACT_KEYNAME_INSERT);
         case Device::KeyCode::DELETE:

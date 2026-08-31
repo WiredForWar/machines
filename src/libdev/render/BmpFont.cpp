@@ -10,6 +10,7 @@
 #include "render/Painter.hpp"
 #include "render/internal/BmpFontCore.hpp"
 #include "render/Surface.hpp"
+#include "render/Utf8.hpp"
 #include "base/Diag.hpp"
 #include "base/Persistence.hpp"
 
@@ -357,12 +358,28 @@ size_t BmpFont::charWidth(char c) const
 
 std::optional<BmpFontGlyph> BmpFont::glyph(char32_t codepoint) const
 {
-    const std::unordered_map<char32_t, std::size_t>::const_iterator it
-        = pFontCore_->glyphCells_.find(codepoint);
-    if (it == pFontCore_->glyphCells_.end() || it->second >= pFontCore_->charData_.size())
+    std::size_t index{};
+
+    if (pFontCore_->glyphCells_.empty())
+    {
+        // Nobody has said what this atlas holds, so the only reading left is the one the
+        // art was cut under: the cell is the character's own number.
+        index = static_cast<std::size_t>(codepoint);
+    }
+    else
+    {
+        const std::unordered_map<char32_t, std::size_t>::const_iterator it
+            = pFontCore_->glyphCells_.find(codepoint);
+        if (it == pFontCore_->glyphCells_.end())
+            return {};
+
+        index = it->second;
+    }
+
+    if (index >= pFontCore_->charData_.size())
         return {};
 
-    const BmpFontCoreCharData& cell = pFontCore_->charData_[it->second];
+    const BmpFontCoreCharData& cell = pFontCore_->charData_[index];
     return BmpFontGlyph{ .offset = cell.offset_, .width = cell.width_ };
 }
 
@@ -437,17 +454,22 @@ int BmpFont::horizontalAdvance(const std::string_view& text) const
 {
     int xPos = 0;
 
-    for (int i = 0; i < text.length(); ++i)
+    std::size_t pos{0};
+    while (pos < text.size())
     {
-        if (text[i] == ' ') // Special handling for space character
+        const char32_t codepoint = Unicode::nextCodepoint(text, pos);
+
+        if (codepoint == U' ') // Special handling for space character
         {
             xPos += spaceCharWidth_ + spacing_;
         }
-        else if (charWidth(text[i])) // Check that character is supported by bitmap
+        // A cell of no width is one the marker line left empty, which is not a character
+        // the font can draw however the manifest reads.
+        else if (const std::optional<BmpFontGlyph> art = glyph(codepoint); art && art->width)
         {
             // Add character width and spacing width
             if (fontType_ == PROPORTIONAL)
-                xPos += charWidth(text[i]) + spacing_;
+                xPos += art->width + spacing_;
             else
                 xPos += maxCharWidth() + spacing_;
         }

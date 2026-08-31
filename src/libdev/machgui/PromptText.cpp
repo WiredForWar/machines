@@ -5,6 +5,7 @@
 
 #include "base/PrePost.hpp"
 #include "machgui/gui.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/IInputRegistry.hpp"
 #include "machgui/PromptText.hpp"
 #include "machgui/Cameras.hpp"
@@ -397,7 +398,7 @@ bool MachPromptText::doHandleKeyEvent(const GuiKeyEvent& event)
                             = MachGuiInGameChatMessages::instance().opponentRace(opponentIndex_);
 
                         // Add coloured token to beginning of message
-                        chatMessageIntendedForStr_.assign(1, MachGui::raceIconIndex(chatMessageIntendedForRace_));
+                        chatMessageIntendedForStr_ = MachGui::Icon::text(MachGui::raceIcon(chatMessageIntendedForRace_));
                         GuiResourceString sendToStr(IDS_SENDTO);
                         chatMessageIntendedForStr_ += sendToStr.asString();
                         chatMessageIntendedForStr_
@@ -528,7 +529,7 @@ void MachPromptText::submit()
         std::string chatMessageStr;
 
         // Add coloured token to beginning of message
-        chatMessageStr += MachGui::raceIconIndex(MachGuiInGameChatMessages::instance().playerRace());
+        chatMessageStr += MachGui::Icon::text(MachGui::raceIcon(MachGuiInGameChatMessages::instance().playerRace()));
         chatMessageStr += MachGuiInGameChatMessages::instance().playerName();
         chatMessageStr += ": ";
         chatMessageStr += trimmedText;

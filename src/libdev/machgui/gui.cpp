@@ -8,6 +8,7 @@
 #include "network/Network.hpp"
 
 #include "machgui/gui.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/internal/strings.hpp"
 #include "gui/GuiPainter.hpp"
@@ -42,25 +43,25 @@ const std::string& MachGui::raceDirectoryName(std::optional<MachPhys::Race> race
     return raceDirectoryName(race.value_or(MachPhys::RED));
 }
 
-char MachGui::raceIconIndex(MachPhys::Race race)
+char32_t MachGui::raceIcon(MachPhys::Race race)
 {
     switch (race)
     {
         case MachPhys::RED:
-            return GuiBmpFont::redCharIndex();
+            return Icon::RaceRed;
         case MachPhys::GREEN:
-            return GuiBmpFont::greenCharIndex();
+            return Icon::RaceGreen;
         case MachPhys::BLUE:
-            return GuiBmpFont::blueCharIndex();
+            return Icon::RaceBlue;
         case MachPhys::YELLOW:
-            return GuiBmpFont::yellowCharIndex();
+            return Icon::RaceYellow;
 
         case MachPhys::N_RACES:
         case MachPhys::NORACE:
             break;
     }
 
-    return GuiBmpFont::redCharIndex();
+    return Icon::RaceRed;
 }
 
 // The race being played here, or none when the game is running without anybody
@@ -877,9 +878,7 @@ void MachGui::releaseInGameBmpMemory()
 // static
 const std::string& MachGui::wonSymbolText()
 {
-    static const char wonChar[2] = { (char)127, 0 };
-    // static std::string wonSymbol( (char)127 );
-    static std::string wonSymbol(wonChar);
+    static const std::string wonSymbol = MachGui::Icon::text(MachGui::Icon::Completed);
 
     return wonSymbol;
 }

@@ -9,6 +9,7 @@
 
 #include "machgui/ActorBitmaps.hpp"
 #include "machgui/ActorStringIdRestorer.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machgui/commands/command.hpp"
 #include "gui/Font.hpp"
@@ -108,7 +109,7 @@ void MachConstructionSelectIcon::doHandleMouseEnterEvent(const GuiMouseEvent& mo
         IDS_CONSTRUCT_WITH_WEAPON_PROMPT);
 
     // Add bmu cost to end of prompt text
-    const GuiString cost = std::format("{}{}", GuiBmpFont::bmuPointsIndex(), consItem_.buildingCost());
+    const GuiString cost = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Bmu), consItem_.buildingCost());
 
     prompt += " " + Gui::formatResourceString(IDS_COST, cost);
 

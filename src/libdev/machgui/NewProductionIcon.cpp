@@ -7,6 +7,7 @@
 
 #include "machgui/NewProductionIcon.hpp"
 #include "machgui/ActorBitmaps.hpp"
+#include "machgui/Icons.hpp"
 #include "machgui/BuildProgressBar.hpp"
 #include "machgui/ActorStringIdRestorer.hpp"
 #include "machgui/InGameScreen.hpp"
@@ -223,7 +224,7 @@ void MachProductionIcon::displayCursorPromptText()
         = MachLogRaces::instance().researchTree().researchItem(machineType_, subType_, hwLevel_, weaponCombo_);
 
     // Add bmu cost to end of prompt text
-    const GuiString cost = std::format("{}{}", GuiBmpFont::bmuPointsIndex(), item.factoryInstanceCost());
+    const GuiString cost = std::format("{}{}", MachGui::Icon::text(MachGui::Icon::Bmu), item.factoryInstanceCost());
 
     prompt += "\n" + Gui::formatResourceString(IDS_COST, cost);
 

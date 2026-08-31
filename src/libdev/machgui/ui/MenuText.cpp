@@ -14,12 +14,29 @@
 #include "machgui/ui/MenuStyle.hpp"
 #include "render/Font.hpp"
 #include "render/TextOptions.hpp"
+#include "render/Utf8.hpp"
+
+#include <optional>
+#include <string_view>
 
 #include <cstring>
 #include <limits>
 
 namespace
 {
+
+// Removes the last character of a line and hands it back, so that a word carried onto the
+// next line keeps its multi-byte characters whole.
+std::string takeLastCharacter(std::string& line)
+{
+    std::size_t begins = line.size();
+    Ren::Unicode::previousCodepoint(line, begins);
+
+    std::string taken = line.substr(begins);
+    line.erase(begins);
+
+    return taken;
+}
 
 template <class Metrics>
 std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t maxWidth, const Metrics& metrics)
@@ -35,26 +52,31 @@ std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t max
 
     while (charPos < text.length())
     {
-        const char curChar = text[charPos];
+        // A character rather than a byte, so that a line is never broken in the middle of
+        // one and a glyph two bytes wide is measured once.
+        std::size_t afterChar = charPos;
+        const char32_t curChar = Ren::Unicode::nextCodepoint(text, afterChar);
+        const std::string_view curBytes
+            = std::string_view(text).substr(charPos, afterChar - charPos);
 
         // Ignore spaces at beginning of line
-        if (beginningOfLine && curChar == ' ')
+        if (beginningOfLine && curChar == U' ')
         {
         }
-        else if (curChar == '\r')
+        else if (curChar == U'\r')
         {
             beginningOfLine = true;
             result.push_back(choppedUpText);
             choppedUpText = "";
             curWidth = 0;
 
-            if (charPos + 1 < text.length() && text[charPos + 1] == '\n')
+            if (afterChar < text.length() && text[afterChar] == '\n')
             {
-                ++charPos;
+                ++afterChar;
             }
         }
         // Force new line
-        else if (curChar == '\n')
+        else if (curChar == U'\n')
         {
             // Reset beginningOfLine flag
             beginningOfLine = true;
@@ -63,7 +85,7 @@ std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t max
             curWidth = 0;
         }
         // Is text gonna be too wide if we add this character?
-        else if (metrics.widthAfterAppend(choppedUpText, curWidth, curChar) > maxWidth)
+        else if (metrics.widthAfterAppend(choppedUpText, curWidth, curBytes) > maxWidth)
         {
             // Get pointer to character ten position from end of string.
             const char* almostStrEnd = choppedUpText.c_str();
@@ -74,7 +96,7 @@ std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t max
 
             // Do we have a nice break, i.e. a space character, therefore not having to
             // chop a word in two...
-            if (curChar == ' ')
+            if (curChar == U' ')
             {
                 result.push_back(choppedUpText);
                 choppedUpText = "";
@@ -90,13 +112,11 @@ std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t max
                 // Remove beginning of last word from this line and stuff on next line...
                 std::string newLine;
                 // Remove last chars until we find a space
-                while (choppedUpText[choppedUpText.length() - 1] != ' ')
+                while (!choppedUpText.empty() && choppedUpText.back() != ' ')
                 {
-                    const char lastChar = choppedUpText[choppedUpText.length() - 1];
-                    newLine = lastChar + newLine;
-                    choppedUpText.erase(choppedUpText.length() - 1, 1);
+                    newLine.insert(0, takeLastCharacter(choppedUpText));
                 }
-                newLine += curChar;
+                newLine += curBytes;
                 result.push_back(choppedUpText);
                 choppedUpText = newLine;
                 curWidth = metrics.width(choppedUpText);
@@ -114,21 +134,19 @@ std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t max
                 while (!choppedUpText.empty())
                 {
                     const std::size_t width = metrics.width(choppedUpText);
-                    if (metrics.widthAfterAppend(choppedUpText, width, '-') <= maxWidth)
+                    if (metrics.widthAfterAppend(choppedUpText, width, "-") <= maxWidth)
                     {
                         break;
                     }
 
-                    const char lastChar = choppedUpText[choppedUpText.length() - 1];
-                    newLine = lastChar + newLine;
-                    choppedUpText.erase(choppedUpText.length() - 1, 1);
+                    newLine.insert(0, takeLastCharacter(choppedUpText));
                 }
 
                 choppedUpText += '-';
                 result.push_back(choppedUpText);
                 // Start of next line
                 choppedUpText = newLine;
-                choppedUpText += curChar;
+                choppedUpText += curBytes;
                 curWidth = metrics.width(choppedUpText);
 
                 // We are putting stuff onto the next line therefore the beginningOfLine flag should not be reset.
@@ -138,13 +156,13 @@ std::vector<std::string> chopUpTextImpl(const std::string& text, std::size_t max
         else
         {
             // We CAN add this character without overflowing maxWidth...
-            choppedUpText += curChar;
+            choppedUpText += curBytes;
             curWidth = metrics.width(choppedUpText);
 
             beginningOfLine = false;
         }
 
-        ++charPos;
+        charPos = afterChar;
     }
 
     if (choppedUpText.length() != 0)
@@ -159,23 +177,46 @@ struct BmpFontMetrics
 {
     const GuiBmpFont* pFont{};
 
-    std::size_t charWidth(char c) const { return static_cast<std::size_t>(pFont->charWidth(c)); }
+    // A space is as wide as the font was told to make it, not as wide as whatever the
+    // atlas happens to hold at that cell.
+    std::size_t codepointWidth(char32_t codepoint) const
+    {
+        if (codepoint == U' ')
+            return static_cast<std::size_t>(pFont->spaceCharWidth());
+
+        const std::optional<Ren::BmpFontGlyph> art = pFont->glyph(codepoint);
+
+        return art ? art->width : 0;
+    }
+
+    std::size_t charWidth(std::string_view character) const
+    {
+        std::size_t pos = 0;
+
+        return codepointWidth(Ren::Unicode::nextCodepoint(character, pos));
+    }
+
     std::size_t spacing() const { return static_cast<std::size_t>(pFont->spacing()); }
 
     std::size_t width(const std::string& text) const
     {
         const std::size_t s = spacing();
         std::size_t w = 0;
-        for (std::size_t i = 0; i < text.size(); ++i)
+        std::size_t pos = 0;
+        while (pos < text.size())
         {
-            w += charWidth(text[i]) + (i == 0 ? 0 : s);
+            const std::size_t begins = pos;
+            w += codepointWidth(Ren::Unicode::nextCodepoint(text, pos)) + (begins == 0 ? 0 : s);
         }
         return w;
     }
 
-    std::size_t widthAfterAppend(const std::string& line, std::size_t currentWidth, char c) const
+    std::size_t widthAfterAppend(
+        const std::string& line,
+        std::size_t currentWidth,
+        std::string_view character) const
     {
-        return currentWidth + charWidth(c) + (line.empty() ? 0 : spacing());
+        return currentWidth + charWidth(character) + (line.empty() ? 0 : spacing());
     }
 };
 
@@ -189,10 +230,13 @@ struct TtfFontMetrics
         return static_cast<std::size_t>(pFont->horizontalAdvance(text, *pOptions));
     }
 
-    std::size_t widthAfterAppend(const std::string& line, std::size_t, char c) const
+    std::size_t widthAfterAppend(
+        const std::string& line,
+        std::size_t,
+        std::string_view character) const
     {
         std::string tmp = line;
-        tmp += c;
+        tmp += character;
         return static_cast<std::size_t>(pFont->horizontalAdvance(tmp, *pOptions));
     }
 };
