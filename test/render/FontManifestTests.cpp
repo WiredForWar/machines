@@ -126,6 +126,153 @@ TEST(RenFontManifestTests, Metrics_AreReadWhenGivenAndZeroWhenNot)
     EXPECT_EQ(0, parsed(c_Minimal).metrics.ascender);
 }
 
+TEST(RenFontManifestTests, Palette_IsAbsentWhenTheArtIsAlreadyInColour)
+{
+    EXPECT_FALSE(parsed(c_Minimal).palette.has_value());
+}
+
+TEST(RenFontManifestTests, Palette_RunsFromOneInkToAnother)
+{
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "white",
+        "palette": { "from": "#FFFFFF", "to": "#FFFFB5" },
+        "atlases": [ { "map": [ { "range": ["U+0041", "U+0042"] } ] } ]
+    })");
+
+    ASSERT_TRUE(manifest.palette.has_value());
+    EXPECT_EQ((Ren::FontInk{ 0xFF, 0xFF, 0xFF }), manifest.palette->at(0.0));
+    EXPECT_EQ((Ren::FontInk{ 0xFF, 0xFF, 0xB5 }), manifest.palette->at(1.0));
+    EXPECT_EQ((Ren::FontInk{ 0xFF, 0xFF, 0xDA }), manifest.palette->at(0.5));
+    EXPECT_FALSE(manifest.palette->accent.has_value());
+}
+
+TEST(RenFontManifestTests, Palette_NamingOneEndMeansAFlatColour)
+{
+    // Which is what the shadow fonts are: black all the way down.
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "shadow",
+        "palette": { "from": "#000000" },
+        "atlases": [ { "map": [ { "range": ["U+0041", "U+0042"] } ] } ]
+    })");
+
+    EXPECT_EQ((Ren::FontInk{ 0, 0, 0 }), manifest.palette->at(0.0));
+    EXPECT_EQ((Ren::FontInk{ 0, 0, 0 }), manifest.palette->at(1.0));
+}
+
+TEST(RenFontManifestTests, Palette_CarriesAnAccentThatDoesNotRun)
+{
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "green",
+        "palette": { "from": "#00FF00", "to": "#036A00", "accent": "#48FF44" },
+        "atlases": [ { "map": [ { "range": ["U+0041", "U+0042"] } ] } ]
+    })");
+
+    ASSERT_TRUE(manifest.palette->accent.has_value());
+    EXPECT_EQ((Ren::FontInk{ 0x48, 0xFF, 0x44 }), *manifest.palette->accent);
+}
+
+TEST(RenFontManifestTests, Palette_OverridesInkSomeCharactersDifferently)
+{
+    // The prompt font's digits are one flat colour where its letters run the gradient.
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "prompt",
+        "palette": {
+            "from": "#FFFFFF", "to": "#FFFFB5",
+            "overrides": [ { "range": ["U+0030", "U+0039"], "from": "#FFFF00" } ]
+        },
+        "atlases": [ { "map": [ { "range": ["U+0030", "U+0041"] } ] } ]
+    })");
+
+    EXPECT_EQ(10u, manifest.paletteOverrides.size());
+    for (char32_t digit = U'0'; digit <= U'9'; ++digit)
+    {
+        ASSERT_TRUE(manifest.paletteOverrides.count(digit)) << static_cast<unsigned>(digit);
+        EXPECT_EQ((Ren::FontInk{ 0xFF, 0xFF, 0x00 }), manifest.paletteOverrides.at(digit).at(0.0));
+        EXPECT_EQ((Ren::FontInk{ 0xFF, 0xFF, 0x00 }), manifest.paletteOverrides.at(digit).at(1.0));
+    }
+
+    EXPECT_FALSE(manifest.paletteOverrides.count(U'A'));
+}
+
+TEST(RenFontManifestTests, PaletteStops_FollowInkThatDoesNotChangeEvenly)
+{
+    // The green font drops fast between its first two rows and then runs almost straight,
+    // which two ends cannot describe: they land 25 out on the second row.
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "green",
+        "palette": { "stops": [
+            [0.0, "#00FF00"], [0.2, "#06CB00"], [1.0, "#036A00"] ] },
+        "atlases": [ { "map": [ { "range": ["U+0041", "U+0042"] } ] } ]
+    })");
+
+    const Ren::FontPalette& palette = *manifest.palette;
+    EXPECT_EQ((Ren::FontInk{ 0x00, 0xFF, 0x00 }), palette.at(0.0));
+    EXPECT_EQ((Ren::FontInk{ 0x06, 0xCB, 0x00 }), palette.at(0.2));
+    EXPECT_EQ((Ren::FontInk{ 0x03, 0x6A, 0x00 }), palette.at(1.0));
+
+    // Between two stops the ink is mixed between those two, not between the ends.
+    EXPECT_EQ((Ren::FontInk{ 0x03, 0xE5, 0x00 }), palette.at(0.1));
+}
+
+TEST(RenFontManifestTests, PaletteStops_ReadOutsideTheirRangeGiveTheNearest)
+{
+    const Ren::FontManifest manifest = parsed(R"({
+        "name": "t",
+        "palette": { "stops": [ [0.25, "#112233"], [0.75, "#445566"] ] },
+        "atlases": [ { "map": [ { "list": ["U+0041"] } ] } ]
+    })");
+
+    EXPECT_EQ((Ren::FontInk{ 0x11, 0x22, 0x33 }), manifest.palette->at(0.0));
+    EXPECT_EQ((Ren::FontInk{ 0x44, 0x55, 0x66 }), manifest.palette->at(1.0));
+}
+
+TEST(RenFontManifestTests, MalformedStops_AreRejected)
+{
+    const auto withPalette = [](const char* palette) {
+        return std::string(R"({"name":"t","palette":)") + palette
+            + R"(,"atlases":[{"map":[{"list":["U+0041"]}]}]})";
+    };
+
+    EXPECT_EQ(
+        "stops are at least two inks, each at a place down the character",
+        rejected(withPalette(R"({"stops":[[0.0,"#000000"]]})")));
+    EXPECT_EQ(
+        "a stop is a place down the character and an ink",
+        rejected(withPalette(R"({"stops":[[0.0],[1.0,"#000000"]]})")));
+
+    // Out of order, and outside the run.
+    EXPECT_EQ(
+        "stops run from 0 to 1 down the character, in order",
+        rejected(withPalette(R"({"stops":[[1.0,"#000000"],[0.5,"#FFFFFF"]]})")));
+    EXPECT_EQ(
+        "stops run from 0 to 1 down the character, in order",
+        rejected(withPalette(R"({"stops":[[0.0,"#000000"],[1.5,"#FFFFFF"]]})")));
+}
+
+TEST(RenFontManifestTests, MalformedPalette_IsRejected)
+{
+    const auto withPalette = [](const char* palette) {
+        return std::string(R"({"name":"t","palette":)") + palette
+            + R"(,"atlases":[{"map":[{"list":["U+0041"]}]}]})";
+    };
+
+    EXPECT_EQ(
+        "a palette runs from one ink to another, each written #RRGGBB",
+        rejected(withPalette(R"({"from":"red"})")));
+    EXPECT_EQ(
+        "a palette runs from one ink to another, each written #RRGGBB",
+        rejected(withPalette(R"({"from":"#FFF"})")));
+    EXPECT_EQ(
+        "a palette runs from one ink to another, each written #RRGGBB",
+        rejected(withPalette(R"({})")));
+    EXPECT_EQ(
+        "an accent is one ink, written #RRGGBB",
+        rejected(withPalette(R"({"from":"#000000","accent":"#GGGGGG"})")));
+    EXPECT_EQ(
+        "an override names the range of characters it inks",
+        rejected(withPalette(R"({"from":"#000000","overrides":[{"from":"#FFFFFF"}]})")));
+}
+
 TEST(RenFontManifestTests, DuplicateCharacter_IsRejected)
 {
     EXPECT_EQ("two cells claim the same character", rejected(R"({
@@ -229,14 +376,21 @@ TEST(RenFontManifestTests, AtlasPath_TakesTheScaleFromTheFontAskedFor)
     EXPECT_EQ(
         "gui/fonts/ascii.png",
         Ren::fontAtlasPath("gui/fonts/menu.png", "ascii.png"));
-    EXPECT_EQ(
-        "gui/fonts/ascii_2x.png",
-        Ren::fontAtlasPath("gui/fonts/menu_2x.png", "ascii.png"));
+    for (const char* scale : { "2x", "3x", "4x", })
+    {
+        EXPECT_EQ(
+            std::string("gui/fonts/ascii_") + scale + ".png",
+            Ren::fontAtlasPath(std::string("gui/fonts/menu_") + scale + ".png", "ascii.png"))
+            << scale;
+    }
 
     // The atlas keeps its own extension, which need not be the font's.
     EXPECT_EQ(
         "gui/fonts/icons_2x.png",
         Ren::fontAtlasPath("gui/fonts/menu_2x.bmp", "icons.png"));
+
+    // A font whose name merely ends in something suffix-shaped is at no scale at all.
+    EXPECT_EQ("gui/fonts/ascii.png", Ren::fontAtlasPath("gui/fonts/max.png", "ascii.png"));
 }
 
 TEST(RenFontManifestTests, AtlasPath_SitsBesideTheFont)
@@ -271,8 +425,16 @@ TEST(RenFontManifestTests, ManifestPath_SitsBesideTheAtlas)
 TEST(RenFontManifestTests, ManifestPath_IsSharedByEveryScale)
 {
     // The character a cell carries does not change with the size the art was drawn at.
-    EXPECT_EQ("gui/menu/smallfnt.json", Ren::fontManifestPath("gui/menu/smallfnt_2x.png"));
-    EXPECT_EQ("gui/menu/smallfnt.json", Ren::fontManifestPath("gui/menu/smallfnt_2x.bmp"));
+    for (const char* scaled : { "smallfnt_2x.png", "smallfnt_3x.png", "smallfnt_4x.bmp", })
+    {
+        EXPECT_EQ("gui/menu/smallfnt.json",
+                  Ren::fontManifestPath(std::string("gui/menu/") + scaled))
+            << scaled;
+    }
+
+    // A name that merely ends in something suffix-shaped keeps it.
+    EXPECT_EQ("gui/menu/max.json", Ren::fontManifestPath("gui/menu/max.png"));
+    EXPECT_EQ("gui/menu/a_0x.json", Ren::fontManifestPath("gui/menu/a_0x.png"));
 }
 
 TEST(RenFontManifestTests, ManifestPath_LeavesADottedDirectoryAlone)
