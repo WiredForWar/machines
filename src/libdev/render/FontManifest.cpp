@@ -1,0 +1,237 @@
+#include "render/FontManifest.hpp"
+#include "render/Utf8.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <charconv>
+
+namespace FontManifestImpl
+{
+namespace
+{
+
+using Json = nlohmann::json;
+
+// Characters are written "U+0041" rather than as numbers, so that a manifest reads as
+// characters and a reviewer is never left deciding whether 128 meant decimal or hex.
+std::optional<char32_t> parseCodepoint(std::string_view text)
+{
+    if (text.size() < 5 || text.substr(0, 2) != "U+")
+        return {};
+
+    const std::string_view digits = text.substr(2);
+    if (digits.size() > 6)
+        return {};
+
+    std::uint32_t value{};
+    const char* const begin = digits.data();
+    const char* const end = begin + digits.size();
+    const std::from_chars_result parsed = std::from_chars(begin, end, value, 16);
+    if (parsed.ec != std::errc() || parsed.ptr != end)
+        return {};
+
+    if (!Ren::Unicode::isCodepoint(value))
+        return {};
+
+    return static_cast<char32_t>(value);
+}
+
+class ManifestReader
+{
+public:
+    ManifestReader(Ren::FontManifest& manifest, std::string& error)
+        : manifest_(manifest)
+        , error_(error)
+    {
+    }
+
+    bool readAtlas(const Json& atlas, std::size_t atlasIndex);
+
+private:
+    bool readRun(const Json& run, std::size_t atlasIndex, std::size_t& cell);
+    bool readRange(const Json& range, std::size_t atlasIndex, std::size_t& cell);
+    bool readList(const Json& list, std::size_t atlasIndex, std::size_t& cell);
+    bool claim(char32_t codepoint, std::size_t atlasIndex, std::size_t cell);
+
+    bool fail(std::string_view what);
+
+    Ren::FontManifest& manifest_;
+    std::string& error_;
+};
+
+bool ManifestReader::fail(std::string_view what)
+{
+    error_ = what;
+    return false;
+}
+
+bool ManifestReader::claim(char32_t codepoint, std::size_t atlasIndex, std::size_t cell)
+{
+    const Ren::GlyphLocation location{ .atlas = atlasIndex, .cell = cell };
+    if (!manifest_.glyphs.try_emplace(codepoint, location).second)
+        return fail("two cells claim the same character");
+
+    return true;
+}
+
+bool ManifestReader::readRange(const Json& range, std::size_t atlasIndex, std::size_t& cell)
+{
+    if (!range.is_array() || range.size() != 2 || !range[0].is_string() || !range[1].is_string())
+        return fail("a range is two characters, first and last");
+
+    const std::optional<char32_t> first = parseCodepoint(range[0].get<std::string>());
+    const std::optional<char32_t> last = parseCodepoint(range[1].get<std::string>());
+    if (!first.has_value() || !last.has_value())
+        return fail("a character is written U+ followed by up to six hex digits");
+
+    if (*last < *first)
+        return fail("a range ends before it begins");
+
+    for (char32_t codepoint = *first; codepoint <= *last; ++codepoint)
+    {
+        if (!claim(codepoint, atlasIndex, cell))
+            return false;
+
+        ++cell;
+    }
+
+    return true;
+}
+
+bool ManifestReader::readList(const Json& list, std::size_t atlasIndex, std::size_t& cell)
+{
+    if (!list.is_array())
+        return fail("a list is an array of characters");
+
+    for (const Json& entry : list)
+    {
+        // A null stands for a cell holding art that is not a character, so that the cells
+        // after it still line up.
+        if (entry.is_null())
+        {
+            ++cell;
+            continue;
+        }
+
+        if (!entry.is_string())
+            return fail("a list holds characters and nulls");
+
+        const std::optional<char32_t> codepoint = parseCodepoint(entry.get<std::string>());
+        if (!codepoint.has_value())
+            return fail("a character is written U+ followed by up to six hex digits");
+
+        if (!claim(*codepoint, atlasIndex, cell))
+            return false;
+
+        ++cell;
+    }
+
+    return true;
+}
+
+bool ManifestReader::readRun(const Json& run, std::size_t atlasIndex, std::size_t& cell)
+{
+    if (!run.is_object() || run.size() != 1)
+        return fail("a run is one of skip, range or list");
+
+    if (run.contains("skip"))
+    {
+        const Json& skip = run.at("skip");
+        if (!skip.is_number_unsigned())
+            return fail("skip counts cells");
+
+        cell += skip.get<std::size_t>();
+        return true;
+    }
+
+    if (run.contains("range"))
+        return readRange(run.at("range"), atlasIndex, cell);
+
+    if (run.contains("list"))
+        return readList(run.at("list"), atlasIndex, cell);
+
+    return fail("a run is one of skip, range or list");
+}
+
+bool ManifestReader::readAtlas(const Json& atlas, std::size_t atlasIndex)
+{
+    if (!atlas.is_object() || !atlas.contains("file") || !atlas.at("file").is_string())
+        return fail("an atlas names the file its art is in");
+
+    if (!atlas.contains("map") || !atlas.at("map").is_array())
+        return fail("an atlas maps its cells onto characters");
+
+    std::size_t cell{};
+    for (const Json& run : atlas.at("map"))
+    {
+        if (!readRun(run, atlasIndex, cell))
+            return false;
+    }
+
+    manifest_.atlases.push_back({ .file = atlas.at("file").get<std::string>(), .cellCount = cell });
+    return true;
+}
+
+} // namespace
+} // namespace FontManifestImpl
+
+namespace Ren
+{
+
+std::optional<FontManifest> parseFontManifest(std::string_view text, std::string* error)
+{
+    using namespace FontManifestImpl;
+
+    std::string ignored;
+    std::string& reported = error ? *error : ignored;
+    reported.clear();
+
+    const Json document = Json::parse(text, nullptr, false);
+    if (document.is_discarded() || !document.is_object())
+    {
+        reported = "the manifest is not a JSON object";
+        return {};
+    }
+
+    FontManifest manifest;
+
+    if (!document.contains("name") || !document.at("name").is_string())
+    {
+        reported = "the manifest has no name";
+        return {};
+    }
+    manifest.name = document.at("name").get<std::string>();
+
+    if (document.contains("metrics"))
+    {
+        const Json& metrics = document.at("metrics");
+        if (!metrics.is_object())
+        {
+            reported = "metrics is an object";
+            return {};
+        }
+
+        manifest.metrics.ascender = metrics.value("ascender", 0);
+        manifest.metrics.descender = metrics.value("descender", 0);
+        manifest.metrics.capHeight = metrics.value("capHeight", 0);
+    }
+
+    if (!document.contains("atlases") || !document.at("atlases").is_array()
+        || document.at("atlases").empty())
+    {
+        reported = "the manifest lists no atlases";
+        return {};
+    }
+
+    ManifestReader reader(manifest, reported);
+    const Json& atlases = document.at("atlases");
+    for (std::size_t i = 0; i < atlases.size(); ++i)
+    {
+        if (!reader.readAtlas(atlases[i], i))
+            return {};
+    }
+
+    return manifest;
+}
+
+} // namespace Ren
