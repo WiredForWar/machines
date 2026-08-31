@@ -77,6 +77,37 @@ char32_t nextCodepoint(std::string_view text, std::size_t& pos)
     return result;
 }
 
+char32_t previousCodepoint(std::string_view text, std::size_t& pos)
+{
+    if (pos == 0 || pos > text.size())
+        return ReplacementCharacter;
+
+    const std::size_t ended{pos};
+
+    // A character is at most four bytes, so a lead byte further back than that cannot be
+    // the one belonging to this position however many continuation bytes follow it.
+    std::size_t begins{ended - 1};
+    while (begins > 0 && isContinuation(static_cast<unsigned char>(text[begins]))
+           && ended - begins < 4)
+    {
+        --begins;
+    }
+
+    // Reading forwards is what says whether those bytes really spell one character. A
+    // sequence that stops short of where we started, or runs past it, is malformed however
+    // plausible its lead byte looked.
+    std::size_t reading{begins};
+    const char32_t codepoint{nextCodepoint(text, reading)};
+    if (reading != ended)
+    {
+        pos = ended - 1;
+        return ReplacementCharacter;
+    }
+
+    pos = begins;
+    return codepoint;
+}
+
 void appendUtf8(std::string& text, char32_t codepoint)
 {
     if (!isCodepoint(codepoint))

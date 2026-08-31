@@ -2,6 +2,7 @@
 
 #include "render/Utf8.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -146,6 +147,73 @@ TEST(RenUtf8Tests, Decoding_AlwaysTerminates)
     EXPECT_EQ(hostile.size(), decodeAll(hostile).size());
 }
 
+TEST(RenUtf8Tests, WalkingBackwards_MirrorsWalkingForwards)
+{
+    // "f", u dieresis, "r", en dash -- one, two, one and three bytes.
+    const std::string text("f\xc3\xbcr\xe2\x80\x93");
+
+    std::vector<char32_t> backwards;
+    std::size_t pos{text.size()};
+    while (pos > 0)
+    {
+        backwards.push_back(Ren::Unicode::previousCodepoint(text, pos));
+    }
+
+    std::vector<char32_t> forwards = decodeAll(text);
+    std::reverse(forwards.begin(), forwards.end());
+
+    EXPECT_EQ(forwards, backwards);
+    EXPECT_EQ(0u, pos);
+}
+
+TEST(RenUtf8Tests, WalkingBackwards_StopsAtTheStart)
+{
+    std::size_t pos{0};
+    EXPECT_EQ(ReplacementCharacter, Ren::Unicode::previousCodepoint("abc", pos));
+    EXPECT_EQ(0u, pos);
+}
+
+TEST(RenUtf8Tests, WalkingBackwards_TakesOneByteOfWhatIsMalformed)
+{
+    // A run of continuation bytes with no lead in front of them. Each has to be given up
+    // one at a time, or a backwards walk would never reach the start.
+    const std::string text("\x80\x80\x80");
+
+    std::size_t pos{text.size()};
+    EXPECT_EQ(ReplacementCharacter, Ren::Unicode::previousCodepoint(text, pos));
+    EXPECT_EQ(2u, pos);
+
+    EXPECT_EQ(ReplacementCharacter, Ren::Unicode::previousCodepoint(text, pos));
+    EXPECT_EQ(1u, pos);
+}
+
+TEST(RenUtf8Tests, WalkingBackwards_RefusesASequenceThatEndsElsewhere)
+{
+    // A truncated three-byte sequence followed by an ASCII byte. Reading back from the end
+    // must not swallow the "A" into the sequence in front of it.
+    const std::string text("\xe2\x80" "A");
+
+    std::size_t pos{text.size()};
+    EXPECT_EQ(U'A', Ren::Unicode::previousCodepoint(text, pos));
+    EXPECT_EQ(2u, pos);
+}
+
+TEST(RenUtf8Tests, WalkingBackwards_AlwaysTerminates)
+{
+    const std::string hostile("\xff\xfe\xc0\x80\xed\xa0\x80\xf8\x88\x80\x80\x80", 12);
+
+    std::size_t pos{hostile.size()};
+    std::size_t characters{0};
+    while (pos > 0)
+    {
+        Ren::Unicode::previousCodepoint(hostile, pos);
+        ++characters;
+        ASSERT_LE(characters, hostile.size());
+    }
+
+    EXPECT_EQ(hostile.size(), characters);
+}
+
 TEST(RenUtf8Tests, Encoding_UsesTheShortestSequenceForEachRange)
 {
     EXPECT_EQ(std::string("A"), Ren::Unicode::toUtf8(U'A'));
@@ -213,9 +281,16 @@ TEST(RenUtf8Tests, EverythingEncodable_DecodesBackToItself)
             continue;
 
         const std::string encoded = Ren::Unicode::toUtf8(codepoint);
+
         std::size_t pos{0};
         ASSERT_EQ(codepoint, Ren::Unicode::nextCodepoint(encoded, pos))
             << static_cast<unsigned>(codepoint);
         ASSERT_EQ(encoded.size(), pos) << static_cast<unsigned>(codepoint);
+
+        // And the same read the other way, which is the walk the right-justified draw
+        // makes.
+        ASSERT_EQ(codepoint, Ren::Unicode::previousCodepoint(encoded, pos))
+            << static_cast<unsigned>(codepoint);
+        ASSERT_EQ(0u, pos) << static_cast<unsigned>(codepoint);
     }
 }
