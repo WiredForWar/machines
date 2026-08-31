@@ -8,6 +8,7 @@
 #include "machgui/InGameChatMessagesDisplay.hpp"
 #include "machgui/InGameChatMessages.hpp"
 #include "machgui/gui.hpp"
+#include "machgui/ui/MenuStyle.hpp"
 #include "gui/Font.hpp"
 #include "gui/GuiPainter.hpp"
 #include "render/Painter.hpp"
@@ -20,8 +21,8 @@
 
 MachGuiInGameChatMessagesDisplay::MachGuiInGameChatMessagesDisplay(GuiDisplayable* pParent, const Gui::Box& relBox)
     : GuiDisplayable(pParent, relBox, GuiDisplayable::LAYER4)
-    , font_(Gui::getFont(MachGui::getScaledImagePath("gui/menu/promtfnt.bmp")))
-    , shadowFont_(Gui::getFont(MachGui::getScaledImagePath("gui/menu/promdfnt.bmp")))
+    , font_(Gui::getFont(MachGui::Menu::fontPath("prompt_gold")))
+    , shadowFont_(Gui::getFont(MachGui::Menu::fontPath("prompt_shadow")))
 {
     textBmp_ = RenSurface::createAnonymousSurface(Ren::Size(width(), height()));
     textBmp_.enableColourKeying();

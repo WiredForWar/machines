@@ -27,6 +27,9 @@ struct BmpFontCoreAtlas
 {
     RenSurface surface;
     ctl_vector<BmpFontCoreCharData> charData;
+
+    // Where the art came from, for reading it back without a rendering device.
+    SysPathName path;
 };
 
 struct BmpFontCore

@@ -41,20 +41,21 @@ const std::string& smallFontWhite()
     return menuStyle().smallFontWhite;
 }
 
+std::string fontPath(const std::string& name)
+{
+    // The scale belongs to the file names, not to the font: one manifest describes the
+    // font at every size, and says which art to take for the size asked for.
+    const int scale = static_cast<int>(Gui::uiScaleFactor());
+    const std::string suffix = scale > 1 ? "_" + std::to_string(scale) + "x" : "";
+
+    return "gui/fonts/" + name + suffix + ".json";
+}
+
 void updateFonts()
 {
-    // Measured off the unscaled art. The atlas is six lines tall and its capitals
-    // fill the bottom five, the top line being there for the handful of glyphs that
-    // reach higher.
-    constexpr Ren::BmpFontMetrics smallMetrics{.ascender = 6, .descender = 0, .capHeight = 5};
-
-    menuStyle().smallFontDark = getScaledImagePath("gui/menu/smaldfnt.bmp");
-    menuStyle().smallFontLight = getScaledImagePath("gui/menu/smallfnt.bmp");
-    menuStyle().smallFontWhite = getScaledImagePath("gui/menu/smalwfnt.bmp");
-
-    Gui::setFontMetrics(menuStyle().smallFontDark, smallMetrics);
-    Gui::setFontMetrics(menuStyle().smallFontLight, smallMetrics);
-    Gui::setFontMetrics(menuStyle().smallFontWhite, smallMetrics);
+    menuStyle().smallFontDark = fontPath("menu_shadow");
+    menuStyle().smallFontLight = fontPath("menu_green");
+    menuStyle().smallFontWhite = fontPath("menu_gold");
 }
 
 const Gui::Colour highlightedTextColor()
