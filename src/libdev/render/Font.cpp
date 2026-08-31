@@ -3,6 +3,7 @@
 #include "render/Font.hpp"
 #include "render/FontsManager.hpp"
 #include "render/TextOptions.hpp"
+#include "render/Utf8.hpp"
 
 #include "render/Device.hpp"
 #include "render/Surface.hpp"
@@ -10,6 +11,7 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -176,10 +178,16 @@ const FontImpl* FontImpl::get(const Font* parent)
     return parent->pImpl_.get();
 }
 
-const FontImpl::CharData* FontImpl::getChar(int32_t c) const
+const FontImpl::CharData* FontImpl::getChar(char32_t codepoint) const
 {
-    uint8_t index = c;
-    return &charData_[index];
+    // The atlas holds the first 256 characters and nothing else, so anything above that is
+    // a character this font does not have. It used to truncate to a byte instead, which
+    // silently drew some unrelated glyph -- and made a Private Use icon come out as a
+    // control character's cell.
+    if (codepoint >= std::size(charData_))
+        return nullptr;
+
+    return &charData_[codepoint];
 }
 
 /**
@@ -271,16 +279,17 @@ Size Font::boundingSize(const std::string_view& text, const TextOptions& options
     int lineTextWidth{};
     int usedSpacing{};
 
-    for (std::size_t i = 0; i < text.size(); ++i)
+    std::size_t pos{0};
+    while (pos < text.size())
     {
-        uint character = text[i];
-        if (character == '\n')
+        const char32_t character = Unicode::nextCodepoint(text, pos);
+        if (character == U'\n')
         {
             textWidth = std::max<int>(textWidth, lineTextWidth - usedSpacing);
             lineTextWidth = 0;
             usedSpacing = 0;
 
-            if (i != text.size() - 1)
+            if (pos != text.size())
                 textHeight += font.lineHeight() + options.lineSpacing();
 
             continue;
