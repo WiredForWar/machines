@@ -18,6 +18,13 @@ constexpr bool isCodepoint(char32_t value)
     return value <= 0x10FFFF && (value < 0xD800 || value > 0xDFFF);
 }
 
+// Whether a character is one Unicode leaves for a private agreement to give a meaning to.
+// This game's icons live there, which is what keeps them from colliding with text.
+constexpr bool isPrivateUse(char32_t value)
+{
+    return value >= 0xE000 && value <= 0xF8FF;
+}
+
 // Decodes the UTF-8 character beginning at pos and advances pos past it. pos must address
 // a byte within text.
 //

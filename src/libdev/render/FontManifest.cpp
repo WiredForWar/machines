@@ -41,6 +41,26 @@ std::optional<char32_t> parseCodepoint(std::string_view text)
     return static_cast<char32_t>(value);
 }
 
+// Inks are written "#RRGGBB", the spelling every other colour in this project's data uses.
+std::optional<Ren::FontInk> parseInk(std::string_view text)
+{
+    if (text.size() != 7 || text[0] != '#')
+        return {};
+
+    unsigned int value{};
+    const char* const begin = text.data() + 1;
+    const char* const end = text.data() + text.size();
+    const std::from_chars_result parsed = std::from_chars(begin, end, value, 16);
+    if (parsed.ec != std::errc() || parsed.ptr != end)
+        return {};
+
+    return Ren::FontInk{
+        .red = static_cast<unsigned char>(value >> 16),
+        .green = static_cast<unsigned char>((value >> 8) & 0xFF),
+        .blue = static_cast<unsigned char>(value & 0xFF),
+    };
+}
+
 class ManifestReader
 {
 public:
@@ -185,11 +205,191 @@ bool ManifestReader::readAtlas(const Json& atlas, std::size_t atlasIndex)
     return true;
 }
 
+// The second ink, which does not run down the character.
+bool readAccent(const Json& source, Ren::FontPalette& into, std::string& trouble)
+{
+    if (!source.contains("accent"))
+        return true;
+
+    into.accent = source.at("accent").is_string()
+        ? parseInk(source.at("accent").get<std::string>())
+        : std::optional<Ren::FontInk>();
+
+    if (!into.accent.has_value())
+    {
+        trouble = "an accent is one ink, written #RRGGBB";
+        return false;
+    }
+
+    return true;
+}
+
+// One palette, either the font's own or an override for a few characters. Either "stops",
+// for ink that does not change evenly, or "from" and "to"; naming one of those means flat.
+bool readOnePalette(const Json& source, Ren::FontPalette& into, std::string& trouble)
+{
+    if (!source.is_object())
+    {
+        trouble = "a palette is an object";
+        return false;
+    }
+
+    const auto ink = [&](const char* field) -> std::optional<Ren::FontInk> {
+        if (!source.contains(field) || !source.at(field).is_string())
+            return {};
+
+        return parseInk(source.at(field).get<std::string>());
+    };
+
+    into.stops.clear();
+
+    if (source.contains("stops"))
+    {
+        // Art whose ink does not change evenly down a character. Positions are fractions,
+        // so one palette serves every scale the art is drawn at.
+        if (!source.at("stops").is_array() || source.at("stops").size() < 2)
+        {
+            trouble = "stops are at least two inks, each at a place down the character";
+            return false;
+        }
+
+        double previous = -1.0;
+        for (const Json& stop : source.at("stops"))
+        {
+            if (!stop.is_array() || stop.size() != 2 || !stop[0].is_number() || !stop[1].is_string())
+            {
+                trouble = "a stop is a place down the character and an ink";
+                return false;
+            }
+
+            const double at = stop[0].get<double>();
+            const std::optional<Ren::FontInk> colour = parseInk(stop[1].get<std::string>());
+            if (!colour.has_value() || at < 0.0 || at > 1.0 || at <= previous)
+            {
+                trouble = "stops run from 0 to 1 down the character, in order";
+                return false;
+            }
+
+            into.stops.push_back({ .at = at, .ink = *colour });
+            previous = at;
+        }
+
+        return readAccent(source, into, trouble);
+    }
+
+    const std::optional<Ren::FontInk> from = ink("from");
+    const std::optional<Ren::FontInk> to = ink("to");
+    if (!from.has_value() && !to.has_value())
+    {
+        trouble = "a palette runs from one ink to another, each written #RRGGBB";
+        return false;
+    }
+
+    // Naming one end means a flat colour: the run has a single stop.
+    into.stops.push_back({ .at = 0.0, .ink = from.has_value() ? *from : *to });
+    if (to.has_value() && from.has_value() && *to != *from)
+        into.stops.push_back({ .at = 1.0, .ink = *to });
+    else if (to.has_value() && !from.has_value())
+        into.stops.push_back({ .at = 1.0, .ink = *to });
+
+    return readAccent(source, into, trouble);
+}
+
+// The font's palette, and any characters inked differently from the rest.
+bool readPalette(const Json& source, Ren::FontManifest& manifest, std::string& trouble)
+{
+    Ren::FontPalette base;
+    if (!readOnePalette(source, base, trouble))
+        return false;
+
+    manifest.palette = base;
+
+    if (const auto colourIcons = source.find("colourIcons"); colourIcons != source.end())
+    {
+        if (!colourIcons->is_boolean())
+        {
+            trouble = "colourIcons must be a boolean";
+            return false;
+        }
+        manifest.colourIcons = colourIcons->get<bool>();
+    }
+
+    if (!source.contains("overrides"))
+        return true;
+
+    if (!source.at("overrides").is_array())
+    {
+        trouble = "overrides are an array";
+        return false;
+    }
+
+    for (const Json& entry : source.at("overrides"))
+    {
+        if (!entry.is_object() || !entry.contains("range") || !entry.at("range").is_array()
+            || entry.at("range").size() != 2)
+        {
+            trouble = "an override names the range of characters it inks";
+            return false;
+        }
+
+        const std::optional<char32_t> first = parseCodepoint(entry.at("range")[0].is_string()
+            ? entry.at("range")[0].get<std::string>() : std::string());
+        const std::optional<char32_t> last = parseCodepoint(entry.at("range")[1].is_string()
+            ? entry.at("range")[1].get<std::string>() : std::string());
+        if (!first.has_value() || !last.has_value() || *last < *first)
+        {
+            trouble = "an override names the range of characters it inks";
+            return false;
+        }
+
+        Ren::FontPalette painted = base;
+        if (!readOnePalette(entry, painted, trouble))
+            return false;
+
+        for (char32_t codepoint = *first; codepoint <= *last; ++codepoint)
+            manifest.paletteOverrides[codepoint] = painted;
+    }
+
+    return true;
+}
+
 } // namespace
 } // namespace FontManifestImpl
 
 namespace Ren
 {
+
+FontInk FontPalette::at(double howFarDown) const
+{
+    if (stops.empty())
+        return {};
+
+    if (howFarDown <= stops.front().at)
+        return stops.front().ink;
+
+    for (std::size_t i = 1; i != stops.size(); ++i)
+    {
+        if (howFarDown > stops[i].at)
+            continue;
+
+        const FontStop& from = stops[i - 1];
+        const FontStop& to = stops[i];
+        const double span = to.at - from.at;
+        const double howFar = span > 0.0 ? (howFarDown - from.at) / span : 0.0;
+
+        const auto mixed = [howFar](unsigned char a, unsigned char b) {
+            return static_cast<unsigned char>(a + (b - a) * howFar + 0.5);
+        };
+
+        return FontInk{
+            .red = mixed(from.ink.red, to.ink.red),
+            .green = mixed(from.ink.green, to.ink.green),
+            .blue = mixed(from.ink.blue, to.ink.blue),
+        };
+    }
+
+    return stops.back().ink;
+}
 
 std::optional<FontManifest> parseFontManifest(std::string_view text, std::string* error)
 {
@@ -232,6 +432,16 @@ std::optional<FontManifest> parseFontManifest(std::string_view text, std::string
         manifest.metrics.capHeight = metrics.value("capHeight", 0);
     }
 
+    if (document.contains("palette"))
+    {
+        std::string trouble;
+        if (!readPalette(document.at("palette"), manifest, trouble))
+        {
+            reported = trouble;
+            return {};
+        }
+    }
+
     if (!document.contains("atlases") || !document.at("atlases").is_array()
         || document.at("atlases").empty())
     {
@@ -250,49 +460,61 @@ std::optional<FontManifest> parseFontManifest(std::string_view text, std::string
     return manifest;
 }
 
-std::string fontManifestPath(std::string_view atlasPath)
+namespace
 {
-    std::string path(atlasPath);
 
+// How long the "_2x" on the end of a name is, or nothing if it has none. Art is drawn at
+// several sizes and the suffix says which, so a name is only understood once it is taken
+// off. Any single digit: there are 3x and 4x sets too.
+std::size_t scaleSuffixLength(std::string_view stem)
+{
+    constexpr std::size_t length = 3;
+    if (stem.size() <= length)
+        return 0;
+
+    const std::string_view tail = stem.substr(stem.size() - length);
+
+    return tail[0] == '_' && tail[1] >= '1' && tail[1] <= '9' && tail[2] == 'x' ? length : 0;
+}
+
+// A path without its extension, leaving a dot in a directory name alone.
+std::string stemOf(std::string_view path)
+{
     const std::size_t dot = path.find_last_of('.');
     const std::size_t lastSeparator = path.find_last_of("/\\");
-    if (dot != std::string::npos && (lastSeparator == std::string::npos || dot > lastSeparator))
-        path.erase(dot);
+    if (dot == std::string_view::npos || (lastSeparator != std::string_view::npos && dot < lastSeparator))
+        return std::string(path);
 
-    constexpr std::string_view scaledSuffix{ "_2x" };
-    if (path.size() > scaledSuffix.size() && path.compare(path.size() - scaledSuffix.size(), scaledSuffix.size(), scaledSuffix) == 0)
-        path.erase(path.size() - scaledSuffix.size());
+    return std::string(path.substr(0, dot));
+}
 
-    path += ".json";
-    return path;
+} // namespace
+
+std::string fontManifestPath(std::string_view atlasPath)
+{
+    std::string stem = stemOf(atlasPath);
+    stem.erase(stem.size() - scaleSuffixLength(stem));
+
+    return stem + ".json";
 }
 
 std::string fontAtlasPath(std::string_view fontPath, std::string_view atlasFile)
 {
-    std::string path(fontPath);
+    const std::size_t lastSeparator = fontPath.find_last_of("/\\");
+    const std::string directory = lastSeparator == std::string_view::npos
+        ? std::string()
+        : std::string(fontPath.substr(0, lastSeparator + 1));
 
-    const std::size_t lastSeparator = path.find_last_of("/\\");
-    const std::string directory
-        = lastSeparator == std::string::npos ? std::string() : path.substr(0, lastSeparator + 1);
-
-    // The scale is carried by the font's own name, and every atlas it draws from is at the
+    // The scale is carried by the font's own name, and every image it draws from is at the
     // same one. Splice it in before the extension, where the art is named.
-    std::string stem(atlasFile);
-    std::string extension;
-    const std::size_t dot = stem.find_last_of('.');
-    if (dot != std::string::npos)
-    {
-        extension = stem.substr(dot);
-        stem.erase(dot);
-    }
+    const std::string fontStem = stemOf(fontPath);
+    const std::string scale
+        = fontStem.substr(fontStem.size() - scaleSuffixLength(fontStem));
 
-    constexpr std::string_view scaledSuffix{ "_2x" };
-    const std::size_t fontDot = path.find_last_of('.');
-    const std::string fontStem = fontDot == std::string::npos ? path : path.substr(0, fontDot);
-    const bool scaled = fontStem.size() > scaledSuffix.size()
-        && fontStem.compare(fontStem.size() - scaledSuffix.size(), scaledSuffix.size(), scaledSuffix) == 0;
+    const std::string atlasStem = stemOf(atlasFile);
+    const std::string extension = std::string(atlasFile.substr(atlasStem.size()));
 
-    return directory + stem + (scaled ? std::string(scaledSuffix) : std::string()) + extension;
+    return directory + atlasStem + scale + extension;
 }
 
 std::optional<FontManifest> loadFontManifest(std::string_view atlasPath)

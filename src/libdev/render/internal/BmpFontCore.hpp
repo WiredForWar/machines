@@ -8,6 +8,7 @@
 #include "render/FontManifest.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -43,9 +44,18 @@ struct BmpFontCore
     // the manifest could be used; a font falls back to its own single image if not.
     bool readManifest(const SysPathName& fontPath);
 
+    // Puts the font's colour onto art drawn as a shape. An atlas holding nothing but
+    // Private Use characters is left as it was drawn: those are the icons, which carry
+    // their own colours and are never generated.
+    void applyPalette(const Ren::FontManifest& manifest);
+
     static bool endOfChar(const RenSurface& surface, int x);
 
     std::vector<BmpFontCoreAtlas> atlases_;
+
+    // Kept from the load so that the palette can be put on once the glyph height is known,
+    // a palette running down a character.
+    std::optional<Ren::FontManifest> manifest_;
 
     // Where each character is. Empty for a font with no manifest beside it, whose cells
     // nothing has put a name to.

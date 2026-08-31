@@ -53,6 +53,10 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
     ascender_ = metrics.ascender ? metrics.ascender * scaled : lineHeight;
     descender_ = metrics.descender * scaled;
     capHeight_ = metrics.capHeight ? metrics.capHeight * scaled : lineHeight;
+
+    // Last, because a palette runs down a character and so needs to know how tall one is.
+    if (manifest_.has_value() && manifest_->palette.has_value())
+        applyPalette(*manifest_);
 }
 
 BmpFontCoreAtlas BmpFontCore::loadAtlas(const SysPathName& atlasPath)
@@ -117,8 +121,97 @@ bool BmpFontCore::readManifest(const SysPathName& fontPath)
 
     atlases_ = std::move(loaded);
     glyphs_ = manifest->glyphs;
+    manifest_ = manifest;
 
     return true;
+}
+
+namespace
+{
+
+// How far down a character a row is, as the fraction the palette is read at.
+//
+// Divided by the number of rows, not by one less, so the bottom row stops short of the end
+// of the run. That is the convention the art was generated under -- machines-font-resizer
+// uses i/destHeight -- and its gradient end was tuned against it, one step further than the
+// colour actually wanted. Dividing by rows - 1 here would push every row's ink down the run
+// and undo that tuning.
+//
+// It also makes the scales line up: at twice the size there are twice the rows, so row 2i
+// falls exactly where row i does and one palette serves both.
+double runDown(std::size_t row, std::size_t rows)
+{
+    return rows > 0 ? static_cast<double>(row) / static_cast<double>(rows) : 0.0;
+}
+
+} // namespace
+
+void BmpFontCore::applyPalette(const Ren::FontManifest& manifest)
+{
+    // The mask says which ink level a pixel is, not what colour: white is the body of a
+    // character and grey its accent, so one set of shapes serves a family of fonts.
+    constexpr unsigned char c_AccentLevel = 128;
+
+    for (std::size_t index = 0; index != atlases_.size(); ++index)
+    {
+        // Which characters this atlas holds decides whether it is generated at all.
+        bool anyText = false;
+        std::vector<char32_t> mine;
+        for (const std::pair<const char32_t, Ren::GlyphLocation>& glyph : glyphs_)
+        {
+            if (glyph.second.atlas != index)
+                continue;
+
+            mine.push_back(glyph.first);
+            anyText = anyText || !Ren::Unicode::isPrivateUse(glyph.first);
+        }
+
+        if (mine.empty() || (!anyText && !manifest.colourIcons))
+            continue;
+
+        BmpFontCoreAtlas& atlas = atlases_[index];
+        Ren::Pixels pixels = atlas.surface.readPixels();
+        if (pixels.isEmpty())
+        {
+            spdlog::warn("Font {} cannot read back the art it is to colour", manifest.name);
+            continue;
+        }
+
+        const std::size_t glyphRows = static_cast<std::size_t>(pixels.height - 1);
+
+        for (const char32_t codepoint : mine)
+        {
+            const std::unordered_map<char32_t, Ren::FontPalette>::const_iterator override
+                = manifest.paletteOverrides.find(codepoint);
+            const Ren::FontPalette& palette
+                = override != manifest.paletteOverrides.end() ? override->second : *manifest.palette;
+
+            const BmpFontCoreCharData& cell = atlas.charData[glyphs_.at(codepoint).cell];
+            for (std::size_t x = cell.offset_; x != cell.offset_ + cell.width_; ++x)
+            {
+                for (std::size_t y = 0; y != glyphRows; ++y)
+                {
+                    unsigned char* const pixel
+                        = pixels.rgba.data() + 4 * (y * static_cast<std::size_t>(pixels.width) + x);
+                    if (pixel[3] == 0)
+                        continue;
+
+                    const bool isAccent = palette.accent.has_value() && pixel[0] == c_AccentLevel;
+                    const Ren::FontInk ink
+                        = isAccent ? *palette.accent : palette.at(runDown(y, charHeight_));
+
+                    pixel[0] = ink.red;
+                    pixel[1] = ink.green;
+                    pixel[2] = ink.blue;
+                }
+            }
+        }
+
+        RenSurface coloured = RenSurface::createAnonymousSurface(Ren::Size(pixels.width, pixels.height));
+        coloured.copyFromRGBABuffer(reinterpret_cast<const uint*>(pixels.rgba.data()));
+        coloured.enableColourKeying();
+        atlas.surface = coloured;
+    }
 }
 
 void BmpFontCore::createFromBinaryFile(BmpFontCoreAtlas& atlas, const SysPathName& cachePath)

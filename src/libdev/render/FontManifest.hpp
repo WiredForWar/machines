@@ -32,14 +32,58 @@ struct FontAtlas
     std::size_t cellCount{};
 };
 
-// What a font is made of: the atlases holding its art, and the character each of their
-// cells carries. A character the font does not have is simply absent.
+// One ink, as the art stores it.
+struct FontInk
+{
+    unsigned char red{};
+    unsigned char green{};
+    unsigned char blue{};
+
+    bool operator==(const FontInk&) const = default;
+};
+
+// An ink, and how far down a character it is reached: 0 at the top row, 1 at the bottom.
+struct FontStop
+{
+    double at{};
+    FontInk ink;
+};
+
+// How a character is inked, for art drawn as a shape with the colour put on at load.
+//
+// The body is a run of stops down the character, and a row takes the ink mixed between the
+// two it falls between. Two stops are a plain gradient and one is a flat colour; more than
+// two are for art whose ink does not change evenly, which the green font's does not.
+// Positions are fractions rather than rows so that one palette serves every scale.
+//
+// The accent is a second ink that does not run at all, for the highlight some fonts carry.
+struct FontPalette
+{
+    std::vector<FontStop> stops;
+    std::optional<FontInk> accent;
+
+    // The ink this far down a character.
+    FontInk at(double howFarDown) const;
+};
+
+// What a font is made of: the atlases holding its art, the character each of their cells
+// carries, and how those characters are inked. A character the font does not have is
+// simply absent.
 struct FontManifest
 {
     std::string name;
     BmpFontMetrics metrics;
     std::vector<FontAtlas> atlases;
     std::unordered_map<char32_t, GlyphLocation> glyphs;
+
+    // Absent when the art is already in the colours it should appear in, which is every
+    // font whose atlas was drawn rather than generated.
+    std::optional<FontPalette> palette;
+    bool colourIcons = false;
+
+    // Characters inked differently from the rest: the prompt font's digits are one flat
+    // colour where its letters run the gradient.
+    std::unordered_map<char32_t, FontPalette> paletteOverrides;
 };
 
 // Parses manifest text. On failure returns nothing and, if error is not null, writes a
