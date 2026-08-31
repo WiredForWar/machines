@@ -148,101 +148,6 @@ const SysPathName& BmpFont::fontPath() const
     return pFontCore_->fontPath_;
 }
 
-char BmpFont::arrowUpIndex()
-{
-    return 0x8D;
-}
-
-char BmpFont::arrowDownIndex()
-{
-    return 0x8E;
-}
-
-char BmpFont::arrowLeftIndex()
-{
-    return 0x8F;
-}
-
-char BmpFont::arrowRightIndex()
-{
-    return 0x90;
-}
-
-char BmpFont::healthPointsIndex()
-{
-    return 0x9D;
-}
-
-char BmpFont::armorPointsIndex()
-{
-    return 0x80;
-}
-
-char BmpFont::bmuPointsIndex()
-{
-    return 0x81;
-}
-
-char BmpFont::bmuMinedPointsIndex()
-{
-    return 0x99;
-}
-
-char BmpFont::researchPointsIndex()
-{
-    return 0x9E;
-}
-
-char BmpFont::apcListStartIndex()
-{
-    return 0xA5;
-}
-
-char BmpFont::apcListEndIndex()
-{
-    return 0xA6;
-}
-
-char BmpFont::apcAdministratorIndex()
-{
-    return 0xA2;
-}
-
-char BmpFont::apcAggressorIndex()
-{
-    return 0xA3;
-}
-
-char BmpFont::apcCivilianIndex()
-{
-    return 0xA4;
-}
-
-char BmpFont::apcMoreIndex()
-{
-    return 0x85;
-}
-
-char BmpFont::redCharIndex()
-{
-    return 0xA9;
-}
-
-char BmpFont::greenCharIndex()
-{
-    return 0xAA;
-}
-
-char BmpFont::blueCharIndex()
-{
-    return 0xAB;
-}
-
-char BmpFont::yellowCharIndex()
-{
-    return 0xAC;
-}
-
 BmpFont::BmpFont()
 {
 }
@@ -342,20 +247,6 @@ int BmpFont::capHeight() const
     return pFontCore_->capHeight_;
 }
 
-size_t BmpFont::charWidth(char c) const
-{
-    if (c == ' ')
-    {
-        return spaceCharWidth_;
-    }
-    unsigned int index = (unsigned char)c;
-    if (pFontCore_->charData_.size() > index)
-    {
-        return pFontCore_->charData_[index].width_;
-    }
-    return 0;
-}
-
 std::optional<BmpFontGlyph> BmpFont::glyph(char32_t codepoint) const
 {
     std::size_t index{};
@@ -391,13 +282,6 @@ size_t BmpFont::maxCharWidth() const
 const RenSurface& BmpFont::fontBitmap() const
 {
     return pFontCore_->fontBmp_;
-}
-
-size_t BmpFont::charOffset(unsigned char c) const
-{
-    if (c < pFontCore_->charData_.size())
-        return pFontCore_->charData_[c].offset_;
-    return 0;
 }
 
 const RenColour& BmpFont::underlineColour() const
