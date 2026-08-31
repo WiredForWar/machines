@@ -27,6 +27,15 @@ constexpr bool isCodepoint(char32_t value)
 // into replacement characters instead of hanging or reading past the end.
 char32_t nextCodepoint(std::string_view text, std::size_t& pos);
 
+// Decodes the UTF-8 character ending just before pos and moves pos back to where it
+// begins, so that walking a string backwards is the mirror of walking it forwards. pos must
+// be within text or one past its end.
+//
+// Anything not well-formed yields ReplacementCharacter and moves pos back a single byte, on
+// the same terms as nextCodepoint. A sequence is only accepted when it ends exactly where
+// it was read from, so the two directions agree about every character in a valid string.
+char32_t previousCodepoint(std::string_view text, std::size_t& pos);
+
 // Appends the bytes that spell a character in UTF-8.
 //
 // A value isCodepoint() rejects is written as ReplacementCharacter rather than refused, so
