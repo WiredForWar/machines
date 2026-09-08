@@ -480,35 +480,58 @@ void MachLogAIController::handleIdleTechnician(MachLogCommsId pObj)
                     const PhysConfigSpace2d::ObstacleFlags obsFlags = obj->obstacleFlags();
                     const MexPoint2d objPos(obj->position());
 
+                    // The nearest reachable lab with a free bay and something left to
+                    // research, and -- for want of one -- the nearest with a free bay and
+                    // nothing to do. A technician with no research to attend to is still
+                    // better off in a lab than standing in the open, so an empty lab is
+                    // shelter rather than a reason to stay out.
+                    MachLogHardwareLab* pShelterLab = nullptr;
                     std::optional<MATHEX_SCALAR> bestDistance;
-                    MachLogRaces::HardwareLabs::iterator j = races.hardwareLabs(myRace).begin();
+                    std::optional<MATHEX_SCALAR> bestShelterDistance;
                     for (MachLogRaces::HardwareLabs::iterator i = races.hardwareLabs(myRace).begin();
                          i != races.hardwareLabs(myRace).end();
                          ++i)
                     {
                         MachLogHardwareLab* pCandidateLab = (*i);
                         const MexPoint2d labPos(pCandidateLab->position());
-                        auto dist = configSpace
-                            .domainGraphDistance(objPos, labPos, clearance, obsFlags);
-                        if (dist && (!bestDistance || *dist < *bestDistance)
-                            && pCandidateLab->availableResearchItems().size() > 0)
+                        const std::optional<MATHEX_SCALAR> dist
+                            = configSpace.domainGraphDistance(objPos, labPos, clearance, obsFlags);
+                        if (!dist)
+                            continue;
+
+                        MachPhysStation* pStation;
+                        MachPhysConstructionData& conData
+                            = const_cast<MachPhysConstructionData&>(pCandidateLab->constructionData());
+                        if (!conData.stations().freeStation(MachPhysStation::RESEARCH_BAY, &pStation))
+                            continue;
+
+                        if (pCandidateLab->availableResearchItems().size() > 0)
                         {
-                            MachPhysStation* pStation;
-                            // MachPhysConstructionData& conData = _STATIC_CAST( MachPhysConstructionData&,
-                            // pCandidateLab->constructionData() );
-                            MachPhysConstructionData& conData
-                                = const_cast<MachPhysConstructionData&>(pCandidateLab->constructionData());
-                            if (conData.stations().freeStation(MachPhysStation::RESEARCH_BAY, &pStation))
+                            if (!bestDistance || *dist < *bestDistance)
                             {
-                                j = i;
+                                pChosenLab = pCandidateLab;
                                 bestDistance = dist;
                             }
                         }
+                        else if (!bestShelterDistance || *dist < *bestShelterDistance)
+                        {
+                            pShelterLab = pCandidateLab;
+                            bestShelterDistance = dist;
+                        }
                     }
 
-                    // point pChosenLab at correct lab...remeber this will default to the first one if no labs found
-                    // with a free station
-                    pChosenLab = *j;
+                    if (pChosenLab == nullptr)
+                        pChosenLab = pShelterLab;
+
+                    // No reachable lab has a bay free at all, so there is nowhere to go.
+                    // A technician already indoors stays there rather than coming out to
+                    // stand aside.
+                    if (pChosenLab == nullptr)
+                    {
+                        if (!obj->insideBuilding())
+                            moveOutOfTheWay(obj);
+                        return;
+                    }
                 }
                 break;
             default:
