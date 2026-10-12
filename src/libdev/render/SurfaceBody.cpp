@@ -315,6 +315,7 @@ bool RenISurfBody::copyWithColourKeyEmulation(SDL_Surface* surface, const RenCol
     // Convert to RGBA and set alpha 0 for key magenta colour
     SDL_Surface* surfaceTmp = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA8888);
     SDL_SetSurfaceColorKey(surfaceTmp, true, SDL_MapSurfaceRGB(surfaceTmp, 0xFF, 0x0, 0xFF));
+    SDL_SetSurfaceBlendMode(surfaceTmp, SDL_BLENDMODE_NONE);
 
     SDL_Surface* surfaceDst = SDL_CreateSurface(surface->w, surface->h, SDL_PIXELFORMAT_RGBA32);
     SDL_BlitSurface(surfaceTmp, nullptr, surfaceDst, nullptr);
