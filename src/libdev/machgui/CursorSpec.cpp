@@ -158,12 +158,16 @@ RenCursor2d* MachInGameCursors2d::loadCursor(const MachCursorSpec& cursorSpec)
     // Check if twice as many frames exist (e.g. spec says 4 but 8 frames are available)
     if (nFrames > 1)
     {
-        snprintf(buffer, sizeof(buffer), "%d", nFrames * 2);
-        std::string twicePath = Gui::getScaledImagePath(basePath + buffer);
-        if (SysPathName::existsAsFile(twicePath))
+        for (int multiplier : {4, 3, 2})
         {
-            fps *= 2;
-            nFrames *= 2;
+            snprintf(buffer, sizeof(buffer), "%d", nFrames * multiplier);
+            std::string lastFramePath = Gui::getScaledImagePath(basePath + buffer);
+            if (SysPathName::existsAsFile(lastFramePath))
+            {
+                fps *= multiplier;
+                nFrames *= multiplier;
+                break;
+            }
         }
     }
 
