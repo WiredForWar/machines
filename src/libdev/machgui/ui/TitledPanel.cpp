@@ -1,5 +1,7 @@
 #include "machgui/ui/TitledPanel.hpp"
 
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
@@ -38,6 +40,18 @@ GuiContainer* addTitledPanel(
     pLayout->add(pContent, 1, 0);
     pPanel->setLayout(std::move(pLayout));
     return pContent;
+}
+
+MachGuiSingleSelectionListBox* addTitledSelectionList(
+    GuiDisplayable* pParent, const Gui::Box& bounds, const ResolvedUiString& heading)
+{
+    auto* pContent = addTitledPanel(pParent, bounds, heading);
+    return new MachGuiSingleSelectionListBox(
+        pContent,
+        Gui::Box(Gui::Coord{}, pContent->size()),
+        pContent->width(),
+        MachGuiSingleSelectionListBoxItem::reqHeight(),
+        1);
 }
 
 } // namespace MachGui::Menu
