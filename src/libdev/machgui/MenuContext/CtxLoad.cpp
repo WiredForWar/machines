@@ -28,58 +28,6 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-class MachGuiLoadGameListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiLoadGameListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbSavedGame& savedGame,
-        MachGuiCtxLoad* pLoadCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, displayText(savedGame))
-        , savedGame_(savedGame)
-        , pLoadCtx_(pLoadCtx)
-    {
-    }
-
-    ~MachGuiLoadGameListBoxItem() override { }
-
-    static std::string displayText(MachGuiDbSavedGame& savedGame)
-    {
-        std::string retVal;
-        retVal = savedGame.userFileName();
-
-        if (savedGame.hasPlayer())
-        {
-            MachGuiDbPlayer& player = savedGame.player();
-            retVal += " (";
-            retVal += player.name();
-            retVal += ")";
-        }
-        return retVal;
-    }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pLoadCtx_->selectedSaveGame(&savedGame_);
-    }
-
-private:
-    MachGuiLoadGameListBoxItem(const MachGuiLoadGameListBoxItem&);
-    MachGuiLoadGameListBoxItem& operator=(const MachGuiLoadGameListBoxItem&);
-
-    // Data members...
-    MachGuiDbSavedGame& savedGame_;
-    MachGuiCtxLoad* pLoadCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
 class MachGuiLoadGameDeleteMessageBoxResponder : public MachGuiMessageBoxResponder
 {
 public:
@@ -188,12 +136,16 @@ void MachGuiCtxLoad::updateSaveGameList()
     for (uint loop = 0; loop < numSavedGames; ++loop)
     {
         MachGuiDbSavedGame& savedGame = MachGuiDatabase::instance().savedGame(loop);
-        new MachGuiLoadGameListBoxItem(
-            pStartupScreens_,
-            pSaveGameList_,
-            pSaveGameList_->width(),
-            savedGame,
-            this);
+        std::string label = savedGame.userFileName();
+        if (savedGame.hasPlayer())
+            label += " (" + savedGame.player().name() + ')';
+
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pSaveGameList_, pSaveGameList_->width(), label);
+        pItem->setSelectedCallback([this, pSavedGame = &savedGame] {
+            pSelectedSaveGame_ = pSavedGame;
+            pDeleteBtn_->setEnabled(true);
+        });
     }
 
     // Get list to redraw.
@@ -271,12 +223,6 @@ void MachGuiCtxLoad::buttonEvent(MachGui::ButtonEvent be)
             pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
         }
     }
-}
-
-void MachGuiCtxLoad::selectedSaveGame(MachGuiDbSavedGame* pSavedGame)
-{
-    pSelectedSaveGame_ = pSavedGame;
-    pDeleteBtn_->setEnabled(true);
 }
 
 void MachGuiCtxLoad::deleteSavedGame()

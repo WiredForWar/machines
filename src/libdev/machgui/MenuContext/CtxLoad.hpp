@@ -33,8 +33,6 @@ public:
 
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void selectedSaveGame(MachGuiDbSavedGame*);
-
     void deleteSavedGame();
 
     void autoLoadGame();
