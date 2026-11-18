@@ -19,7 +19,7 @@ class MachGuiSingleSelectionListBox;
 class MachGuiDbSystem;
 class MachGuiDbPlanet;
 class MachGuiDbScenario;
-class GuiSimpleScrollableList;
+class GuiContainer;
 class MachGuiDropDownListBoxCreator;
 
 class MachGuiCtxSettings : public MachGui::GameMenuContext
@@ -39,9 +39,6 @@ public:
 
     bool okayToSwitchContext() override;
 
-protected:
-    void addSetting(MachGuiDropDownListBoxCreator*& pCreator, uint labelStrId, int numStrs, ...);
-
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxSettings& t);
 
@@ -49,7 +46,7 @@ private:
     MachGuiCtxSettings& operator=(const MachGuiCtxSettings&) = delete;
 
     void updateMapSizeList();
-    void initSettings();
+    void initSettings(GuiContainer& settings);
 
     // Data members...
     MachGuiScrollableText* pScenarioDesc_;
@@ -57,7 +54,6 @@ private:
     MachGuiSingleSelectionListBox* pTerrainTypeList_;
     MachGuiSingleSelectionListBox* pScenarioList_;
     MachGuiDbScenario* pSelectedScenario_;
-    GuiSimpleScrollableList* pSettingsList_;
     MachGuiDropDownListBoxCreator* pFogOfWarSelector_;
     MachGuiDropDownListBoxCreator* pResourcesSelector_;
     MachGuiDropDownListBoxCreator* pStartingResourcesSelector_;
