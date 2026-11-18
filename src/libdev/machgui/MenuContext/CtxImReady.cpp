@@ -25,11 +25,15 @@
 #include "machgui/ui/Text.hpp"
 #include "machlog/GameSession.hpp"
 #include "machlog/Messaging/Network.hpp"
-#include "gui/Manager.hpp"
+
+#include "gui/Container.hpp"
 #include "gui/Event.hpp"
-#include "gui/ScrollableList.hpp"
 #include "gui/GuiPainter.hpp"
+#include "gui/Layout.hpp"
+#include "gui/Manager.hpp"
 #include "gui/ResourceString.hpp"
+#include "gui/ScrollableList.hpp"
+
 #include "device/Keyboard.hpp"
 #include "device/Timer.hpp"
 #include "afx/resource.hpp"
@@ -40,6 +44,8 @@
 #include "system/WindowsAPI.hpp"
 
 #include "MachinesVersion.hpp"
+
+#include <memory>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -138,6 +144,22 @@ private:
     MachGuiStartupScreens* pStartupScreens_;
 };
 
+namespace
+{
+
+class LobbySettingsText : public MachGuiText
+{
+public:
+    using MachGuiText::MachGuiText;
+
+    Gui::Size sizeHint() const override
+    {
+        return size();
+    }
+};
+
+} // namespace
+
 #define SETTINGS_MINX 388
 #define SETTINGS_MAXX 578
 #define SETTINGS_MINY 110
@@ -217,12 +239,9 @@ MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
 
     startupData().setCtxImReady(this);
 
-    pReadOnlySettings_ = new GuiSimpleScrollableList(
+    pReadOnlySettings_ = new GuiContainer(
         pStartupScreens,
-        Gui::Box(SETTINGS_MINX, SETTINGS_MINY, SETTINGS_MAXX, SETTINGS_MAXY) * MachGui::menuScaleFactor(),
-        (SETTINGS_MAXX - SETTINGS_MINX) * 0.66 * MachGui::menuScaleFactor(),
-        MachGuiText::reqHeight() + 3 * MachGui::menuScaleFactor(),
-        1);
+        Gui::Box(SETTINGS_MINX, SETTINGS_MINY, SETTINGS_MAXX, SETTINGS_MAXY) * MachGui::menuScaleFactor());
 
     updateGameSettings();
     NetNetwork::instance().setDeterministicPingDropoutAllowed(true);
@@ -679,72 +698,56 @@ void MachGuiCtxImReady::updateGameSettings()
 {
     pReadOnlySettings_->deleteAllChildren();
 
-    int textWidth = (SETTINGS_MAXX - SETTINGS_MINX) * 0.66 * MachGui::menuScaleFactor();
-    int valueWidth = (SETTINGS_MAXX - SETTINGS_MINX) * 0.33 * MachGui::menuScaleFactor();
+    const int scale = MachGui::menuScaleFactor();
+    const int panelWidth = pReadOnlySettings_->width();
+    const int labelWidth = panelWidth * 66 / 100;
+    const int valueWidth = panelWidth * 33 / 100;
+    const std::size_t rowHeight = MachGuiText::reqHeight() + 3 * scale;
+    std::unique_ptr<GuiGridLayout> pGrid = std::make_unique<GuiGridLayout>();
+    pGrid->setColumnMinimumWidth(0, labelWidth);
+    pGrid->setColumnMinimumWidth(1, valueWidth);
 
-    GuiResourceString mapSizeStr(IDS_MENULB_MAPSIZE);
-    GuiResourceString terrainTypeStr(IDS_MENULB_TERRAINTYPE);
-    GuiResourceString scenarioStr(IDS_MENULB_SCENARIO);
-    GuiResourceString fogOfWarStr(IDS_MENU_FOGOFWAR);
-    GuiResourceString resourcesStr(IDS_MENU_RESOURCES);
-    GuiResourceString startingResourcesStr(IDS_MENU_STARTINGRESOURCES);
-    GuiResourceString startingPositionStr(IDS_MENU_STARTPOS);
-    GuiResourceString victoryConditionStr(IDS_MENU_VICTORYCONDITION);
-    GuiResourceString techLevelStr(IDS_MENU_STARTINGTECHLEVEL);
-    GuiResourceString superWeaponsStr(IDS_MENU_SUPERWEAPONS);
-    GuiResourceString broadcastAlliancesStr(IDS_MENU_BROADCAST_ALLIANCE);
-    GuiResourceString disableFirstPersonStr(IDS_MENU_DISABLE_FIRST_PERSON);
-    std::string whiteFont(MachGui::Menu::smallFontWhite());
+    auto addSetting = [&](Gui::StringId label, const std::string& value)
+    {
+        const std::size_t row = pGrid->rowCount();
+        pGrid->setRowMinimumHeight(row, rowHeight);
+        pGrid->add(
+            new LobbySettingsText(pReadOnlySettings_, labelWidth, GuiResourceString(label).asString()),
+            row, 0, Gui::AlignLeft | Gui::AlignTop);
+        pGrid->add(
+            new LobbySettingsText(pReadOnlySettings_, valueWidth, value, MachGui::Menu::smallFontWhite()),
+            row, 1, Gui::AlignLeft | Gui::AlignTop);
+    };
 
-    // Show read only game settings...
-    new MachGuiText(pReadOnlySettings_, textWidth, fogOfWarStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().fogOfWarStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, resourcesStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().resourcesStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, startingResourcesStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().startingResourcesStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, startingPositionStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().startingPositionStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, techLevelStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().techLevelStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, superWeaponsStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().superWeaponsStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, mapSizeStr.asString());
-    new MachGuiText(
-        pReadOnlySettings_,
-        valueWidth,
-        startupData().scenario()->planet().system().menuString(),
-        whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, broadcastAlliancesStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().broadcastAlliancesStr(), whiteFont);
-    new MachGuiText(pReadOnlySettings_, textWidth, disableFirstPersonStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, startupData().disableFirstPersonStr(), whiteFont);
+    auto addFullWidthSetting = [&](Gui::StringId label, const std::string& value)
+    {
+        const std::size_t row = pGrid->rowCount();
+        pGrid->setRowMinimumHeight(row, rowHeight);
+        pGrid->setRowMinimumHeight(row + 1, rowHeight);
+        pGrid->add(
+            new LobbySettingsText(pReadOnlySettings_, labelWidth, GuiResourceString(label).asString()),
+            row, 0, Gui::AlignLeft | Gui::AlignTop);
+        pGrid->add(
+            new LobbySettingsText(pReadOnlySettings_, panelWidth, " " + value),
+            row + 1, 0, 1, 2, Gui::AlignLeft | Gui::AlignTop);
+    };
 
-    // Following settings are split across two lines
-    new MachGuiText(pReadOnlySettings_, textWidth, victoryConditionStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, "");
-    new MachGuiText(
-        pReadOnlySettings_,
-        (SETTINGS_MAXX - SETTINGS_MINX) * MachGui::menuScaleFactor(),
-        " " + startupData().victoryConditionStr());
-    new MachGuiText(pReadOnlySettings_, valueWidth, "");
+    MachGuiStartupData& data = startupData();
+    const MachGuiDbScenario& scenario = *data.scenario();
+    addSetting(IDS_MENU_FOGOFWAR, data.fogOfWarStr());
+    addSetting(IDS_MENU_RESOURCES, data.resourcesStr());
+    addSetting(IDS_MENU_STARTINGRESOURCES, data.startingResourcesStr());
+    addSetting(IDS_MENU_STARTPOS, data.startingPositionStr());
+    addSetting(IDS_MENU_STARTINGTECHLEVEL, data.techLevelStr());
+    addSetting(IDS_MENU_SUPERWEAPONS, data.superWeaponsStr());
+    addSetting(IDS_MENULB_MAPSIZE, scenario.planet().system().menuString());
+    addSetting(IDS_MENU_BROADCAST_ALLIANCE, data.broadcastAlliancesStr());
+    addSetting(IDS_MENU_DISABLE_FIRST_PERSON, data.disableFirstPersonStr());
+    addFullWidthSetting(IDS_MENU_VICTORYCONDITION, data.victoryConditionStr());
+    addFullWidthSetting(IDS_MENULB_TERRAINTYPE, scenario.planet().menuString());
+    addFullWidthSetting(IDS_MENULB_SCENARIO, scenario.menuString());
 
-    new MachGuiText(pReadOnlySettings_, textWidth, terrainTypeStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, "");
-    new MachGuiText(
-        pReadOnlySettings_,
-        (SETTINGS_MAXX - SETTINGS_MINX) * MachGui::menuScaleFactor(),
-        " " + startupData().scenario()->planet().menuString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, "");
-
-    new MachGuiText(pReadOnlySettings_, textWidth, scenarioStr.asString());
-    new MachGuiText(pReadOnlySettings_, valueWidth, "");
-    new MachGuiText(
-        pReadOnlySettings_,
-        (SETTINGS_MAXX - SETTINGS_MINX) * MachGui::menuScaleFactor(),
-        " " + startupData().scenario()->menuString());
-
-    pReadOnlySettings_->childrenUpdated();
-};
+    pReadOnlySettings_->setLayout(std::move(pGrid));
+}
 
 /* End CTXREADY.CPP *************************************************/

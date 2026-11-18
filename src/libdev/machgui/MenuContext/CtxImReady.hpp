@@ -16,6 +16,7 @@
 
 class MachGuiChatWindow;
 class MachGuiSingleLineEditBox;
+class GuiContainer;
 class GuiSimpleScrollableList;
 class MachGuiPlayerListItem;
 class MachGuiMenuButton;
@@ -66,7 +67,7 @@ private:
     MachGuiImReadyButton* pImReadyButton_;
     MachGuiMenuButton* pStartButton_;
     MachGuiMenuButton* pSettingsButton_;
-    GuiSimpleScrollableList* pReadOnlySettings_;
+    GuiContainer* pReadOnlySettings_{};
     DevTimer* pCreationTimer_;
     DevTimer* pHasCDTransmissionTimer_;
     bool joinCompleted_{};
