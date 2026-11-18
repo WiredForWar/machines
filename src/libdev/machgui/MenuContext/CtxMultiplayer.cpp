@@ -26,44 +26,6 @@
 #include "render/Font.hpp"
 
 //////////////////////////////////////////////////////////////////////////////////////////////
-class MachGuiProtocolListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiProtocolListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        ConnectionType connectionType)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, toDisplayString(connectionType))
-        , connectionType_(connectionType)
-    {
-    }
-
-    bool isSelected()
-    {
-        return connectionType_ == startupScreens()->startupData()->connectionType();
-    }
-
-protected:
-    void select() override
-    {
-        DEBUG_STREAM(DIAG_NETWORK, "MachGuiProtocolListBoxItem::select()\n");
-        MachGuiSingleSelectionListBoxItem::select();
-
-        startupScreens()->startupData()->setConnectionType(connectionType_);
-        DEBUG_STREAM(DIAG_NETWORK, "MachGuiProtocolListBoxItem::select() DONE\n");
-    }
-
-private:
-    MachGuiProtocolListBoxItem(const MachGuiProtocolListBoxItem&);
-    MachGuiProtocolListBoxItem& operator=(const MachGuiProtocolListBoxItem&);
-
-    ConnectionType connectionType_{};
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
 MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sb", pStartupScreens)
 {
@@ -109,11 +71,15 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
         IDS_MENULB_CONNECTIONTYPE,
         { .headingGap = 1 });
 
-    MachGuiProtocolListBoxItem* pSelectedItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pSelectedItem = nullptr;
     for (ConnectionType type : AllConnectionTypes)
     {
-        auto* pItem = new MachGuiProtocolListBoxItem(pStartupScreens, pListBox, pListBox->width(), type);
-        if (pItem->isSelected())
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens, pListBox, pListBox->width(), toDisplayString(type));
+        pItem->setSelectedCallback([pStartupScreens, type] {
+            pStartupScreens->startupData()->setConnectionType(type);
+        });
+        if (type == pStartupScreens->startupData()->connectionType())
             pSelectedItem = pItem;
     }
 
