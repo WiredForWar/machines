@@ -7,36 +7,34 @@
 
 #include "machgui/MenuContext/CtxScenario.hpp"
 
-#include "base/Diag.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/db/DbSystem.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
-#include "machgui/db/DbScenario.hpp"
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/DbPlayerScenario.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/db/DbScenario.hpp"
+#include "machgui/db/DbSystem.hpp"
 #include "machgui/db/DbTextData.hpp"
-#include "machgui/ui/ScrollableText.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
 #include "machgui/gui.hpp"
-#include "gui/ResourceString.hpp"
-#include "gui/GuiPainter.hpp"
-#include "gui/Event.hpp"
 #include "machgui/internal/strings.hpp"
+#include "machgui/menus_helper.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/ScrollableText.hpp"
+#include "machgui/ui/TitledPanel.hpp"
+#include "machgui/ui/VerticalScrollBar.hpp"
+
+#include "gui/Container.hpp"
+#include "gui/Event.hpp"
 #include "gui/Image.hpp"
+#include "gui/ResolvedUiString.hpp"
+
 #include "ani/AniSmacker.hpp"
 #include "ani/AniSmackerRegular.hpp"
-#include "render/Font.hpp"
-#include "render/Device.hpp"
-#include "render/Display.hpp"
-#include "device/CD.hpp"
-#include "machgui/menus_helper.hpp"
+#include "base/Diag.hpp"
+#include "system/PathName.hpp"
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -44,7 +42,7 @@ class MachGuiSystemPlanetScenarioListBox : public MachGuiSingleSelectionListBox
 {
 public:
     MachGuiSystemPlanetScenarioListBox(
-        MachGuiStartupScreens* pParent,
+        GuiDisplayable* pParent,
         const Gui::Box& box,
         size_t horizontalSpacing,
         size_t verticalSpacing,
@@ -323,17 +321,6 @@ private:
 MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sl", pStartupScreens)
 {
-    const int LB_MINX = MachGui::menuScaleFactor() * 38;
-    const int LB_MAXX = MachGui::menuScaleFactor() * 251;
-    const int SYSTEM_LB_MINY = MachGui::menuScaleFactor() * 27;
-    const int SYSTEM_LB_MAXY = MachGui::menuScaleFactor() * 120;
-    const int PLANET_LB_MINY = MachGui::menuScaleFactor() * 140;
-    const int PLANET_LB_MAXY = MachGui::menuScaleFactor() * 254;
-    const int SCENARIO_LB_MINY = MachGui::menuScaleFactor() * 274;
-    const int SCENARIO_LB_MAXY = MachGui::menuScaleFactor() * 453;
-
-    const auto& topLeft = getBackdropTopLeft();
-
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
         pStartupScreens,
@@ -351,70 +338,19 @@ MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
     pOkBtn->defaultControl(true);
 
-    // Display system list box heading
-    GuiResourceString systemHeading(IDS_MENULB_SYSTEM);
-    const Ren::Font& font(MachGui::Menu::font());
-    MachGuiMenuText* pSystemText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            LB_MINX,
-            SYSTEM_LB_MINY,
-            LB_MAXX,
-            SYSTEM_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_SYSTEM,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
+    const auto addListSection = [&](const Gui::Box& box, const ResolvedUiString& heading) {
+        auto* pContent = MachGui::Menu::addTitledPanel(pStartupScreens, box, heading);
+        return new MachGuiSystemPlanetScenarioListBox(
+            pContent,
+            Gui::Box(Gui::Coord{}, pContent->size()),
+            1000,
+            MachGuiSingleSelectionListBoxItem::reqHeight(),
+            1);
+    };
 
-    // Display planet list box heading
-    GuiResourceString planetHeading(IDS_MENULB_PLANET);
-    MachGuiMenuText* pPlanetText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            LB_MINX,
-            PLANET_LB_MINY,
-            LB_MAXX,
-            PLANET_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_PLANET,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Display scenario list box heading
-    GuiResourceString scenarioHeading(IDS_MENULB_SCENARIO);
-    MachGuiMenuText* pScenarioText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            LB_MINX,
-            SCENARIO_LB_MINY,
-            LB_MAXX,
-            SCENARIO_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_SCENARIO,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Create system list box
-    pSystemList_ = new MachGuiSystemPlanetScenarioListBox(
-        pStartupScreens,
-        Gui::Box(LB_MINX, pSystemText->absoluteBoundary().maxCorner().y() - topLeft.first, LB_MAXX, SYSTEM_LB_MAXY),
-        1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-    // Create planet list box
-    pPlanetList_ = new MachGuiSystemPlanetScenarioListBox(
-        pStartupScreens,
-        Gui::Box(LB_MINX, pPlanetText->absoluteBoundary().maxCorner().y() - topLeft.first, LB_MAXX, PLANET_LB_MAXY),
-        1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-    // Create scenario list box
-    pScenarioList_ = new MachGuiSystemPlanetScenarioListBox(
-        pStartupScreens,
-        Gui::Box(LB_MINX, pScenarioText->absoluteBoundary().maxCorner().y() - topLeft.first, LB_MAXX, SCENARIO_LB_MAXY),
-        1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
+    pSystemList_ = addListSection(Gui::Box(38, 27, 251, 120), IDS_MENULB_SYSTEM);
+    pPlanetList_ = addListSection(Gui::Box(38, 140, 251, 254), IDS_MENULB_PLANET);
+    pScenarioList_ = addListSection(Gui::Box(38, 274, 251, 453), IDS_MENULB_SCENARIO);
 
     pTextInfo_ = new MachGuiScrollableText(pStartupScreens, Gui::Box(338, 155, 556, 260) * MachGui::menuScaleFactor());
     MachGuiVerticalScrollBar::createWholeBar(
@@ -471,9 +407,6 @@ void MachGuiCtxScenario::update()
 
 void MachGuiCtxScenario::updateSystemList()
 {
-    const int LB_MINX = MachGui::menuScaleFactor() * 38;
-    const int LB_MAXX = MachGui::menuScaleFactor() * 251;
-
     uint numSystems = MachGuiDatabase::instance().nCampaignSystems();
     bool selectFirstItem = true;
     MachGuiSystemListBoxItem* pFirstItem = nullptr;
@@ -490,7 +423,7 @@ void MachGuiCtxScenario::updateSystemList()
         )
         {
             MachGuiSystemListBoxItem* pItem
-                = new MachGuiSystemListBoxItem(pStartupScreens_, pSystemList_, LB_MAXX - LB_MINX, system, this);
+                = new MachGuiSystemListBoxItem(pStartupScreens_, pSystemList_, pSystemList_->width(), system, this);
             // Store first item in list
             if (! pFirstItem)
             {
@@ -545,9 +478,6 @@ void MachGuiCtxScenario::updateSystemList()
 
 void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
 {
-    const int LB_MINX = MachGui::menuScaleFactor() * 38;
-    const int LB_MAXX = MachGui::menuScaleFactor() * 251;
-
     // Delete all items from list
     pPlanetList_->deleteAllItems();
 
@@ -582,7 +512,7 @@ void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
         )
         {
             MachGuiPlanetListBoxItem* pItem
-                = new MachGuiPlanetListBoxItem(pStartupScreens_, pPlanetList_, LB_MAXX - LB_MINX, planet, this);
+                = new MachGuiPlanetListBoxItem(pStartupScreens_, pPlanetList_, pPlanetList_->width(), planet, this);
 
             // Store first item in list
             if (! pFirstItem)
@@ -611,9 +541,6 @@ void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
 
 void MachGuiCtxScenario::updateScenarioList(MachGuiDbPlanet& planet)
 {
-    const int LB_MINX = MachGui::menuScaleFactor() * 38;
-    const int LB_MAXX = MachGui::menuScaleFactor() * 251;
-
     // Delete all items from list
     pScenarioList_->deleteAllItems();
 
@@ -648,7 +575,7 @@ void MachGuiCtxScenario::updateScenarioList(MachGuiDbPlanet& planet)
         )
         {
             MachGuiScenarioListBoxItem* pItem
-                = new MachGuiScenarioListBoxItem(pStartupScreens_, pScenarioList_, LB_MAXX - LB_MINX, scenario, this);
+                = new MachGuiScenarioListBoxItem(pStartupScreens_, pScenarioList_, pScenarioList_->width(), scenario, this);
 
             // Store first item in list
             if (! pFirstItem)

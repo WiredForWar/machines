@@ -350,6 +350,8 @@ set(MACHGUI_SOURCES
     ui/SlideBar.hpp
     ui/Text.cpp
     ui/Text.hpp
+    ui/TitledPanel.cpp
+    ui/TitledPanel.hpp
     ui/VerticalScrollBar.cpp
     ui/VerticalScrollBar.hpp
 )
