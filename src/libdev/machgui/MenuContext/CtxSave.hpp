@@ -34,8 +34,6 @@ public:
 
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void selectedSaveGame(MachGuiDbSavedGame*);
-    void clearSelectedSaveGame();
 
     void deleteSavedGame();
     // PRE( pSelectedSaveGame_ );
@@ -50,6 +48,8 @@ private:
 
     MachGuiCtxSave(const MachGuiCtxSave&) = delete;
     MachGuiCtxSave& operator=(const MachGuiCtxSave&) = delete;
+
+    void clearSelectedSaveGame();
 
     // Data members...
     MachGuiSingleSelectionListBox* pSaveGameList_;
