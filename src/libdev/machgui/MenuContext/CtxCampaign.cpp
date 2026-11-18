@@ -7,29 +7,35 @@
 
 #include "machgui/MenuContext/CtxCampaign.hpp"
 
-#include "base/Diag.hpp"
-#include "gui/gui.hpp"
+#include "machgui/EditBoxListBoxItem.hpp"
+#include "machgui/MessageBoxResponder.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
+#include "machgui/db/DbPlayer.hpp"
+#include "machgui/db/DbPlayerScenario.hpp"
+#include "machgui/db/DbSavedGame.hpp"
+#include "machgui/db/DbScenario.hpp"
 #include "machgui/gui.hpp"
+#include "machgui/internal/strings.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/EditBoxListBoxItem.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/db/DbPlayer.hpp"
-#include "machgui/db/DbSavedGame.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/db/DbPlayer.hpp"
-#include "machgui/MessageBoxResponder.hpp"
-#include "machgui/db/DbPlayerScenario.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "render/Font.hpp"
-#include "system/Registry.hpp"
+
+#include "gui/Container.hpp"
 #include "gui/Font.hpp"
+#include "gui/Layout.hpp"
 #include "gui/ResourceString.hpp"
-#include "machgui/internal/strings.hpp"
+#include "gui/gui.hpp"
+
+#include "render/Font.hpp"
+
+#include "base/Diag.hpp"
 #include "ctl/Vector.hpp"
+#include "system/Registry.hpp"
+
+#include <memory>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -114,14 +120,6 @@ private:
 MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sm", pStartupScreens)
     , pSelectedPlayer_(nullptr)
-    , pScenarioText_(nullptr)
-    , pLastScenarioText_(nullptr)
-    , pScoreText_(nullptr)
-    , pLastScoreText_(nullptr)
-    , pNumScenariosPlayedText_(nullptr)
-    , pNumScenariosText_(nullptr)
-    , pTotalScoreHeadingText_(nullptr)
-    , pTotalScoreText_(nullptr)
 {
     const int PLAYERS_LB_MINX = 84 * MachGui::menuScaleFactor();
     const int PLAYERS_LB_MINY = 93 * MachGui::menuScaleFactor();
@@ -389,33 +387,9 @@ void MachGuiCtxCampaign::deletePlayer()
 
 void MachGuiCtxCampaign::displayCurrentStatus()
 {
-    const int CURRENTSTATUS_MINX = 378 * MachGui::menuScaleFactor();
-    const int CURRENTSTATUS_MINY = 260 * MachGui::menuScaleFactor();
-    const int CURRENTSTATUS_MAXX = 532 * MachGui::menuScaleFactor();
-    const int CURRENTSTATUS_MAXY = 376 * MachGui::menuScaleFactor();
-    const int CURRENTSTATUS_WIDTH = CURRENTSTATUS_MAXX - CURRENTSTATUS_MINX;
-
-    // Clean up old text
-    delete pScenarioText_;
-    delete pLastScenarioText_;
-    delete pScoreText_;
-    delete pLastScoreText_;
-    delete pNumScenariosPlayedText_;
-    delete pNumScenariosText_;
-    delete pTotalScoreHeadingText_;
-    delete pTotalScoreText_;
-    pScenarioText_ = nullptr;
-    pLastScenarioText_ = nullptr;
-    pScoreText_ = nullptr;
-    pLastScoreText_ = nullptr;
-    pNumScenariosPlayedText_ = nullptr;
-    pNumScenariosText_ = nullptr;
-    pTotalScoreHeadingText_ = nullptr;
-    pTotalScoreText_ = nullptr;
-
+    delete pStatusPanel_;
+    pStatusPanel_ = nullptr;
     pStartupScreens_->changed();
-
-    const auto& topLeft = getBackdropTopLeft();
 
     // Only display information if a player has been selected
     if (pSelectedPlayer_)
@@ -453,137 +427,44 @@ void MachGuiCtxCampaign::displayCurrentStatus()
             //          totalScore = itoa( nTotalScore, buffer, 10 );
         }
 
-        GuiBmpFont font(Gui::getFont(MachGui::Menu::smallFontLight()));
+        const int scale = MachGui::menuScaleFactor();
+        pStatusPanel_ = new GuiContainer(
+            pStartupScreens_, Gui::Box(378, 260, 532, 376) * scale);
+        const int fontHeight = Gui::getFont(MachGui::Menu::smallFontLight()).height();
 
-        Gui::Box scenarioTextBox(
-            Gui::Coord(CURRENTSTATUS_MINX, CURRENTSTATUS_MINY),
-            CURRENTSTATUS_WIDTH,
-            font.height());
+        std::unique_ptr<GuiGridLayout> pRows = std::make_unique<GuiGridLayout>();
+        pRows->setColumnMinimumWidth(0, pStatusPanel_->width());
 
-        DEBUG_STREAM(DIAG_NEIL, "pScenarioText_ " << scenarioTextBox << std::endl);
+        auto addText = [&](const ResolvedUiString& text, const std::string& font, int height)
+        {
+            const std::size_t row = pRows->rowCount();
+            pRows->setRowMinimumHeight(row, height);
+            pRows->add(
+                new MachGuiMenuText(
+                    pStatusPanel_,
+                    Gui::Box(Gui::Coord{}, Gui::Size(pStatusPanel_->width(), height)),
+                    text,
+                    font,
+                    Gui::AlignLeft),
+                row, 0);
+        };
 
-        pScenarioText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            scenarioTextBox,
-            IDS_MENU_STATUSSCENARIO,
-            MachGui::Menu::smallFontLight(),
-            Gui::AlignLeft);
+        auto addStatus = [&](Gui::StringId label, const std::string& value, int height)
+        {
+            addText(label, MachGui::Menu::smallFontLight(), fontHeight);
+            pRows->setRowMinimumHeight(pRows->rowCount(), 2 * scale);
+            addText(value, MachGui::Menu::smallFontWhite(), height);
+        };
 
-        Gui::Box lastScenarioTextBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pScenarioText_->absoluteBoundary().maxCorner().y() + 2 * MachGui::menuScaleFactor() - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            (2 * font.height()) + 1 * MachGui::menuScaleFactor());
+        addStatus(IDS_MENU_STATUSSCENARIO, lastScenarioStr, 2 * fontHeight + scale);
+        pRows->setRowMinimumHeight(pRows->rowCount(), 4 * scale);
+        addStatus(IDS_MENU_STATUSSCORE, lastScoreStr, fontHeight);
+        pRows->setRowMinimumHeight(pRows->rowCount(), 6 * scale);
+        addStatus(IDS_MENU_STATUSNUMSCENARIOS, numScenariosPlayed, fontHeight);
+        pRows->setRowMinimumHeight(pRows->rowCount(), 6 * scale);
+        addStatus(IDS_MENU_STATUSTOTALSCORE, totalScore, fontHeight);
 
-        DEBUG_STREAM(DIAG_NEIL, "pLastScenarioText_ " << lastScenarioTextBox << std::endl);
-
-        pLastScenarioText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            lastScenarioTextBox,
-            lastScenarioStr,
-            MachGui::Menu::smallFontWhite(),
-            Gui::AlignLeft);
-
-        Gui::Box scoreTextBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pLastScenarioText_->absoluteBoundary().maxCorner().y() + 4 * MachGui::menuScaleFactor()
-                    - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            font.height());
-
-        DEBUG_STREAM(DIAG_NEIL, "pScoreText_ " << scoreTextBox << std::endl);
-
-        pScoreText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            scoreTextBox,
-            IDS_MENU_STATUSSCORE,
-            MachGui::Menu::smallFontLight(),
-            Gui::AlignLeft);
-
-        Gui::Box lastScoreTextBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pScoreText_->absoluteBoundary().maxCorner().y() + 2 * MachGui::menuScaleFactor() - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            font.height());
-
-        DEBUG_STREAM(DIAG_NEIL, "pLastScoreText_ " << lastScoreTextBox << std::endl);
-
-        pLastScoreText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            lastScoreTextBox,
-            lastScoreStr,
-            MachGui::Menu::smallFontWhite(),
-            Gui::AlignLeft);
-
-        Gui::Box numScenariosPlayedStrBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pLastScoreText_->absoluteBoundary().maxCorner().y() + 6 * MachGui::menuScaleFactor() - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            font.height());
-
-        DEBUG_STREAM(DIAG_NEIL, "pNumScenariosPlayedText_ " << numScenariosPlayedStrBox << std::endl);
-
-        pNumScenariosPlayedText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            numScenariosPlayedStrBox,
-            IDS_MENU_STATUSNUMSCENARIOS,
-            MachGui::Menu::smallFontLight(),
-            Gui::AlignLeft);
-
-        Gui::Box numScenariosPlayedBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pNumScenariosPlayedText_->absoluteBoundary().maxCorner().y() + 2 * MachGui::menuScaleFactor()
-                    - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            font.height());
-
-        DEBUG_STREAM(DIAG_NEIL, "pNumScenariosText_ " << numScenariosPlayedBox << std::endl);
-
-        pNumScenariosText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            numScenariosPlayedBox,
-            numScenariosPlayed,
-            MachGui::Menu::smallFontWhite(),
-            Gui::AlignLeft);
-
-        Gui::Box totalScoreStrBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pNumScenariosText_->absoluteBoundary().maxCorner().y() + 6 * MachGui::menuScaleFactor()
-                    - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            font.height());
-
-        DEBUG_STREAM(DIAG_NEIL, "pTotalScoreHeadingText_ " << totalScoreStrBox << std::endl);
-
-        pTotalScoreHeadingText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            totalScoreStrBox,
-            IDS_MENU_STATUSTOTALSCORE,
-            MachGui::Menu::smallFontLight(),
-            Gui::AlignLeft);
-
-        Gui::Box totalScoreBox(
-            Gui::Coord(
-                CURRENTSTATUS_MINX,
-                pTotalScoreHeadingText_->absoluteBoundary().maxCorner().y() + 2 * MachGui::menuScaleFactor()
-                    - topLeft.first),
-            CURRENTSTATUS_WIDTH,
-            font.height());
-
-        DEBUG_STREAM(DIAG_NEIL, "pTotalScoreText_ " << totalScoreBox << std::endl);
-
-        pTotalScoreText_ = new MachGuiMenuText(
-            pStartupScreens_,
-            totalScoreBox,
-            totalScore,
-            MachGui::Menu::smallFontWhite(),
-            Gui::AlignLeft);
+        pStatusPanel_->setLayout(std::move(pRows));
     }
 }
 
