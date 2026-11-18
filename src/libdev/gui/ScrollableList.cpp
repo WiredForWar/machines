@@ -4,6 +4,7 @@
  */
 
 #include "gui/ScrollableList.hpp"
+
 #include "gui/Event.hpp"
 #include "gui/ListObserver.hpp"
 
@@ -16,35 +17,16 @@ GuiSimpleScrollableList::GuiSimpleScrollableList(
     size_t verticalSpacing,
     size_t scrollInc)
     : GuiDisplayable(pParent, box)
+    , scrollInc_(scrollInc)
+    , horizontalSpacing_(horizontalSpacing)
+    , verticalSpacing_(verticalSpacing)
 {
+    PRE(horizontalSpacing > 0);
+    PRE(verticalSpacing > 0);
+    PRE(scrollInc > 0);
+
     observers_.reserve(64);
-
-    horizontalSpacing_ = horizontalSpacing;
-    verticalSpacing_ = verticalSpacing;
-    scrollInc_ = scrollInc;
-
-    // Work out how many positions there are that things can be displayed in
-    numPositions_ = 0;
-
-    Gui::Coord relPos(0, 0);
-    bool endOfDisplayableAreas = false;
-
-    while (! endOfDisplayableAreas)
-    {
-        ++numPositions_;
-        relPos.x(relPos.x() + horizontalSpacing_);
-        if (relPos.x() >= width())
-        {
-            relPos.x(0);
-
-            relPos.y(relPos.y() + verticalSpacing_);
-
-            if (relPos.y() >= height())
-            {
-                endOfDisplayableAreas = true;
-            }
-        }
-    }
+    updateCapacity();
 
     TEST_INVARIANT;
 }
@@ -91,7 +73,7 @@ void GuiSimpleScrollableList::scrollFoward()
 {
     PRE(canScrollFoward());
 
-    scrollOffset_ += scrollInc_;
+    scrollOffset_ += scrollIncrement();
 
     childrenUpdated();
 }
@@ -101,7 +83,7 @@ void GuiSimpleScrollableList::scrollBackward()
     PRE(canScrollBackward());
 
     if (scrollOffset_ != 0)
-        scrollOffset_ -= scrollInc_;
+        scrollOffset_ -= scrollIncrement();
 
     childrenUpdated();
 }
@@ -116,16 +98,43 @@ void GuiSimpleScrollableList::scrollTo(size_t scrollPos)
     childrenUpdated();
 }
 
+void GuiSimpleScrollableList::doResized()
+{
+    updateCapacity();
+    childrenUpdated();
+}
+
+void GuiSimpleScrollableList::updateCapacity()
+{
+    // A slot counts if its origin is inside the viewport, including a partial row or column.
+    const auto slotsAlong = [](std::size_t extent, std::size_t spacing) {
+        return extent / spacing + (extent % spacing != 0);
+    };
+    columns_ = slotsAlong(width(), horizontalSpacing_);
+    numPositions_ = columns_ * slotsAlong(height(), verticalSpacing_);
+}
+
+Gui::Coord GuiSimpleScrollableList::slotPosition(std::size_t slot) const
+{
+    return Gui::Coord((slot % columns_) * horizontalSpacing_, (slot / columns_) * verticalSpacing_);
+}
+
 void GuiSimpleScrollableList::updateInfo()
 {
-    size_t numChildren = children().size();
+    const auto numChildren = children().size();
+    if (numPositions_ == 0)
+    {
+        // Keep the anchor for when the viewport becomes visible again.
+        scrollOffset_ = std::min(scrollOffset_, numChildren);
+        canScrollFoward_ = false;
+        canScrollBackward_ = false;
+        return;
+    }
 
-    unsigned maxOffset = (numChildren < numPositions_) ? 0 : numChildren - numPositions_ + scrollInc_ - 1;
-
-    if (scrollOffset_ > maxOffset)
-        scrollOffset_ = maxOffset;
-
-    scrollOffset_ -= scrollOffset_ % scrollInc_; // make sure offset is multiple of scroll increment.
+    const auto step = scrollIncrement();
+    const auto overflow = numChildren > numPositions_ ? numChildren - numPositions_ : 0;
+    scrollOffset_ = std::min(scrollOffset_, overflow + step - 1);
+    scrollOffset_ -= scrollOffset_ % step;
 
     canScrollBackward_ = (scrollOffset_ != 0);
     canScrollFoward_ = numChildren - scrollOffset_ > numPositions_;
@@ -135,39 +144,14 @@ void GuiSimpleScrollableList::childrenUpdated()
 {
     updateInfo();
 
-    // Reposition all the children, making the visible if they fall into the displayable area
-    Gui::Coord relPos(0, 0);
-    bool endOfDisplayableChildren = false;
-
-    std::size_t scrollOffsetCountDown = scrollOffset_;
-
+    std::size_t index = 0;
     for (GuiDisplayable* child : children())
     {
-        if (scrollOffsetCountDown) // Have we reached visible children yet?
-        { // No
-            --scrollOffsetCountDown;
-            child->setVisible(false);
-        }
-        else
-        { // Yes
-            child->setVisible(!endOfDisplayableChildren);
-
-            if (!endOfDisplayableChildren)
-                positionChildRelative(child, relPos); // Only reposition if child is visible
-
-            relPos.x(relPos.x() + horizontalSpacing_);
-            if (relPos.x() >= width())
-            {
-                relPos.x(0);
-
-                relPos.y(relPos.y() + verticalSpacing_);
-
-                if (relPos.y() >= height())
-                {
-                    endOfDisplayableChildren = true;
-                }
-            }
-        }
+        const bool visible = index >= scrollOffset_ && index - scrollOffset_ < numPositions_;
+        child->setVisible(visible);
+        if (visible)
+            positionChildRelative(child, slotPosition(index - scrollOffset_));
+        ++index;
     }
 
     // Tell any observers that I have changed.
@@ -180,30 +164,11 @@ void GuiSimpleScrollableList::childAdded()
 {
     updateInfo();
 
-    if (children().size() - scrollOffset_ > numPositions_)
-    {
-        // no need to do anything, the child does not fall into the viewable area
-        children().back()->setVisible(false);
-    }
+    const auto itemsAfterOffset = children().size() - scrollOffset_;
+    if (itemsAfterOffset > 0 && itemsAfterOffset <= numPositions_)
+        positionChildRelative(children().back(), slotPosition(itemsAfterOffset - 1));
     else
-    {
-        size_t drawPos = children().size() - scrollOffset_;
-
-        Gui::Coord relPos(0, 0);
-
-        while (--drawPos)
-        {
-            relPos.x(relPos.x() + horizontalSpacing_);
-            if (relPos.x() >= width())
-            {
-                relPos.x(0);
-
-                relPos.y(relPos.y() + verticalSpacing_);
-            }
-        }
-
-        positionChildRelative(children().back(), relPos);
-    }
+        children().back()->setVisible(false);
 
     // Tell any observers that I have changed.
     notifyObservers();
@@ -215,7 +180,7 @@ void GuiSimpleScrollableList::doDisplay()
 
 size_t GuiSimpleScrollableList::scrollIncrement() const
 {
-    return scrollInc_;
+    return std::min(scrollInc_, numPositions_);
 }
 
 size_t GuiSimpleScrollableList::scrollOffset() const

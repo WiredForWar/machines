@@ -34,6 +34,9 @@ public:
         size_t horizontalSpacing,
         size_t verticalSpacing,
         size_t scrollInc);
+    // PRE( horizontalSpacing > 0 );
+    // PRE( verticalSpacing > 0 );
+    // PRE( scrollInc > 0 );
     ~GuiSimpleScrollableList() override;
 
     void CLASS_INVARIANT;
@@ -73,8 +76,7 @@ public:
 
     void doDisplay() override;
 
-    // Returns the number of position that will be scrolled with one call to either
-    // scrollRight or scrollLeft
+    // Number of positions to scroll at once, limited by the viewport capacity.
     size_t scrollIncrement() const;
 
     // Returns the current start position for visible list box items.
@@ -95,6 +97,7 @@ public:
 protected:
     void notifyObservers();
 
+    void doResized() override;
     void doHandleMouseScrollEvent(GuiMouseEvent* event) override;
 
 private:
@@ -104,7 +107,9 @@ private:
 
     friend std::ostream& operator<<(std::ostream& o, const GuiSimpleScrollableList& t);
 
+    void updateCapacity();
     void updateInfo();
+    Gui::Coord slotPosition(std::size_t slot) const;
 
     using Observers = ctl_pvector<GuiListObserver>;
 
@@ -114,6 +119,7 @@ private:
     std::size_t scrollInc_{};
     std::size_t horizontalSpacing_{};
     std::size_t verticalSpacing_{};
+    std::size_t columns_{};
     std::size_t numPositions_{};
     Observers observers_;
 };
