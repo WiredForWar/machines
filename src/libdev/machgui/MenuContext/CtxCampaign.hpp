@@ -17,7 +17,7 @@
 class MachGuiSingleSelectionListBox;
 class MachGuiEditBoxListBoxItem;
 class MachGuiDbPlayer;
-class MachGuiMenuText;
+class GuiContainer;
 
 class MachGuiCtxCampaign : public MachGui::GameMenuContext
 // Canonical form revoked
@@ -54,14 +54,7 @@ private:
     MachGuiSingleSelectionListBox* pPlayersList_;
     MachGuiEditBoxListBoxItem* pNewPlayerName_;
     MachGuiDbPlayer* pSelectedPlayer_;
-    MachGuiMenuText* pScenarioText_;
-    MachGuiMenuText* pLastScenarioText_;
-    MachGuiMenuText* pScoreText_;
-    MachGuiMenuText* pLastScoreText_;
-    MachGuiMenuText* pNumScenariosPlayedText_;
-    MachGuiMenuText* pNumScenariosText_;
-    MachGuiMenuText* pTotalScoreHeadingText_;
-    MachGuiMenuText* pTotalScoreText_;
+    GuiContainer* pStatusPanel_{};
 };
 
 #endif
