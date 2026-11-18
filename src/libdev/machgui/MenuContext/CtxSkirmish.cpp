@@ -30,6 +30,8 @@
 #include "render/Font.hpp"
 #include "system/Registry.hpp"
 
+#include <algorithm>
+
 #include <stdarg.h>
 
 //////////////////////////////////////////////////////////////////////////////////////////////
@@ -236,8 +238,6 @@ private:
 
 MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sn", pStartupScreens)
-    , pNumPlayersSelector_(nullptr)
-    , pNumPlayersText_(nullptr)
     , autoLoadGame_(false)
 {
     const auto& topLeft = getBackdropTopLeft();
@@ -582,6 +582,7 @@ void MachGuiCtxSkirmish::initSettings()
         IDS_MENU_PLAYERCOLOURYELLOW);
     pColourSelector_->setCurrentText(pStartupScreens_->startupData()->playerRaceStr());
 
+    addSetting(true, pNumPlayersSelector_, IDS_MENU_NUMPLAYERS, 0);
     pSettingsList_->childrenUpdated();
 }
 
@@ -603,7 +604,7 @@ bool MachGuiCtxSkirmish::okayToSwitchContext()
     return true;
 }
 
-MachGuiText* MachGuiCtxSkirmish::addSetting(
+void MachGuiCtxSkirmish::addSetting(
     bool numPlayersDropDown,
     MachGuiDropDownListBoxCreator*& pCreator,
     uint labelStrId,
@@ -643,96 +644,21 @@ MachGuiText* MachGuiCtxSkirmish::addSetting(
     pCreator->setAvailText(strings);
 
     va_end(marker); // Reset variable arguments.
-
-    return pText;
 }
 
 void MachGuiCtxSkirmish::updateMaxPlayersList(MachGuiDbScenario& scenario)
 {
-    // Update "num players" setting so that, for example, you can't select a four player game when
-    // the scenario doesn't support four players
-    bool hasKeyboardFocus = false;
+    constexpr Gui::StringId choices[] = {IDS_MENU_NUMPLAYERS2, IDS_MENU_NUMPLAYERS3, IDS_MENU_NUMPLAYERS4};
+    const int maxPlayers = static_cast<int>(std::clamp(scenario.maxPlayers(), 2u, 4u));
 
-    if (pNumPlayersSelector_)
-    {
-        ASSERT(pNumPlayersText_, "this should be created at the same time as the pNumPlayersSelector_");
+    GuiStrings strings;
+    for (int players = 2; players <= maxPlayers; ++players)
+        strings.push_back(GuiResourceString(choices[players - 2]).asString());
 
-        if (pNumPlayersSelector_->hasFocusSet())
-        {
-            hasKeyboardFocus = true;
-        }
+    pNumPlayersSelector_->setAvailText(strings);
 
-        delete pNumPlayersSelector_;
-        delete pNumPlayersText_;
-    }
-
-    GuiResourceString str4(IDS_MENU_NUMPLAYERS4);
-    GuiResourceString str3(IDS_MENU_NUMPLAYERS3);
-    GuiResourceString str2(IDS_MENU_NUMPLAYERS2);
-
-    switch (scenario.maxPlayers())
-    {
-        case 4:
-            {
-                pNumPlayersText_ = addSetting(
-                    true,
-                    pNumPlayersSelector_,
-                    IDS_MENU_NUMPLAYERS,
-                    3,
-                    IDS_MENU_NUMPLAYERS2,
-                    IDS_MENU_NUMPLAYERS3,
-                    IDS_MENU_NUMPLAYERS4);
-
-                if (chosenNumPlayers() == 2)
-                {
-                    pNumPlayersSelector_->setCurrentText(str2.asString());
-                }
-                else if (chosenNumPlayers() == 3)
-                {
-                    pNumPlayersSelector_->setCurrentText(str3.asString());
-                }
-                else
-                {
-                    pNumPlayersSelector_->setCurrentText(str4.asString());
-                }
-            }
-            break;
-        case 3:
-            {
-                pNumPlayersText_ = addSetting(
-                    true,
-                    pNumPlayersSelector_,
-                    IDS_MENU_NUMPLAYERS,
-                    2,
-                    IDS_MENU_NUMPLAYERS2,
-                    IDS_MENU_NUMPLAYERS3);
-
-                if (chosenNumPlayers() == 2)
-                {
-                    pNumPlayersSelector_->setCurrentText(str2.asString());
-                }
-                else
-                {
-                    pNumPlayersSelector_->setCurrentText(str3.asString());
-                }
-            }
-            break;
-        case 2:
-            {
-                pNumPlayersText_ = addSetting(true, pNumPlayersSelector_, IDS_MENU_NUMPLAYERS, 1, IDS_MENU_NUMPLAYERS2);
-
-                pNumPlayersSelector_->setCurrentText(str2.asString());
-            }
-            break;
-            DEFAULT_ASSERT_BAD_CASE(scenario.maxPlayers());
-    }
-
-    if (hasKeyboardFocus)
-    {
-        pNumPlayersSelector_->hasFocus(true);
-    }
-
-    pSettingsList_->childrenUpdated();
+    const int chosen = chosenNumPlayers();
+    pNumPlayersSelector_->setCurrentIndex(chosen >= 2 && chosen <= maxPlayers ? chosen - 2 : maxPlayers - 2);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////
