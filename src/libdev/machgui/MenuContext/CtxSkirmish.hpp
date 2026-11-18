@@ -42,8 +42,6 @@ public:
 
     void autoLoadGame();
 
-    static int& chosenNumPlayers();
-
 protected:
     void updateMaxPlayersList(MachGuiDbScenario&);
 
@@ -55,6 +53,7 @@ private:
 
     void updateMapSizeList();
     void initSettings(GuiContainer& settings);
+    static int& chosenNumPlayers();
 
     // Data members...
     MachGuiScrollableText* pScenarioDesc_;
