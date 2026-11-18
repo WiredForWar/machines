@@ -36,193 +36,36 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-class MachGuiTerrainTypeListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
+namespace
 {
-public:
-    MachGuiTerrainTypeListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbPlanet& planet,
-        MachGuiCtxSkirmish* pSkirmishCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, displayString(planet))
-        , planet_(planet)
-        , pSkirmishCtx_(pSkirmishCtx)
-    {
-    }
 
-    ~MachGuiTerrainTypeListBoxItem() override { }
-
-    static bool allScenariosCompleted(MachGuiDbPlanet& planet)
-    {
-        // Work out if all the scenarios on this planet have been played and won
-        // Iterate through scenarios
-        uint numScenarios = planet.nScenarios();
-
-        bool allComplete = true;
-
-        for (uint loop = 0; loop < numScenarios && allComplete; ++loop)
-        {
-            MachGuiDbScenario& scenario = planet.scenario(loop);
-
-            allComplete = scenario.hasBeenWon();
-        }
-
-        return allComplete;
-    }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pSkirmishCtx_->updateScenarioList(planet_);
-    }
-
-    static std::string displayString(MachGuiDbPlanet& planet)
-    {
-        std::string retValue;
-
-        if (allScenariosCompleted(planet))
-        {
-            retValue = MachGui::wonSymbolText();
-        }
-
-        retValue += planet.menuString();
-
-        return retValue;
-    }
-
-private:
-    MachGuiTerrainTypeListBoxItem(const MachGuiTerrainTypeListBoxItem&);
-    MachGuiTerrainTypeListBoxItem& operator=(const MachGuiTerrainTypeListBoxItem&);
-
-    // Data members...
-    MachGuiDbPlanet& planet_;
-    MachGuiCtxSkirmish* pSkirmishCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiMapSizeListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
+bool planetCompleted(MachGuiDbPlanet& planet)
 {
-public:
-    MachGuiMapSizeListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbSystem& system,
-        MachGuiCtxSkirmish* pSkirmishCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, displayString(system))
-        , system_(system)
-        , pSkirmishCtx_(pSkirmishCtx)
+    for (uint index = 0; index != planet.nScenarios(); ++index)
     {
+        if (!planet.scenario(index).hasBeenWon())
+            return false;
     }
+    return true;
+}
 
-    ~MachGuiMapSizeListBoxItem() override { }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pSkirmishCtx_->updateTerrainTypeList(system_);
-    }
-
-    static std::string displayString(MachGuiDbSystem& system)
-    {
-        std::string retValue;
-
-        if (allPlanetsCompleted(system))
-        {
-            retValue = MachGui::wonSymbolText();
-        }
-
-        retValue += system.menuString();
-
-        return retValue;
-    }
-
-    // Work out if all the planets in this system have been played and won
-    static bool allPlanetsCompleted(MachGuiDbSystem& system)
-    {
-        uint numPlanets = system.nPlanets();
-
-        bool allComplete = true;
-
-        for (uint loop = 0; loop < numPlanets && allComplete; ++loop)
-        {
-            MachGuiDbPlanet& planet = system.planet(loop);
-
-            allComplete = MachGuiTerrainTypeListBoxItem::allScenariosCompleted(planet);
-        }
-
-        return allComplete;
-    }
-
-private:
-    MachGuiMapSizeListBoxItem(const MachGuiMapSizeListBoxItem&);
-    MachGuiMapSizeListBoxItem& operator=(const MachGuiMapSizeListBoxItem&);
-
-    // Data members...
-    MachGuiDbSystem& system_;
-    MachGuiCtxSkirmish* pSkirmishCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiSkirmScenarioListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
+bool systemCompleted(MachGuiDbSystem& system)
 {
-public:
-    MachGuiSkirmScenarioListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbScenario& scenario,
-        MachGuiCtxSkirmish* pSkirmishCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, displayString(scenario))
-        , scenario_(scenario)
-        , pSkirmishCtx_(pSkirmishCtx)
+    for (uint index = 0; index != system.nPlanets(); ++index)
     {
+        if (!planetCompleted(system.planet(index)))
+            return false;
     }
+    return true;
+}
 
-    ~MachGuiSkirmScenarioListBoxItem() override { }
+std::string markedName(const std::string& name, bool completed)
+{
+    return completed ? MachGui::wonSymbolText() + name : name;
+}
 
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
+} // namespace
 
-        pSkirmishCtx_->updateSelectedScenario(scenario_);
-    }
-
-    static std::string displayString(MachGuiDbScenario& scenario)
-    {
-        std::string retValue;
-
-        if (scenario.hasBeenWon())
-        {
-            retValue = MachGui::wonSymbolText();
-        }
-
-        retValue += scenario.menuString();
-
-        return retValue;
-    }
-
-private:
-    MachGuiSkirmScenarioListBoxItem(const MachGuiSkirmScenarioListBoxItem&);
-    MachGuiSkirmScenarioListBoxItem& operator=(const MachGuiSkirmScenarioListBoxItem&);
-
-    // Data members...
-    MachGuiDbScenario& scenario_;
-    MachGuiCtxSkirmish* pSkirmishCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
 MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sn", pStartupScreens)
     , autoLoadGame_(false)
@@ -306,12 +149,9 @@ void MachGuiCtxSkirmish::updateMapSizeList()
 
         if (! system.nPlanets()) // skip user custom scenarios if empty
             continue;
-        MachGuiMapSizeListBoxItem* pItem = new MachGuiMapSizeListBoxItem(
-            pStartupScreens_,
-            pMapSizeList_,
-            pMapSizeList_->width(),
-            system,
-            this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pMapSizeList_, pMapSizeList_->width(), markedName(system.menuString(), systemCompleted(system)));
+        pItem->setSelectedCallback([this, &system] { updateTerrainTypeList(system); });
         // Select first item in list
         if (firstItem)
         {
@@ -336,12 +176,9 @@ void MachGuiCtxSkirmish::updateTerrainTypeList(MachGuiDbSystem& system)
     {
         MachGuiDbPlanet& planet = system.planet(loop);
 
-        MachGuiTerrainTypeListBoxItem* pItem = new MachGuiTerrainTypeListBoxItem(
-            pStartupScreens_,
-            pTerrainTypeList_,
-            pTerrainTypeList_->width(),
-            planet,
-            this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pTerrainTypeList_, pTerrainTypeList_->width(), markedName(planet.menuString(), planetCompleted(planet)));
+        pItem->setSelectedCallback([this, &planet] { updateScenarioList(planet); });
         // Select first item in list
         if (firstItem)
         {
@@ -366,12 +203,9 @@ void MachGuiCtxSkirmish::updateScenarioList(MachGuiDbPlanet& planet)
     {
         MachGuiDbScenario& scenario = planet.scenario(loop);
 
-        MachGuiSkirmScenarioListBoxItem* pItem = new MachGuiSkirmScenarioListBoxItem(
-            pStartupScreens_,
-            pScenarioList_,
-            pScenarioList_->width(),
-            scenario,
-            this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pScenarioList_, pScenarioList_->width(), markedName(scenario.menuString(), scenario.hasBeenWon()));
+        pItem->setSelectedCallback([this, &scenario] { updateSelectedScenario(scenario); });
         // Select first item in list
         if (firstItem)
         {
