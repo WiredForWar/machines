@@ -5,6 +5,7 @@
 #include "machgui/gui.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
+#include "machgui/ui/VerticalScrollBar.hpp"
 
 #include "gui/Container.hpp"
 #include "gui/Layout.hpp"
@@ -43,15 +44,35 @@ GuiContainer* addTitledPanel(
 }
 
 MachGuiSingleSelectionListBox* addTitledSelectionList(
-    GuiDisplayable* pParent, const Gui::Box& bounds, const ResolvedUiString& heading)
+    GuiDisplayable* pParent,
+    const Gui::Box& bounds,
+    const ResolvedUiString& heading,
+    TitledSelectionListOptions options)
 {
-    auto* pContent = addTitledPanel(pParent, bounds, heading);
-    return new MachGuiSingleSelectionListBox(
+    using ScrollBar = TitledSelectionListOptions::ScrollBar;
+    const auto scale = MachGui::menuScaleFactor();
+    auto* pContent = addTitledPanel(pParent, bounds, heading, options.headingPadding);
+    const auto scrollBarSpace = options.scrollBar == ScrollBar::NONE ? 0 : 17 * scale;
+    const auto listWidth = pContent->width() - scrollBarSpace;
+    auto* pList = new MachGuiSingleSelectionListBox(
         pContent,
-        Gui::Box(Gui::Coord{}, pContent->size()),
-        pContent->width(),
+        Gui::Box(0, 0, listWidth, pContent->height()),
+        listWidth,
         MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
+        options.scrollIncrement);
+
+    if (options.scrollBar == ScrollBar::BESIDE_LIST)
+    {
+        MachGuiVerticalScrollBar::createWholeBar(pContent, Gui::Coord(listWidth, 0), pContent->height(), pList);
+    }
+    else if (options.scrollBar == ScrollBar::BESIDE_PANEL)
+    {
+        const auto panel = bounds * scale;
+        MachGuiVerticalScrollBar::createWholeBar(
+            pParent, panel.minCorner() + Gui::Coord(listWidth, 0), panel.height(), pList);
+    }
+
+    return pList;
 }
 
 } // namespace MachGui::Menu
