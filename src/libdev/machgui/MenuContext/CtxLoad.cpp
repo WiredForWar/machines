@@ -6,23 +6,23 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/MenuContext/CtxLoad.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/db/DbSavedGame.hpp"
-#include "machgui/db/DbPlayer.hpp"
+
 #include "machgui/MessageBoxResponder.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
+#include "machgui/db/DbPlayer.hpp"
+#include "machgui/db/DbSavedGame.hpp"
 #include "machgui/gui.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
-#include "system/PathName.hpp"
 #include "machgui/internal/strings.hpp"
-#include "gui/ResourceString.hpp"
-#include "render/Font.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/TitledPanel.hpp"
+
 #include "gui/Manager.hpp"
+#include "gui/ResolvedUiString.hpp"
+
+#include "system/PathName.hpp"
 
 #include <stdio.h>
 
@@ -100,17 +100,9 @@ private:
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-#define LOAD_LB_MINX 75
-#define LOAD_LB_MAXX 291
-#define LOAD_LB_MINY 88
-#define LOAD_LB_MAXY 429
-#define SCROLLBAR_WIDTH 17
-
 MachGuiCtxLoad::MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sg", pStartupScreens)
 {
-    const auto& topLeft = getBackdropTopLeft();
-
     // Standard buttons...
     pOkBtn_ = new MachGuiMenuButton(
         pStartupScreens,
@@ -134,42 +126,12 @@ MachGuiCtxLoad::MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
     pOkBtn_->defaultControl(true);
 
-    // Display save list box heading
-    GuiResourceString loadHeading(IDS_MENULB_LOADGAME);
-    const Ren::Font& font = MachGui::Menu::font();
-
-    MachGuiMenuText* pLoadText = new MachGuiMenuText(
+    using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
+    pSaveGameList_ = MachGui::Menu::addTitledSelectionList(
         pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LOAD_LB_MINX,
-            MachGui::menuScaleFactor() * LOAD_LB_MINY,
-            MachGui::menuScaleFactor() * LOAD_LB_MAXX,
-            MachGui::menuScaleFactor() * LOAD_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
+        Gui::Box(75, 88, 291, 429),
         IDS_MENULB_LOADGAME,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Create save game list box
-    pSaveGameList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LOAD_LB_MINX,
-            pLoadText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * (LOAD_LB_MAXX - SCROLLBAR_WIDTH),
-            MachGui::menuScaleFactor() * LOAD_LB_MAXY),
-        MachGui::menuScaleFactor() * 1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(
-            MachGui::menuScaleFactor() * (LOAD_LB_MAXX - SCROLLBAR_WIDTH),
-            pLoadText->absoluteBoundary().maxCorner().y() - topLeft.first),
-        MachGui::menuScaleFactor() * (LOAD_LB_MAXY - LOAD_LB_MINY)
-            - (pLoadText->absoluteBoundary().maxCorner().y() - pLoadText->absoluteBoundary().minCorner().y()),
-        pSaveGameList_);
+        { .scrollBar = ScrollBar::BESIDE_LIST });
 
     updateSaveGameList();
 
@@ -229,7 +191,7 @@ void MachGuiCtxLoad::updateSaveGameList()
         new MachGuiLoadGameListBoxItem(
             pStartupScreens_,
             pSaveGameList_,
-            MachGui::menuScaleFactor() * (LOAD_LB_MAXX - LOAD_LB_MINX - SCROLLBAR_WIDTH),
+            pSaveGameList_->width(),
             savedGame,
             this);
     }

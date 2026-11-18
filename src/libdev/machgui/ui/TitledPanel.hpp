@@ -2,6 +2,8 @@
 
 #include "gui/gui.hpp"
 
+#include <cstddef>
+
 class GuiContainer;
 class GuiDisplayable;
 class MachGuiSingleSelectionListBox;
@@ -14,7 +16,24 @@ namespace MachGui::Menu
 GuiContainer* addTitledPanel(
     GuiDisplayable* pParent, const Gui::Box& bounds, const ResolvedUiString& heading, int headingPadding = 2);
 
+struct TitledSelectionListOptions
+{
+    enum class ScrollBar
+    {
+        NONE,
+        BESIDE_LIST,
+        BESIDE_PANEL,
+    };
+
+    ScrollBar scrollBar{ScrollBar::NONE};
+    std::size_t scrollIncrement{1};
+    int headingPadding{2};
+};
+
 MachGuiSingleSelectionListBox* addTitledSelectionList(
-    GuiDisplayable* pParent, const Gui::Box& bounds, const ResolvedUiString& heading);
+    GuiDisplayable* pParent,
+    const Gui::Box& bounds,
+    const ResolvedUiString& heading,
+    TitledSelectionListOptions options = {});
 
 } // namespace MachGui::Menu
