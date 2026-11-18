@@ -14,7 +14,11 @@ namespace MachGui::Menu
 
 // Returns the content area below the heading. The bounds are in menu artwork coordinates.
 GuiContainer* addTitledPanel(
-    GuiDisplayable* pParent, const Gui::Box& bounds, const ResolvedUiString& heading, int headingPadding = 2);
+    GuiDisplayable* pParent,
+    const Gui::Box& bounds,
+    const ResolvedUiString& heading,
+    int headingPadding = 2,
+    int headingGap = 0);
 
 struct TitledSelectionListOptions
 {
@@ -28,6 +32,7 @@ struct TitledSelectionListOptions
     ScrollBar scrollBar{ScrollBar::NONE};
     std::size_t scrollIncrement{1};
     int headingPadding{2};
+    int headingGap{};
 };
 
 MachGuiSingleSelectionListBox* addTitledSelectionList(
