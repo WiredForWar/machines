@@ -6,33 +6,36 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/MenuContext/CtxSkirmish.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/ui/ScrollableText.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
-#include "machgui/gui.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/db/DbSystem.hpp"
-#include "machgui/db/DbPlanet.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "machgui/db/DbTextData.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/ui/Text.hpp"
+
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/MessageBoxResponder.hpp"
 #include "machgui/NumPlayersDropDownListBoxCreator.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
+#include "machgui/db/DbPlanet.hpp"
+#include "machgui/db/DbScenario.hpp"
+#include "machgui/db/DbSystem.hpp"
+#include "machgui/db/DbTextData.hpp"
+#include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/MenuStyle.hpp"
+#include "machgui/ui/MenuText.hpp"
+#include "machgui/ui/ScrollableText.hpp"
+#include "machgui/ui/SettingsLayout.hpp"
+#include "machgui/ui/VerticalScrollBar.hpp"
+
+#include "gui/Container.hpp"
+#include "gui/ResourceString.hpp"
+
 #include "render/Font.hpp"
 #include "system/Registry.hpp"
 
 #include <algorithm>
-
-#include <stdarg.h>
+#include <memory>
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -355,19 +358,16 @@ MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
         MachGuiSingleSelectionListBoxItem::reqHeight(),
         1);
 
-    // Create settings list box
-    pSettingsList_ = new GuiSimpleScrollableList(
+    const int scale = MachGui::menuScaleFactor();
+    GuiContainer* pSettings = new GuiContainer(
         pStartupScreens,
         Gui::Box(
-            MachGui::menuScaleFactor() * SETTINGS_LB_MINX,
-            pSettingsText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MAXX,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MAXY),
-        MachGui::menuScaleFactor() * (SETTINGS_LB_MAXX - SETTINGS_LB_MINX) / 2,
-        MachGuiDropDownListBoxCreator::reqHeight(false) + MachGui::menuScaleFactor() * 1,
-        1);
+            SETTINGS_LB_MINX * scale,
+            pSettingsText->relativeBoundary().maxCorner().y(),
+            SETTINGS_LB_MAXX * scale,
+            SETTINGS_LB_MAXY * scale));
 
-    initSettings();
+    initSettings(*pSettings);
     updateMapSizeList();
 
     TEST_INVARIANT;
@@ -503,87 +503,69 @@ void MachGuiCtxSkirmish::updateSelectedScenario(MachGuiDbScenario& scenario)
     updateMaxPlayersList(scenario);
 }
 
-void MachGuiCtxSkirmish::initSettings()
+void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
 {
-    // Delete all items from list
-    pSettingsList_->deleteAllChildren();
+    std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
+        std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
 
-    // Add "fog of war" setting...
-    addSetting(false, pFogOfWarSelector_, IDS_MENU_FOGOFWAR, 2, IDS_MENU_ON, IDS_MENU_OFF);
-    pFogOfWarSelector_->setCurrentText(pStartupScreens_->startupData()->fogOfWarStr());
-
-    // Add "resource" setting...
-    addSetting(false, pResourcesSelector_, IDS_MENU_RESOURCES, 3, IDS_MENU_HIGH, IDS_MENU_MEDIUM, IDS_MENU_LOW);
-    pResourcesSelector_->setCurrentText(pStartupScreens_->startupData()->resourcesStr());
-
-    // Add "starting resource" setting...
-    addSetting(
-        false,
-        pStartingResourcesSelector_,
+    const MachGuiStartupData& data = *pStartupScreens_->startupData();
+    pFogOfWarSelector_ = pGrid->addSetting(IDS_MENU_FOGOFWAR, {IDS_MENU_ON, IDS_MENU_OFF}, data.fogOfWarStr());
+    pResourcesSelector_ = pGrid->addSetting(
+        IDS_MENU_RESOURCES, {IDS_MENU_HIGH, IDS_MENU_MEDIUM, IDS_MENU_LOW}, data.resourcesStr());
+    pStartingResourcesSelector_ = pGrid->addSetting(
         IDS_MENU_STARTINGRESOURCES,
-        6,
-        IDS_MENU_DEFAULT,
-        IDS_MENU_RESOURCESLEVEL1,
-        IDS_MENU_RESOURCESLEVEL2,
-        IDS_MENU_RESOURCESLEVEL3,
-        IDS_MENU_RESOURCESLEVEL4,
-        IDS_MENU_RESOURCESLEVEL5);
-    pStartingResourcesSelector_->setCurrentText(pStartupScreens_->startupData()->startingResourcesStr());
-
-    // Add "starting pos" setting...
-    addSetting(false, pStartingPosSelector_, IDS_MENU_STARTPOS, 2, IDS_MENU_STARTFIXED, IDS_MENU_STARTRANDOM);
-    pStartingPosSelector_->setCurrentText(pStartupScreens_->startupData()->startingPositionStr());
-
-    // Add "victory conditions" setting...
-    addSetting(
-        false,
-        pVictorySelector_,
+        {
+            IDS_MENU_DEFAULT,
+            IDS_MENU_RESOURCESLEVEL1,
+            IDS_MENU_RESOURCESLEVEL2,
+            IDS_MENU_RESOURCESLEVEL3,
+            IDS_MENU_RESOURCESLEVEL4,
+            IDS_MENU_RESOURCESLEVEL5,
+        },
+        data.startingResourcesStr());
+    pStartingPosSelector_ = pGrid->addSetting(
+        IDS_MENU_STARTPOS, {IDS_MENU_STARTFIXED, IDS_MENU_STARTRANDOM}, data.startingPositionStr());
+    pVictorySelector_ = pGrid->addSetting(
         IDS_MENU_VICTORYCONDITION,
-        12,
-        IDS_MENU_DEFAULT,
-        IDS_MENU_VICTORYTANNIHILATION,
-        IDS_MENU_VICTORYDESTROYPOD,
-        IDS_MENU_VICTORYTIMED5,
-        IDS_MENU_VICTORYTIMED10,
-        IDS_MENU_VICTORYTIMED15,
-        IDS_MENU_VICTORYTIMED30,
-        IDS_MENU_VICTORYTIMED45,
-        IDS_MENU_VICTORYTIMED60,
-        IDS_MENU_VICTORYTIMED90,
-        IDS_MENU_VICTORYTIMED120,
-        IDS_MENU_VICTORYTIMED180);
-    pVictorySelector_->setCurrentText(pStartupScreens_->startupData()->victoryConditionStr());
-
-    // Add "tech level" setting...
-    addSetting(
-        false,
-        pTechLevelSelector_,
+        {
+            IDS_MENU_DEFAULT,
+            IDS_MENU_VICTORYTANNIHILATION,
+            IDS_MENU_VICTORYDESTROYPOD,
+            IDS_MENU_VICTORYTIMED5,
+            IDS_MENU_VICTORYTIMED10,
+            IDS_MENU_VICTORYTIMED15,
+            IDS_MENU_VICTORYTIMED30,
+            IDS_MENU_VICTORYTIMED45,
+            IDS_MENU_VICTORYTIMED60,
+            IDS_MENU_VICTORYTIMED90,
+            IDS_MENU_VICTORYTIMED120,
+            IDS_MENU_VICTORYTIMED180,
+        },
+        data.victoryConditionStr());
+    pTechLevelSelector_ = pGrid->addSetting(
         IDS_MENU_STARTINGTECHLEVEL,
-        4,
-        IDS_MENU_DEFAULT,
-        IDS_MENU_TECHLEVELLOW,
-        IDS_MENU_TECHLEVELMED,
-        IDS_MENU_TECHLEVELHIGH);
-    pTechLevelSelector_->setCurrentText(pStartupScreens_->startupData()->techLevelStr());
-
-    // Add "super weapons" setting...
-    addSetting(false, pSuperWeaponsSelector_, IDS_MENU_SUPERWEAPONS, 2, IDS_MENU_ON, IDS_MENU_OFF);
-    pSuperWeaponsSelector_->setCurrentText(pStartupScreens_->startupData()->superWeaponsStr());
-
-    // Add "player colour" setting...
-    addSetting(
-        false,
-        pColourSelector_,
+        {
+            IDS_MENU_DEFAULT,
+            IDS_MENU_TECHLEVELLOW,
+            IDS_MENU_TECHLEVELMED,
+            IDS_MENU_TECHLEVELHIGH,
+        },
+        data.techLevelStr());
+    pSuperWeaponsSelector_ = pGrid->addSetting(IDS_MENU_SUPERWEAPONS, {IDS_MENU_ON, IDS_MENU_OFF}, data.superWeaponsStr());
+    pColourSelector_ = pGrid->addSetting(
         IDS_MENU_PLAYERCOLOUR,
-        4,
-        IDS_MENU_PLAYERCOLOURRED,
-        IDS_MENU_PLAYERCOLOURGREEN,
-        IDS_MENU_PLAYERCOLOURBLUE,
-        IDS_MENU_PLAYERCOLOURYELLOW);
-    pColourSelector_->setCurrentText(pStartupScreens_->startupData()->playerRaceStr());
+        {
+            IDS_MENU_PLAYERCOLOURRED,
+            IDS_MENU_PLAYERCOLOURGREEN,
+            IDS_MENU_PLAYERCOLOURBLUE,
+            IDS_MENU_PLAYERCOLOURYELLOW,
+        },
+        data.playerRaceStr());
 
-    addSetting(true, pNumPlayersSelector_, IDS_MENU_NUMPLAYERS, 0);
-    pSettingsList_->childrenUpdated();
+    pNumPlayersSelector_ = new MachGuiNumPlayersDropDownListBoxCreator(
+        &settings, pStartupScreens_, pGrid->columnWidth(), true);
+    pGrid->addSetting(IDS_MENU_NUMPLAYERS, *pNumPlayersSelector_);
+    settings.setLayout(std::move(pGrid));
 }
 
 // virtual
@@ -602,48 +584,6 @@ bool MachGuiCtxSkirmish::okayToSwitchContext()
     pStartupScreens_->startupData()->playerRace(pColourSelector_->currentText());
 
     return true;
-}
-
-void MachGuiCtxSkirmish::addSetting(
-    bool numPlayersDropDown,
-    MachGuiDropDownListBoxCreator*& pCreator,
-    uint labelStrId,
-    int numStrs,
-    ...)
-{
-    const int width = (SETTINGS_LB_MAXX - SETTINGS_LB_MINX) / 2 * MachGui::menuScaleFactor();
-
-    va_list marker;
-
-    va_start(marker, numStrs); // Initialize variable arguments.
-
-    GuiResourceString labelStr(labelStrId);
-    GuiStrings strings;
-    strings.reserve(numStrs + 1);
-    MachGuiText* pText = new MachGuiText(pSettingsList_, width, labelStr.asString());
-    pText->setTextOffset(Gui::Coord(1, 1) * MachGui::menuScaleFactor());
-
-    while (numStrs)
-    {
-        --numStrs;
-
-        int listBoxStrId = va_arg(marker, int);
-
-        GuiResourceString listBoxStr(listBoxStrId);
-        strings.push_back(listBoxStr.asString());
-    }
-
-    if (numPlayersDropDown)
-    {
-        pCreator = new MachGuiNumPlayersDropDownListBoxCreator(pSettingsList_, pStartupScreens_, width, true);
-    }
-    else
-    {
-        pCreator = new MachGuiDropDownListBoxCreator(pSettingsList_, pStartupScreens_, width, true);
-    }
-    pCreator->setAvailText(strings);
-
-    va_end(marker); // Reset variable arguments.
 }
 
 void MachGuiCtxSkirmish::updateMaxPlayersList(MachGuiDbScenario& scenario)

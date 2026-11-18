@@ -19,7 +19,7 @@ class MachGuiSingleSelectionListBox;
 class MachGuiDbSystem;
 class MachGuiDbPlanet;
 class MachGuiDbScenario;
-class GuiSimpleScrollableList;
+class GuiContainer;
 class MachGuiDropDownListBoxCreator;
 
 class MachGuiCtxSkirmish : public MachGui::GameMenuContext
@@ -45,8 +45,6 @@ public:
     static int& chosenNumPlayers();
 
 protected:
-    void addSetting(bool numPlayers, MachGuiDropDownListBoxCreator*&, uint labelStrId, int numStrs, ...);
-
     void updateMaxPlayersList(MachGuiDbScenario&);
 
 private:
@@ -56,14 +54,13 @@ private:
     MachGuiCtxSkirmish& operator=(const MachGuiCtxSkirmish&) = delete;
 
     void updateMapSizeList();
-    void initSettings();
+    void initSettings(GuiContainer& settings);
 
     // Data members...
     MachGuiScrollableText* pScenarioDesc_;
     MachGuiSingleSelectionListBox* pMapSizeList_;
     MachGuiSingleSelectionListBox* pTerrainTypeList_;
     MachGuiSingleSelectionListBox* pScenarioList_;
-    GuiSimpleScrollableList* pSettingsList_;
     MachGuiDropDownListBoxCreator* pFogOfWarSelector_;
     MachGuiDropDownListBoxCreator* pSuperWeaponsSelector_;
     MachGuiDropDownListBoxCreator* pResourcesSelector_;
