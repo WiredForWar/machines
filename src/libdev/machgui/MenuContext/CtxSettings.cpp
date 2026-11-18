@@ -38,116 +38,6 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-class MachGuiMPMapSizeListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiMPMapSizeListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbSystem& system,
-        MachGuiCtxSettings* pSettingsCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, system.menuString())
-        , system_(system)
-        , pSettingsCtx_(pSettingsCtx)
-    {
-    }
-
-    ~MachGuiMPMapSizeListBoxItem() override { }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pSettingsCtx_->updateTerrainTypeList(system_);
-    }
-
-private:
-    MachGuiMPMapSizeListBoxItem(const MachGuiMPMapSizeListBoxItem&);
-    MachGuiMPMapSizeListBoxItem& operator=(const MachGuiMPMapSizeListBoxItem&);
-
-    // Data members...
-    MachGuiDbSystem& system_;
-    MachGuiCtxSettings* pSettingsCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiMPTerrainTypeListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiMPTerrainTypeListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbPlanet& planet,
-        MachGuiCtxSettings* pSettingsCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, planet.menuString())
-        , planet_(planet)
-        , pSettingsCtx_(pSettingsCtx)
-    {
-    }
-
-    ~MachGuiMPTerrainTypeListBoxItem() override { }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pSettingsCtx_->updateScenarioList(planet_);
-    }
-
-private:
-    MachGuiMPTerrainTypeListBoxItem(const MachGuiMPTerrainTypeListBoxItem&);
-    MachGuiMPTerrainTypeListBoxItem& operator=(const MachGuiMPTerrainTypeListBoxItem&);
-
-    // Data members...
-    MachGuiDbPlanet& planet_;
-    MachGuiCtxSettings* pSettingsCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiMPScenarioListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiMPScenarioListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbScenario& scenario,
-        MachGuiCtxSettings* pSettingsCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, scenario.menuString())
-        , scenario_(scenario)
-        , pSettingsCtx_(pSettingsCtx)
-    {
-    }
-
-    ~MachGuiMPScenarioListBoxItem() override { }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pSettingsCtx_->updateSelectedScenario(scenario_);
-    }
-
-private:
-    MachGuiMPScenarioListBoxItem(const MachGuiMPScenarioListBoxItem&);
-    MachGuiMPScenarioListBoxItem& operator=(const MachGuiMPScenarioListBoxItem&);
-
-    // Data members...
-    MachGuiDbScenario& scenario_;
-    MachGuiCtxSettings* pSettingsCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
 MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sp", pStartupScreens)
 {
@@ -220,7 +110,7 @@ void MachGuiCtxSettings::updateMapSizeList()
 {
     bool firstItem = true;
 
-    MachGuiMPMapSizeListBoxItem* pSelectItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pSelectItem = nullptr;
 
     // for ( MachGuiDatabase::TerrainSize loop = MachGuiDatabase::SMALL; loop <= MachGuiDatabase::LARGE; ++loop )
     for (MachGuiDatabase::TerrainSize loop = MachGuiDatabase::SMALL; loop <= MachGuiDatabase::LARGE;
@@ -228,12 +118,9 @@ void MachGuiCtxSettings::updateMapSizeList()
     {
         MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(loop);
 
-        MachGuiMPMapSizeListBoxItem* pItem = new MachGuiMPMapSizeListBoxItem(
-            pStartupScreens_,
-            pMapSizeList_,
-            pMapSizeList_->width(),
-            system,
-            this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pMapSizeList_, pMapSizeList_->width(), system.menuString());
+        pItem->setSelectedCallback([this, &system] { updateTerrainTypeList(system); });
         // Select first item in list or previously selected item
         if (firstItem)
         {
@@ -259,18 +146,15 @@ void MachGuiCtxSettings::updateTerrainTypeList(MachGuiDbSystem& system)
     // Insert new items into list
     uint numPlanets = system.nPlanets();
     bool firstItem = true;
-    MachGuiMPTerrainTypeListBoxItem* pSelectItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pSelectItem = nullptr;
 
     for (uint loop = 0; loop < numPlanets; ++loop)
     {
         MachGuiDbPlanet& planet = system.planet(loop);
 
-        MachGuiMPTerrainTypeListBoxItem* pItem = new MachGuiMPTerrainTypeListBoxItem(
-            pStartupScreens_,
-            pTerrainTypeList_,
-            pTerrainTypeList_->width(),
-            planet,
-            this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pTerrainTypeList_, pTerrainTypeList_->width(), planet.menuString());
+        pItem->setSelectedCallback([this, &planet] { updateScenarioList(planet); });
         // Select first item in list or previously selected item
         if (firstItem)
         {
@@ -296,18 +180,15 @@ void MachGuiCtxSettings::updateScenarioList(MachGuiDbPlanet& planet)
     // Insert new items into list
     uint numScenarios = planet.nScenarios();
     bool firstItem = true;
-    MachGuiMPScenarioListBoxItem* pSelectItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pSelectItem = nullptr;
 
     for (uint loop = 0; loop < numScenarios; ++loop)
     {
         MachGuiDbScenario& scenario = planet.scenario(loop);
 
-        MachGuiMPScenarioListBoxItem* pItem = new MachGuiMPScenarioListBoxItem(
-            pStartupScreens_,
-            pScenarioList_,
-            pScenarioList_->width(),
-            scenario,
-            this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pScenarioList_, pScenarioList_->width(), scenario.menuString());
+        pItem->setSelectedCallback([this, &scenario] { updateSelectedScenario(scenario); });
         // Select first item in list or previously selected item
         if (firstItem)
         {
