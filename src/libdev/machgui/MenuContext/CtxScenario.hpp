@@ -32,12 +32,6 @@ public:
 
     void update() override;
 
-    void updatePlanetList(MachGuiDbSystem&);
-    void updateScenarioList(MachGuiDbPlanet&);
-    void updateSelectedScenario(MachGuiDbScenario&);
-
-    void updateDisplayedInfo(const std::string& text, SysPathName animation);
-
     bool okayToSwitchContext() override;
 
 private:
@@ -47,6 +41,11 @@ private:
     MachGuiCtxScenario& operator=(const MachGuiCtxScenario&) = delete;
 
     void updateSystemList();
+    void updatePlanetList(MachGuiDbSystem&);
+    void updateScenarioList(MachGuiDbPlanet&);
+    void updateSelectedScenario(MachGuiDbScenario&);
+
+    void updateDisplayedInfo(const std::string& text, SysPathName animation);
 
     void workOutWhichScenarioToDefaultTo();
 
