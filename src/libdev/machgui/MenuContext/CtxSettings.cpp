@@ -6,36 +6,40 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/MenuContext/CtxSettings.hpp"
+
+#include "machgui/DropDownListBoxCreator.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
+#include "machgui/db/DbPlanet.hpp"
+#include "machgui/db/DbScenario.hpp"
+#include "machgui/db/DbSystem.hpp"
+#include "machgui/db/DbTextData.hpp"
+#include "machgui/gui.hpp"
+#include "machgui/internal/strings.hpp"
+#include "machgui/menus_helper.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/ui/ScrollableText.hpp"
+#include "machgui/ui/SettingsLayout.hpp"
 #include "machgui/ui/VerticalScrollBar.hpp"
-#include "machgui/gui.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/db/DbSystem.hpp"
-#include "machgui/db/DbPlanet.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "machgui/db/DbTextData.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/DropDownListBoxCreator.hpp"
-#include "machgui/ui/Text.hpp"
+
 #include "machlog/Messaging/Network.hpp"
-#include "gui/ScrollButton.hpp"
+
+#include "gui/Container.hpp"
 #include "gui/Font.hpp"
 #include "gui/GuiPainter.hpp"
-#include "machgui/internal/strings.hpp"
+#include "gui/Manager.hpp"
+#include "gui/ScrollButton.hpp"
+
 #include "network/Network.hpp"
 #include "network/Session.hpp"
-#include "machgui/menus_helper.hpp"
 #include "render/Font.hpp"
-#include "gui/Manager.hpp"
 
-#include <stdarg.h>
+#include <memory>
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -287,20 +291,17 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
         MachGuiSingleSelectionListBoxItem::reqHeight(),
         1);
 
-    // Create settings list box
-    pSettingsList_ = new GuiSimpleScrollableList(
+    const int scale = MachGui::menuScaleFactor();
+    GuiContainer* pSettings = new GuiContainer(
         pStartupScreens,
         Gui::Box(
-            MachGui::menuScaleFactor() * SETTINGS_LB_MINX,
-            pSettingsText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MAXX,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MAXY),
-        (SETTINGS_LB_MAXX - SETTINGS_LB_MINX) / 2 * MachGui::menuScaleFactor(),
-        MachGuiDropDownListBoxCreator::reqHeight(false) + 1 * MachGui::menuScaleFactor(),
-        1);
+            SETTINGS_LB_MINX * scale,
+            pSettingsText->relativeBoundary().maxCorner().y(),
+            SETTINGS_LB_MAXX * scale,
+            SETTINGS_LB_MAXY * scale));
 
     updateMapSizeList();
-    initSettings();
+    initSettings(*pSettings);
 
     TEST_INVARIANT;
 }
@@ -490,108 +491,62 @@ bool MachGuiCtxSettings::okayToSwitchContext()
     return true;
 }
 
-void MachGuiCtxSettings::initSettings()
+void MachGuiCtxSettings::initSettings(GuiContainer& settings)
 {
-    // Delete all items from list
-    pSettingsList_->deleteAllChildren();
+    std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
+        std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
 
-    // Add "fog of war" setting...
-    addSetting(pFogOfWarSelector_, IDS_MENU_FOGOFWAR, 2, IDS_MENU_ON, IDS_MENU_OFF);
-    pFogOfWarSelector_->setCurrentText(pStartupScreens_->startupData()->fogOfWarStr());
-
-    // Add "resource" setting...
-    addSetting(pResourcesSelector_, IDS_MENU_RESOURCES, 3, IDS_MENU_HIGH, IDS_MENU_MEDIUM, IDS_MENU_LOW);
-    pResourcesSelector_->setCurrentText(pStartupScreens_->startupData()->resourcesStr());
-
-    // Add "starting resource" setting...
-    addSetting(
-        pStartingResourcesSelector_,
+    const MachGuiStartupData& data = *pStartupScreens_->startupData();
+    pFogOfWarSelector_ = pGrid->addSetting(IDS_MENU_FOGOFWAR, {IDS_MENU_ON, IDS_MENU_OFF}, data.fogOfWarStr());
+    pResourcesSelector_ = pGrid->addSetting(
+        IDS_MENU_RESOURCES, {IDS_MENU_HIGH, IDS_MENU_MEDIUM, IDS_MENU_LOW}, data.resourcesStr());
+    pStartingResourcesSelector_ = pGrid->addSetting(
         IDS_MENU_STARTINGRESOURCES,
-        6,
-        IDS_MENU_DEFAULT,
-        IDS_MENU_RESOURCESLEVEL1,
-        IDS_MENU_RESOURCESLEVEL2,
-        IDS_MENU_RESOURCESLEVEL3,
-        IDS_MENU_RESOURCESLEVEL4,
-        IDS_MENU_RESOURCESLEVEL5);
-    pStartingResourcesSelector_->setCurrentText(pStartupScreens_->startupData()->startingResourcesStr());
-
-    // Add "starting pos" setting...
-    addSetting(pStartingPosSelector_, IDS_MENU_STARTPOS, 2, IDS_MENU_STARTFIXED, IDS_MENU_STARTRANDOM);
-    pStartingPosSelector_->setCurrentText(pStartupScreens_->startupData()->startingPositionStr());
-
-    // Add "victory conditions" setting...
-    addSetting(
-        pVictorySelector_,
+        {
+            IDS_MENU_DEFAULT,
+            IDS_MENU_RESOURCESLEVEL1,
+            IDS_MENU_RESOURCESLEVEL2,
+            IDS_MENU_RESOURCESLEVEL3,
+            IDS_MENU_RESOURCESLEVEL4,
+            IDS_MENU_RESOURCESLEVEL5,
+        },
+        data.startingResourcesStr());
+    pStartingPosSelector_ = pGrid->addSetting(
+        IDS_MENU_STARTPOS, {IDS_MENU_STARTFIXED, IDS_MENU_STARTRANDOM}, data.startingPositionStr());
+    pVictorySelector_ = pGrid->addSetting(
         IDS_MENU_VICTORYCONDITION,
-        12,
-        IDS_MENU_DEFAULT,
-        IDS_MENU_VICTORYTANNIHILATION,
-        IDS_MENU_VICTORYDESTROYPOD,
-        IDS_MENU_VICTORYTIMED5,
-        IDS_MENU_VICTORYTIMED10,
-        IDS_MENU_VICTORYTIMED15,
-        IDS_MENU_VICTORYTIMED30,
-        IDS_MENU_VICTORYTIMED45,
-        IDS_MENU_VICTORYTIMED60,
-        IDS_MENU_VICTORYTIMED90,
-        IDS_MENU_VICTORYTIMED120,
-        IDS_MENU_VICTORYTIMED180);
-    pVictorySelector_->setCurrentText(pStartupScreens_->startupData()->victoryConditionStr());
-
-    // Add "tech level" setting...
-    addSetting(
-        pTechLevelSelector_,
+        {
+            IDS_MENU_DEFAULT,
+            IDS_MENU_VICTORYTANNIHILATION,
+            IDS_MENU_VICTORYDESTROYPOD,
+            IDS_MENU_VICTORYTIMED5,
+            IDS_MENU_VICTORYTIMED10,
+            IDS_MENU_VICTORYTIMED15,
+            IDS_MENU_VICTORYTIMED30,
+            IDS_MENU_VICTORYTIMED45,
+            IDS_MENU_VICTORYTIMED60,
+            IDS_MENU_VICTORYTIMED90,
+            IDS_MENU_VICTORYTIMED120,
+            IDS_MENU_VICTORYTIMED180,
+        },
+        data.victoryConditionStr());
+    pTechLevelSelector_ = pGrid->addSetting(
         IDS_MENU_STARTINGTECHLEVEL,
-        4,
-        IDS_MENU_DEFAULT,
-        IDS_MENU_TECHLEVELLOW,
-        IDS_MENU_TECHLEVELMED,
-        IDS_MENU_TECHLEVELHIGH);
-    pTechLevelSelector_->setCurrentText(pStartupScreens_->startupData()->techLevelStr());
+        {
+            IDS_MENU_DEFAULT,
+            IDS_MENU_TECHLEVELLOW,
+            IDS_MENU_TECHLEVELMED,
+            IDS_MENU_TECHLEVELHIGH,
+        },
+        data.techLevelStr());
+    pSuperWeaponsSelector_ = pGrid->addSetting(
+        IDS_MENU_SUPERWEAPONS, {IDS_MENU_ON, IDS_MENU_OFF}, data.superWeaponsStr());
+    pAlliancesSelector_ = pGrid->addSetting(
+        IDS_MENU_BROADCAST_ALLIANCE, {IDS_MENU_ON, IDS_MENU_OFF}, data.broadcastAlliancesStr());
+    pDisableFirstPersonSelector_ = pGrid->addSetting(
+        IDS_MENU_DISABLE_FIRST_PERSON, {IDS_MENU_ON, IDS_MENU_OFF}, data.disableFirstPersonStr());
 
-    // Add "super weapons" setting...
-    addSetting(pSuperWeaponsSelector_, IDS_MENU_SUPERWEAPONS, 2, IDS_MENU_ON, IDS_MENU_OFF);
-    pSuperWeaponsSelector_->setCurrentText(pStartupScreens_->startupData()->superWeaponsStr());
-
-    // Add "broadcast alliances" setting...
-    addSetting(pAlliancesSelector_, IDS_MENU_BROADCAST_ALLIANCE, 2, IDS_MENU_ON, IDS_MENU_OFF);
-    pAlliancesSelector_->setCurrentText(pStartupScreens_->startupData()->broadcastAlliancesStr());
-
-    // Add "disable first person" setting...
-    addSetting(pDisableFirstPersonSelector_, IDS_MENU_DISABLE_FIRST_PERSON, 2, IDS_MENU_ON, IDS_MENU_OFF);
-    pDisableFirstPersonSelector_->setCurrentText(pStartupScreens_->startupData()->disableFirstPersonStr());
-
-    pSettingsList_->childrenUpdated();
+    settings.setLayout(std::move(pGrid));
 }
 
-void MachGuiCtxSettings::addSetting(MachGuiDropDownListBoxCreator*& pCreator, uint labelStrId, int numStrs, ...)
-{
-    const int width = (SETTINGS_LB_MAXX - SETTINGS_LB_MINX) / 2;
-
-    va_list marker;
-
-    va_start(marker, numStrs); // Initialize variable arguments.
-
-    GuiResourceString labelStr(labelStrId);
-    GuiStrings strings;
-    MachGuiText* pText = new MachGuiText(pSettingsList_, width * Gui::uiScaleFactor(), labelStr.asString());
-    pText->setTextOffset(Gui::Coord(1, 1) * Gui::uiScaleFactor());
-
-    while (numStrs)
-    {
-        --numStrs;
-
-        int listBoxStrId = va_arg(marker, int);
-
-        GuiResourceString listBoxStr(listBoxStrId);
-        strings.push_back(listBoxStr.asString());
-    }
-
-    pCreator = new MachGuiDropDownListBoxCreator(pSettingsList_, pStartupScreens_, width * Gui::uiScaleFactor(), true);
-    pCreator->setAvailText(strings);
-
-    va_end(marker); // Reset variable arguments.
-}
-
-/* End CTXSETNG.CPP *************************************************/
+/* End CTXSETNG.CPP ***************************************************/
