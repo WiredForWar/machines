@@ -6,35 +6,36 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/MenuContext/CtxSave.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/db/DbSavedGame.hpp"
-#include "machgui/db/DbPlayer.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
+
 #include "machgui/EditBoxListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machgui/LoadSaveGameExtras.hpp"
+#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/SaveGames.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
-#include "machlog/Races.hpp"
-#include "system/PathName.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
+#include "machgui/db/DbPlayer.hpp"
+#include "machgui/db/DbSavedGame.hpp"
+#include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/TitledPanel.hpp"
+
 #include "gui/GuiPainter.hpp"
+#include "gui/Manager.hpp"
 #include "gui/ResourceString.hpp"
-#include "world4d/Manager.hpp"
-#include "world4d/Scene/SceneManager.hpp"
-#include "render/Font.hpp"
+
+#include "machlog/Races.hpp"
 #include "render/Device.hpp"
 #include "render/Display.hpp"
+#include "system/PathName.hpp"
+#include "world4d/Manager.hpp"
+#include "world4d/Scene/SceneManager.hpp"
 
 #include "spdlog/spdlog.h"
-#include "gui/Manager.hpp"
 
 #include <stdio.h>
 
@@ -158,17 +159,9 @@ private:
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SAVE_LB_MINX 98
-#define SAVE_LB_MAXX 312
-#define SAVE_LB_MINY 72
-#define SAVE_LB_MAXY 412
-#define SCROLLBAR_WIDTH 17
-
 MachGuiCtxSave::MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sh", pStartupScreens)
 {
-    const auto& topLeft = getBackdropTopLeft();
-
     // Standard buttons...
     pOkBtn_ = new MachGuiMenuButton(
         pStartupScreens,
@@ -192,42 +185,13 @@ MachGuiCtxSave::MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
     pOkBtn_->defaultControl(true);
 
-    // Display save list box heading
-    GuiResourceString saveHeading(IDS_MENULB_SAVEGAME);
-    const Ren::Font& font = MachGui::Menu::font();
-    MachGuiMenuText* pSaveText = new MachGuiMenuText(
+    using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
+    pSaveGameList_ = MachGui::Menu::addTitledSelectionList(
         pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * SAVE_LB_MINX,
-            MachGui::menuScaleFactor() * SAVE_LB_MINY,
-            MachGui::menuScaleFactor() * SAVE_LB_MAXX,
-            MachGui::menuScaleFactor() * SAVE_LB_MINY + font.height() + MachGui::menuScaleFactor() * 2),
+        Gui::Box(98, 72, 312, 412),
         IDS_MENULB_SAVEGAME,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Create save game list box
-    pSaveGameList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * SAVE_LB_MINX,
-            pSaveText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * (SAVE_LB_MAXX - SCROLLBAR_WIDTH),
-            MachGui::menuScaleFactor() * SAVE_LB_MAXY),
-        MachGui::menuScaleFactor() * 1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1 * MachGui::menuScaleFactor());
-
-    const int barHeight = MachGui::menuScaleFactor() * (SAVE_LB_MAXY - SAVE_LB_MINY)
-        - (pSaveText->absoluteBoundary().maxCorner().y() - pSaveText->absoluteBoundary().minCorner().y());
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(
-            MachGui::menuScaleFactor() * (SAVE_LB_MAXX - SCROLLBAR_WIDTH),
-            pSaveText->absoluteBoundary().maxCorner().y() - topLeft.first),
-        barHeight,
-        pSaveGameList_);
+        { .scrollBar = ScrollBar::BESIDE_LIST,
+          .scrollIncrement = static_cast<std::size_t>(MachGui::menuScaleFactor()) });
 
     updateSaveGameList();
 
@@ -266,7 +230,7 @@ void MachGuiCtxSave::updateSaveGameList()
     pSaveGameList_->deleteAllItems();
 
     // Create special [new save game] entry in list box.
-    const int itemWidth = (SAVE_LB_MAXX - SAVE_LB_MINX - SCROLLBAR_WIDTH) * MachGui::menuScaleFactor();
+    const int itemWidth = pSaveGameList_->width();
     GuiResourceString newSaveGameStr(IDS_MENU_NEWSAVEGAME);
     pNewSaveGameName_ = new MachGuiEditBoxListBoxItem(
         pStartupScreens_,
