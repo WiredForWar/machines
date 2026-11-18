@@ -41,104 +41,6 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-class MachGuiSaveGameListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiSaveGameListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbSavedGame& savedGame,
-        MachGuiCtxSave* pSaveCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, displayText(savedGame))
-        , savedGame_(savedGame)
-        , pSaveCtx_(pSaveCtx)
-    {
-        disabled_ = false;
-
-        if (savedGame.hasPlayer() && MachGuiDatabase::instance().hasCurrentPlayer())
-        {
-            MachGuiDbPlayer* pPlayer1 = &savedGame.player();
-            MachGuiDbPlayer* pPlayer2 = &MachGuiDatabase::instance().currentPlayer();
-
-            if (pPlayer1 != pPlayer2)
-            {
-                disabled_ = true;
-            }
-        }
-    }
-
-    ~MachGuiSaveGameListBoxItem() override { }
-
-    static std::string displayText(MachGuiDbSavedGame& savedGame)
-    {
-        std::string retVal;
-        retVal = savedGame.userFileName();
-
-        if (savedGame.hasPlayer())
-        {
-            MachGuiDbPlayer& player = savedGame.player();
-            retVal += " (";
-            retVal += player.name();
-            retVal += ")";
-        }
-        return retVal;
-    }
-
-    void CLASS_INVARIANT;
-
-protected:
-    void doHandleMouseEnterEvent(const GuiMouseEvent& rel) override
-    {
-        if (! disabled_)
-        {
-            MachGuiSingleSelectionListBoxItem::doHandleMouseEnterEvent(rel);
-        }
-    }
-
-    void doHandleMouseExitEvent(const GuiMouseEvent& rel) override
-    {
-        if (! disabled_)
-        {
-            MachGuiSingleSelectionListBoxItem::doHandleMouseExitEvent(rel);
-        }
-    }
-
-    void doHandleMouseClickEvent(const GuiMouseEvent& rel) override
-    {
-        if (! disabled_)
-        {
-            MachGuiSingleSelectionListBoxItem::doHandleMouseClickEvent(rel);
-        }
-    }
-
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pSaveCtx_->selectedSaveGame(&savedGame_);
-    }
-
-    void unselect() override
-    {
-        MachGuiSingleSelectionListBoxItem::unselect();
-
-        pSaveCtx_->clearSelectedSaveGame();
-    }
-
-private:
-    MachGuiSaveGameListBoxItem(const MachGuiSaveGameListBoxItem&);
-    MachGuiSaveGameListBoxItem& operator=(const MachGuiSaveGameListBoxItem&);
-
-    // Data members...
-    MachGuiDbSavedGame& savedGame_;
-    MachGuiCtxSave* pSaveCtx_;
-    bool disabled_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
 class MachGuiSaveGameDeleteMessageBoxResponder : public MachGuiMessageBoxResponder
 {
 public:
@@ -245,12 +147,19 @@ void MachGuiCtxSave::updateSaveGameList()
     for (uint loop = 0; loop < numSavedGames; ++loop)
     {
         MachGuiDbSavedGame& savedGame = MachGuiDatabase::instance().savedGame(loop);
-        new MachGuiSaveGameListBoxItem(
-            pStartupScreens_,
-            pSaveGameList_,
-            itemWidth,
-            savedGame,
-            this);
+        std::string label = savedGame.userFileName();
+        if (savedGame.hasPlayer())
+            label += " (" + savedGame.player().name() + ')';
+
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(pStartupScreens_, pSaveGameList_, itemWidth, label);
+        pItem->setEnabled(
+            !savedGame.hasPlayer() || !MachGuiDatabase::instance().hasCurrentPlayer()
+            || &savedGame.player() == &MachGuiDatabase::instance().currentPlayer());
+        pItem->setSelectedCallback([this, &savedGame] {
+            pSelectedSaveGame_ = &savedGame;
+            pDeleteBtn_->setEnabled(true);
+        });
+        pItem->setUnselectedCallback([this] { clearSelectedSaveGame(); });
     }
 
     // Get list to redraw.
@@ -338,12 +247,6 @@ void MachGuiCtxSave::buttonEvent(MachGui::ButtonEvent be)
                 new MachGuiSaveGameDeleteMessageBoxResponder(this));
         }
     }
-}
-
-void MachGuiCtxSave::selectedSaveGame(MachGuiDbSavedGame* pSavedGame)
-{
-    pSelectedSaveGame_ = pSavedGame;
-    pDeleteBtn_->setEnabled(true);
 }
 
 void MachGuiCtxSave::clearSelectedSaveGame()
