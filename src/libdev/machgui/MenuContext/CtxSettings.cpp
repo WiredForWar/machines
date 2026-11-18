@@ -21,23 +21,19 @@
 #include "machgui/internal/strings.hpp"
 #include "machgui/menus_helper.hpp"
 #include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
 #include "machgui/ui/ScrollableText.hpp"
 #include "machgui/ui/SettingsLayout.hpp"
+#include "machgui/ui/TitledPanel.hpp"
 #include "machgui/ui/VerticalScrollBar.hpp"
 
 #include "machlog/Messaging/Network.hpp"
 
 #include "gui/Container.hpp"
-#include "gui/Font.hpp"
-#include "gui/GuiPainter.hpp"
 #include "gui/Manager.hpp"
-#include "gui/ScrollButton.hpp"
+#include "gui/ResolvedUiString.hpp"
 
 #include "network/Network.hpp"
 #include "network/Session.hpp"
-#include "render/Font.hpp"
 
 #include <memory>
 
@@ -153,24 +149,9 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////
-#define LB_MINX 61
-#define LB_MAXX 266
-#define MAPSIZE_LB_MINY 15
-#define MAPSIZE_LB_MAXY 84
-#define TERRAINTYPE_LB_MINY 127
-#define TERRAINTYPE_LB_MAXY 280
-#define SCENARIO_LB_MINY 305
-#define SCENARIO_LB_MAXY 457
-#define SETTINGS_LB_MINY 19
-#define SETTINGS_LB_MAXY 205
-#define SETTINGS_LB_MINX 369
-#define SETTINGS_LB_MAXX 601
-
 MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sp", pStartupScreens)
 {
-    const auto& topLeft = getBackdropTopLeft();
-
     // Regular menu buttons...
     MachGuiMenuButton* pOKBtn = new MachGuiMenuButton(
         pStartupScreens,
@@ -204,101 +185,11 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
         96 * MachGui::menuScaleFactor(),
         pScenarioDesc_);
 
-    // Display mapsize list box heading
-    const Ren::Font& font = MachGui::Menu::font();
-    MachGuiMenuText* pMapSizeText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LB_MINX,
-            MachGui::menuScaleFactor() * MAPSIZE_LB_MINY,
-            MachGui::menuScaleFactor() * LB_MAXX,
-            MachGui::menuScaleFactor() * MAPSIZE_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_MAPSIZE,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Display planet list box heading
-    MachGuiMenuText* pTerrainText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LB_MINX,
-            MachGui::menuScaleFactor() * TERRAINTYPE_LB_MINY,
-            MachGui::menuScaleFactor() * LB_MAXX,
-            MachGui::menuScaleFactor() * TERRAINTYPE_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_TERRAINTYPE,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Display scenario list box heading
-    MachGuiMenuText* pScenarioText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LB_MINX,
-            MachGui::menuScaleFactor() * SCENARIO_LB_MINY,
-            MachGui::menuScaleFactor() * LB_MAXX,
-            MachGui::menuScaleFactor() * SCENARIO_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_SCENARIO,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Display settings list box heading
-    MachGuiMenuText* pSettingsText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * SETTINGS_LB_MINX,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MINY,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MAXX,
-            MachGui::menuScaleFactor() * SETTINGS_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_SETTINGS,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Create system list box
-    pMapSizeList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LB_MINX,
-            pMapSizeText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * LB_MAXX,
-            MachGui::menuScaleFactor() * MAPSIZE_LB_MAXY),
-        1000 * MachGui::menuScaleFactor(),
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-    // Create planet list box
-    pTerrainTypeList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LB_MINX,
-            pTerrainText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * LB_MAXX,
-            MachGui::menuScaleFactor() * TERRAINTYPE_LB_MAXY),
-        1000 * MachGui::menuScaleFactor(),
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-    // Create scenario list box
-    pScenarioList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * LB_MINX,
-            pScenarioText->absoluteBoundary().maxCorner().y() - topLeft.first,
-            MachGui::menuScaleFactor() * LB_MAXX,
-            MachGui::menuScaleFactor() * SCENARIO_LB_MAXY),
-        1000 * MachGui::menuScaleFactor(),
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-
-    const int scale = MachGui::menuScaleFactor();
-    GuiContainer* pSettings = new GuiContainer(
-        pStartupScreens,
-        Gui::Box(
-            SETTINGS_LB_MINX * scale,
-            pSettingsText->relativeBoundary().maxCorner().y(),
-            SETTINGS_LB_MAXX * scale,
-            SETTINGS_LB_MAXY * scale));
+    using MachGui::Menu::addTitledSelectionList;
+    pMapSizeList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 15, 266, 84), IDS_MENULB_MAPSIZE);
+    pTerrainTypeList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 127, 266, 280), IDS_MENULB_TERRAINTYPE);
+    pScenarioList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 305, 266, 457), IDS_MENULB_SCENARIO);
+    auto* pSettings = MachGui::Menu::addTitledPanel(pStartupScreens, Gui::Box(369, 19, 601, 205), IDS_MENULB_SETTINGS);
 
     updateMapSizeList();
     initSettings(*pSettings);
@@ -346,7 +237,7 @@ void MachGuiCtxSettings::updateMapSizeList()
         MachGuiMPMapSizeListBoxItem* pItem = new MachGuiMPMapSizeListBoxItem(
             pStartupScreens_,
             pMapSizeList_,
-            MachGui::menuScaleFactor() * (LB_MAXX - LB_MINX),
+            pMapSizeList_->width(),
             system,
             this);
         // Select first item in list or previously selected item
@@ -383,7 +274,7 @@ void MachGuiCtxSettings::updateTerrainTypeList(MachGuiDbSystem& system)
         MachGuiMPTerrainTypeListBoxItem* pItem = new MachGuiMPTerrainTypeListBoxItem(
             pStartupScreens_,
             pTerrainTypeList_,
-            MachGui::menuScaleFactor() * (LB_MAXX - LB_MINX),
+            pTerrainTypeList_->width(),
             planet,
             this);
         // Select first item in list or previously selected item
@@ -420,7 +311,7 @@ void MachGuiCtxSettings::updateScenarioList(MachGuiDbPlanet& planet)
         MachGuiMPScenarioListBoxItem* pItem = new MachGuiMPScenarioListBoxItem(
             pStartupScreens_,
             pScenarioList_,
-            MachGui::menuScaleFactor() * (LB_MAXX - LB_MINX),
+            pScenarioList_->width(),
             scenario,
             this);
         // Select first item in list or previously selected item
