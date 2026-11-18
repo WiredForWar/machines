@@ -22,6 +22,7 @@
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
+#include "machgui/ui/TitledPanel.hpp"
 
 #include "gui/Container.hpp"
 #include "gui/Font.hpp"
@@ -121,14 +122,9 @@ MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sm", pStartupScreens)
     , pSelectedPlayer_(nullptr)
 {
-    const int PLAYERS_LB_MINX = 84 * MachGui::menuScaleFactor();
-    const int PLAYERS_LB_MINY = 93 * MachGui::menuScaleFactor();
-    const int PLAYERS_LB_MAXX = 237 * MachGui::menuScaleFactor();
-    const int PLAYERS_LB_MAXY = 378 * MachGui::menuScaleFactor();
     const int CURRENTSTATUS_MINX = 378 * MachGui::menuScaleFactor();
     const int CURRENTSTATUS_MINY = 225 * MachGui::menuScaleFactor();
     const int CURRENTSTATUS_MAXX = 532 * MachGui::menuScaleFactor();
-    const int CURRENTSTATUS_MAXY = 376 * MachGui::menuScaleFactor();
 
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
         pStartupScreens,
@@ -158,24 +154,9 @@ MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
     pOkBtn->defaultControl(true);
 
-    // Display list box heading
-    GuiResourceString players(IDS_MENULB_PLAYERS);
-    const Ren::Font& font = MachGui::Menu::font();
-    MachGuiMenuText* pPlayersText = new MachGuiMenuText(
-        pStartupScreens,
-        Gui::Box(
-            PLAYERS_LB_MINX,
-            PLAYERS_LB_MINY,
-            PLAYERS_LB_MAXX,
-            PLAYERS_LB_MINY + font.height() + 2 * MachGui::menuScaleFactor()),
-        IDS_MENULB_PLAYERS,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
     // Display current status heading
-    GuiResourceString status(IDS_MENU_PLAYERSTATUS);
-    MachGuiMenuText* pCurrentStatusHeading = new MachGuiMenuText(
+    const auto& font = MachGui::Menu::font();
+    new MachGuiMenuText(
         pStartupScreens,
         Gui::Box(
             CURRENTSTATUS_MINX,
@@ -187,17 +168,8 @@ MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
         MachGui::Menu::menuLightTextOptions(),
         Gui::AlignLeft);
 
-    // Create players list box
-    pPlayersList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            PLAYERS_LB_MINX,
-            pPlayersText->absoluteBoundary().maxCorner().y() - getBackdropTopLeft().first,
-            PLAYERS_LB_MAXX,
-            PLAYERS_LB_MAXY),
-        1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
+    pPlayersList_ = MachGui::Menu::addTitledSelectionList(
+        pStartupScreens, Gui::Box(84, 93, 237, 378), IDS_MENULB_PLAYERS);
     updatePlayersList();
 
     TEST_INVARIANT;
@@ -231,21 +203,13 @@ void MachGuiCtxCampaign::update()
 
 void MachGuiCtxCampaign::updatePlayersList()
 {
-    const int PLAYERS_LB_MINX = 84 * MachGui::menuScaleFactor();
-    const int PLAYERS_LB_MINY = 93 * MachGui::menuScaleFactor();
-    const int PLAYERS_LB_MAXX = 237 * MachGui::menuScaleFactor();
-    const int PLAYERS_LB_MAXY = 378 * MachGui::menuScaleFactor();
-
     pPlayersList_->deleteAllItems();
     pSelectedPlayer_ = nullptr;
 
     // Create special [new player name] entry in list box.
     ResolvedUiString newPlayerNameStr(IDS_MENU_NEWPLAYERNAME);
     pNewPlayerName_ = new MachGuiEditBoxListBoxItem(
-        pStartupScreens_,
-        pPlayersList_,
-        PLAYERS_LB_MAXX - PLAYERS_LB_MINX,
-        newPlayerNameStr);
+        pStartupScreens_, pPlayersList_, pPlayersList_->width(), newPlayerNameStr);
     pNewPlayerName_->maxChars(MAX_PLAYERNAME_LEN);
 
     // Add previously created players into list box.
@@ -254,8 +218,7 @@ void MachGuiCtxCampaign::updatePlayersList()
     for (uint loop = 0; loop < numPlayers; ++loop)
     {
         MachGuiDbPlayer& player = MachGuiDatabase::instance().player(loop);
-        new 
-            MachGuiPlayerListBoxItem(pStartupScreens_, pPlayersList_, PLAYERS_LB_MAXX - PLAYERS_LB_MINX, player, this);
+        new MachGuiPlayerListBoxItem(pStartupScreens_, pPlayersList_, pPlayersList_->width(), player, this);
     }
 
     // Get list to redraw.
