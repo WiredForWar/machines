@@ -25,10 +25,9 @@ class MachGuiGeneralStatistics
 // Canonical form revoked
 {
 public:
-    MachGuiGeneralStatistics(GuiDisplayable* pParent, Gui::Coord topLeft, uint titleString, MachPhys::Race race);
+    MachGuiGeneralStatistics(GuiDisplayable* pParent, uint titleString, MachPhys::Race race);
     MachGuiGeneralStatistics(
         GuiDisplayable* pParent,
-        Gui::Coord topLeft,
         uint titleString,
         MachPhys::Race race,
         const std::string& player);

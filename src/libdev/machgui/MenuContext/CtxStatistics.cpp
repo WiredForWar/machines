@@ -6,38 +6,38 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/MenuContext/CtxStatistics.hpp"
-#include "render/Font.hpp"
-#include "system/PathName.hpp"
-#include "device/Time.hpp"
 
-#include "render/Font.hpp"
-#include "render/Device.hpp"
-#include "render/Display.hpp"
-#include "ani/AniSmacker.hpp"
-#include "ani/AniSmackerRegular.hpp"
-#include "gui/gui.hpp"
-#include "gui/Font.hpp"
-#include "gui/ResourceString.hpp"
-#include "machphys/machphys.hpp"
-#include "machlog/Score.hpp"
-#include "machlog/Races.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/GeneralStatistics.hpp"
 #include "machgui/StartupData.hpp"
-#include "machgui/internal/strings.hpp"
+#include "machgui/StartupScreens.hpp"
 #include "machgui/Statistics.hpp"
 #include "machgui/StatisticsDisplay.hpp"
-#include "machgui/GeneralStatistics.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/gui.hpp"
-#include "machgui/internal/SoundManager.hpp"
 #include "machgui/internal/PlayerNameList.hpp"
 #include "machgui/internal/PlayerScore.hpp"
+#include "machgui/internal/SoundManager.hpp"
+#include "machgui/internal/strings.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/MenuStyle.hpp"
+#include "machgui/ui/MenuText.hpp"
 
-#include <string.h>
+#include "gui/Container.hpp"
+#include "gui/Font.hpp"
+#include "gui/Layout.hpp"
+#include "gui/ResourceString.hpp"
+
+#include "ani/AniSmacker.hpp"
+#include "ani/AniSmackerRegular.hpp"
+#include "device/Time.hpp"
+#include "machlog/Races.hpp"
+#include "machlog/Score.hpp"
+#include "machphys/machphys.hpp"
+#include "render/Font.hpp"
+#include "system/PathName.hpp"
+
+#include <memory>
 
 MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sq", pStartupScreens, LoadAnimations::No)
@@ -243,248 +243,164 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
             }
         }
     }
-    //
+    const auto scale = MachGui::menuScaleFactor();
+    constexpr int firstRowY = 50;
+    auto* pTable = new GuiContainer(pStartupScreens, Gui::Box(196, firstRowY, 577, 399) * scale);
+    auto pGrid = std::make_unique<GuiGridLayout>();
+
+    // A tile spans its interior and both borders. Its neighbors use the same
+    // border column, so their outlines overlap by one scaled pixel.
+    constexpr std::size_t tileColumns = 5;
+    for (std::size_t column = 0; column <= tileColumns * 2; ++column)
+        pGrid->setColumnMinimumWidth(column, (column % 2 == 0 ? 1 : 75) * scale);
+
+    pGrid->setRowMinimumHeight(1, 14 * scale);
+    pGrid->setRowMinimumHeight(3, 23 * scale);
+    pGrid->setRowMinimumHeight(5, 4 * scale);
+
+    const auto placeTile = [&](GuiDisplayable* pTile, std::size_t row, std::size_t column) {
+        pGrid->add(pTile, row * 2, column * 2, 1, 3);
+    };
+    const auto addStatistic = [&](std::size_t row, std::size_t column, const auto&... args) {
+        auto* pTile = new MachGuiGeneralStatistics(pTable, args...);
+        placeTile(pTile, row, column);
+        statistics_.push_back(pTile);
+        return pTile;
+    };
+
     // General statistics
-    //
-    // Machine kills
-    const int FirstRowY = 50;
-    int RowY = FirstRowY;
-    int TableContentX = 196;
-    MachGuiGeneralStatistics* machineKills = new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor(),
-        IDS_MENU_MACHINEKILLS,
-        MachPhys::N_RACES);
-    uint width1 = machineKills->width() - 1 * MachGui::menuScaleFactor();
-    statistics_.push_back(machineKills);
-    statistics_[0]->setStatistics(
+    addStatistic(0, 0, IDS_MENU_MACHINEKILLS, MachPhys::N_RACES)->setStatistics(
         redScore.otherMachinesDestroyed(),
         blueScore.otherMachinesDestroyed(),
         greenScore.otherMachinesDestroyed(),
         yellowScore.otherMachinesDestroyed());
     // Construction Kills
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 1, 0),
-        IDS_MENU_CONSTRUCTKILLS,
-        MachPhys::N_RACES));
-    statistics_[1]->setStatistics(
+    addStatistic(0, 1, IDS_MENU_CONSTRUCTKILLS, MachPhys::N_RACES)->setStatistics(
         redScore.otherConstructionsDestroyed(),
         blueScore.otherConstructionsDestroyed(),
         greenScore.otherConstructionsDestroyed(),
         yellowScore.otherConstructionsDestroyed());
     // Machine Losses
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 2, 0),
-        IDS_MENU_MACHINELOSSES,
-        MachPhys::N_RACES));
-    statistics_[2]->setStatistics(
+    addStatistic(0, 2, IDS_MENU_MACHINELOSSES, MachPhys::N_RACES)->setStatistics(
         redScore.myMachinesDestroyed(),
         blueScore.myMachinesDestroyed(),
         greenScore.myMachinesDestroyed(),
         yellowScore.myMachinesDestroyed());
     // Construction Losses
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 3, 0),
-        IDS_MENU_CONSTRUCTLOSSES,
-        MachPhys::N_RACES));
-    statistics_[3]->setStatistics(
+    addStatistic(0, 3, IDS_MENU_CONSTRUCTLOSSES, MachPhys::N_RACES)->setStatistics(
         redScore.myConstructionsDestroyed(),
         blueScore.myConstructionsDestroyed(),
         greenScore.myConstructionsDestroyed(),
         yellowScore.myConstructionsDestroyed());
-    //
-    // Building and Research
-    //
-    // BMU's Mined
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 4, 0),
-        IDS_MENU_BMUSMINED,
-        MachPhys::N_RACES));
-    statistics_[4]
-        ->setStatistics(redScore.BMUsMined(), blueScore.BMUsMined(), greenScore.BMUsMined(), yellowScore.BMUsMined());
-    // Machines Built
-    RowY = 141; // was 50, +91
+    // BMUs Mined
+    addStatistic(0, 4, IDS_MENU_BMUSMINED, MachPhys::N_RACES)->setStatistics(
+        redScore.BMUsMined(), blueScore.BMUsMined(), greenScore.BMUsMined(), yellowScore.BMUsMined());
 
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor(),
-        IDS_MENU_MACHINESBUILT,
-        MachPhys::N_RACES));
-    statistics_[5]->setStatistics(
+    // Building and Research
+    // Machines Built
+    addStatistic(1, 0, IDS_MENU_MACHINESBUILT, MachPhys::N_RACES)->setStatistics(
         redScore.machinesBuilt(),
         blueScore.machinesBuilt(),
         greenScore.machinesBuilt(),
         yellowScore.machinesBuilt());
     // Military Machines Built
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 1, 0),
-        IDS_MENU_MLTMACHINESBUILT,
-        MachPhys::N_RACES));
-    statistics_[6]->setStatistics(
+    addStatistic(1, 1, IDS_MENU_MLTMACHINESBUILT, MachPhys::N_RACES)->setStatistics(
         redScore.militaryMachinesBuilt(),
         blueScore.militaryMachinesBuilt(),
         greenScore.militaryMachinesBuilt(),
         yellowScore.militaryMachinesBuilt());
     // Constructions Built
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 2, 0),
-        IDS_MENU_CONSTRUCTSBUILT,
-        MachPhys::N_RACES));
-    statistics_[7]->setStatistics(
+    addStatistic(1, 2, IDS_MENU_CONSTRUCTSBUILT, MachPhys::N_RACES)->setStatistics(
         redScore.constructionsBuilt(),
         blueScore.constructionsBuilt(),
         greenScore.constructionsBuilt(),
         yellowScore.constructionsBuilt());
     // Items Researched
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 3, 0),
-        IDS_MENU_ITEMSRESEARCHED,
-        MachPhys::N_RACES));
-    statistics_[8]->setStatistics(
+    addStatistic(1, 3, IDS_MENU_ITEMSRESEARCHED, MachPhys::N_RACES)->setStatistics(
         redScore.itemsResearched(),
         blueScore.itemsResearched(),
         greenScore.itemsResearched(),
         yellowScore.itemsResearched());
-    // Researce points
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 4, 0),
-        IDS_MENU_RESEARCHPOINTS,
-        MachPhys::N_RACES));
-    statistics_[9]->setStatistics(
+    // Research Points
+    addStatistic(1, 4, IDS_MENU_RESEARCHPOINTS, MachPhys::N_RACES)->setStatistics(
         redScore.totalResearchCost(),
         blueScore.totalResearchCost(),
         greenScore.totalResearchCost(),
         yellowScore.totalResearchCost());
     //
     // Kills
-    RowY = 241;
     //
     // Player name list
     MachGuiPlayerNameList* names1 = new MachGuiPlayerNameList(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor(),
+        pTable,
+        Gui::Coord{},
         MachGui::Menu::smallFontLight(),
         IDS_MENU_STSTPLAYER);
     names1->names(redName, blueName, greenName, yellowName);
+    placeTile(names1, 2, 0);
     // Destroyed Machines belonging to player 1
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 1, 0),
-        IDS_MENU_DESTROYEDMACH,
-        MachPhys::RED,
-        redName));
-    statistics_[10]->setStatistics(
+    addStatistic(2, 1, IDS_MENU_DESTROYEDMACH, MachPhys::RED, redName)->setStatistics(
         redScore.raceMachinesDestroyed(MachPhys::RED),
         blueScore.raceMachinesDestroyed(MachPhys::RED),
         greenScore.raceMachinesDestroyed(MachPhys::RED),
         yellowScore.raceMachinesDestroyed(MachPhys::RED));
     // Destroyed Machines belonging to player 2
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 2, 0),
-        IDS_MENU_DESTROYEDMACH,
-        MachPhys::BLUE,
-        blueName));
-    statistics_[11]->setStatistics(
+    addStatistic(2, 2, IDS_MENU_DESTROYEDMACH, MachPhys::BLUE, blueName)->setStatistics(
         redScore.raceMachinesDestroyed(MachPhys::BLUE),
         blueScore.raceMachinesDestroyed(MachPhys::BLUE),
         greenScore.raceMachinesDestroyed(MachPhys::BLUE),
         yellowScore.raceMachinesDestroyed(MachPhys::BLUE));
     // Destroyed Machines belonging to player 3
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 3, 0),
-        IDS_MENU_DESTROYEDMACH,
-        MachPhys::GREEN,
-        greenName));
-    statistics_[12]->setStatistics(
+    addStatistic(2, 3, IDS_MENU_DESTROYEDMACH, MachPhys::GREEN, greenName)->setStatistics(
         redScore.raceMachinesDestroyed(MachPhys::GREEN),
         blueScore.raceMachinesDestroyed(MachPhys::GREEN),
         greenScore.raceMachinesDestroyed(MachPhys::GREEN),
         yellowScore.raceMachinesDestroyed(MachPhys::GREEN));
     // Destroyed Machines belonging to player 4
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 4, 0),
-        IDS_MENU_DESTROYEDMACH,
-        MachPhys::YELLOW,
-        yellowName));
-    statistics_[13]->setStatistics(
+    addStatistic(2, 4, IDS_MENU_DESTROYEDMACH, MachPhys::YELLOW, yellowName)->setStatistics(
         redScore.raceMachinesDestroyed(MachPhys::YELLOW),
         blueScore.raceMachinesDestroyed(MachPhys::YELLOW),
         greenScore.raceMachinesDestroyed(MachPhys::YELLOW),
         yellowScore.raceMachinesDestroyed(MachPhys::YELLOW));
     // Player name list
-    RowY = 322;
     MachGuiPlayerNameList* names2 = new MachGuiPlayerNameList(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor(),
+        pTable,
+        Gui::Coord{},
         MachGui::Menu::smallFontLight(),
         IDS_MENU_STSTPLAYER);
     names2->names(redName, blueName, greenName, yellowName);
+    placeTile(names2, 3, 0);
     // Destroyed constructions belonging to player 1
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 1, 0),
-        IDS_MENU_DESTROYEDCONST,
-        MachPhys::RED,
-        redName));
-    statistics_[14]->setStatistics(
+    addStatistic(3, 1, IDS_MENU_DESTROYEDCONST, MachPhys::RED, redName)->setStatistics(
         redScore.raceConstructionsDestroyed(MachPhys::RED),
         blueScore.raceConstructionsDestroyed(MachPhys::RED),
         greenScore.raceConstructionsDestroyed(MachPhys::RED),
         yellowScore.raceConstructionsDestroyed(MachPhys::RED));
     // Destroyed constructions belonging to player 2
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 2, 0),
-        IDS_MENU_DESTROYEDCONST,
-        MachPhys::BLUE,
-        blueName));
-    statistics_[15]->setStatistics(
+    addStatistic(3, 2, IDS_MENU_DESTROYEDCONST, MachPhys::BLUE, blueName)->setStatistics(
         redScore.raceConstructionsDestroyed(MachPhys::BLUE),
         blueScore.raceConstructionsDestroyed(MachPhys::BLUE),
         greenScore.raceConstructionsDestroyed(MachPhys::BLUE),
         yellowScore.raceConstructionsDestroyed(MachPhys::BLUE));
     // Destroyed constructions belonging to player 3
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 3, 0),
-        IDS_MENU_DESTROYEDCONST,
-        MachPhys::GREEN,
-        greenName));
-    statistics_[16]->setStatistics(
+    addStatistic(3, 3, IDS_MENU_DESTROYEDCONST, MachPhys::GREEN, greenName)->setStatistics(
         redScore.raceConstructionsDestroyed(MachPhys::GREEN),
         blueScore.raceConstructionsDestroyed(MachPhys::GREEN),
         greenScore.raceConstructionsDestroyed(MachPhys::GREEN),
         yellowScore.raceConstructionsDestroyed(MachPhys::GREEN));
     // Destroyed constructions belonging to player 4
-    statistics_.push_back(new MachGuiGeneralStatistics(
-        pStartupScreens,
-        Gui::Coord(TableContentX, RowY) * MachGui::menuScaleFactor() + Gui::Coord(width1 * 4, 0),
-        IDS_MENU_DESTROYEDCONST,
-        MachPhys::YELLOW,
-        yellowName));
-    statistics_[17]->setStatistics(
+    addStatistic(3, 4, IDS_MENU_DESTROYEDCONST, MachPhys::YELLOW, yellowName)->setStatistics(
         redScore.raceConstructionsDestroyed(MachPhys::YELLOW),
         blueScore.raceConstructionsDestroyed(MachPhys::YELLOW),
         greenScore.raceConstructionsDestroyed(MachPhys::YELLOW),
         yellowScore.raceConstructionsDestroyed(MachPhys::YELLOW));
-    //
+    pTable->setLayout(std::move(pGrid));
+
     // Overall Scores
-    //
-    MachGuiPlayerScore* names3 = new MachGuiPlayerScore(pStartupScreens, Gui::Coord(53, FirstRowY) * MachGui::menuScaleFactor());
+    MachGuiPlayerScore* names3 = new MachGuiPlayerScore(pStartupScreens, Gui::Coord(53, firstRowY) * scale);
     names3->names(redName, blueName, greenName, yellowName);
     statistics_.push_back(names3);
-    statistics_[18]->setStatistics(
+    names3->setStatistics(
         redScore.grossScore(),
         blueScore.grossScore(),
         greenScore.grossScore(),

@@ -6,27 +6,24 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/GeneralStatistics.hpp"
-#include "gui/Displayable.hpp"
+
+#include "machgui/gui.hpp"
+#include "machgui/ui/MenuStyle.hpp"
+#include "machgui/ui/MenuText.hpp"
+
 #include "gui/Font.hpp"
 #include "gui/GuiPainter.hpp"
-#include "machgui/gui.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/ui/MenuStyle.hpp"
 
 constexpr int GS_BOX_WIDTH = 77;
 
-MachGuiGeneralStatistics::MachGuiGeneralStatistics(
-    GuiDisplayable* pParent,
-    Gui::Coord topLeft,
-    uint titleString,
-    MachPhys::Race race)
-    : GuiDisplayable(pParent, Gui::Boundary(topLeft, Gui::Size(GS_BOX_WIDTH, 77) * MachGui::menuScaleFactor()))
-    , statDisplay_(pParent, topLeft + Gui::Coord(1, 35) * MachGui::menuScaleFactor(), race)
+MachGuiGeneralStatistics::MachGuiGeneralStatistics(GuiDisplayable* pParent, uint titleString, MachPhys::Race race)
+    : GuiDisplayable(pParent, Gui::Box(Gui::Coord{}, Gui::Size(GS_BOX_WIDTH, 77) * MachGui::menuScaleFactor()))
+    , statDisplay_(this, Gui::Coord(1, 35) * MachGui::menuScaleFactor(), race)
 {
     // Create title text
     new MachGuiMenuText(
-        pParent,
-        Gui::Box(topLeft, Gui::Size(GS_BOX_WIDTH, 35) * MachGui::menuScaleFactor()),
+        this,
+        Gui::Box(Gui::Coord{}, Gui::Size(GS_BOX_WIDTH, 35) * MachGui::menuScaleFactor()),
         titleString,
         MachGui::Menu::smallFontLight(),
         Gui::AlignCenter);
@@ -36,20 +33,19 @@ MachGuiGeneralStatistics::MachGuiGeneralStatistics(
 
 MachGuiGeneralStatistics::MachGuiGeneralStatistics(
     GuiDisplayable* pParent,
-    Gui::Coord topLeft,
     uint titleString,
     MachPhys::Race race,
     const std::string& player)
-    : GuiDisplayable(pParent, Gui::Boundary(topLeft, Gui::Size(GS_BOX_WIDTH, 77) * MachGui::menuScaleFactor()))
-    , statDisplay_(pParent, topLeft + Gui::Coord(1, 35) * MachGui::menuScaleFactor(), race)
+    : GuiDisplayable(pParent, Gui::Box(Gui::Coord{}, Gui::Size(GS_BOX_WIDTH, 77) * MachGui::menuScaleFactor()))
+    , statDisplay_(this, Gui::Coord(1, 35) * MachGui::menuScaleFactor(), race)
 {
     GuiBmpFont font(Gui::getFont(MachGui::Menu::smallFontWhite()));
 
     // Create title text
     new MachGuiMenuText(
-        pParent,
+        this,
         Gui::Box(
-            topLeft,
+            Gui::Coord{},
             GS_BOX_WIDTH * MachGui::menuScaleFactor(),
             33 * MachGui::menuScaleFactor() - font.height() - 2 * MachGui::menuScaleFactor()),
         titleString,
@@ -59,11 +55,9 @@ MachGuiGeneralStatistics::MachGuiGeneralStatistics(
     std::string newPlayer = truncate(player);
     // Create player name text
     new MachGuiMenuText(
-        pParent,
+        this,
         Gui::Box(
-            Gui::Coord(
-                topLeft.x(),
-                topLeft.y() + 33 * MachGui::menuScaleFactor() - font.height() - 2 * MachGui::menuScaleFactor()),
+            Gui::Coord(0, 31 * MachGui::menuScaleFactor() - font.height()),
             GS_BOX_WIDTH * MachGui::menuScaleFactor(),
             font.height() + 2 * MachGui::menuScaleFactor()),
         newPlayer,
