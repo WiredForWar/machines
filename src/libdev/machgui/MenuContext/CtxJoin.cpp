@@ -5,49 +5,42 @@
 
 //  Definitions of non-inline non-template methods and global functions
 
-#include "base/Diag.hpp"
 #include "machgui/MenuContext/CtxJoin.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/MessageBroker.hpp"
-#include "machgui/gui.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
+
 #include "machgui/EditBoxListBoxItem.hpp"
-#include "machgui/db/Database.hpp"
-#include "machgui/db/DbSystem.hpp"
-#include "machgui/db/DbPlanet.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "machlog/Messaging/Network.hpp"
+#include "machgui/MessageBroker.hpp"
+#include "machgui/Network/IPXNetworkMode.hpp"
+#include "machgui/Network/InternetNetworkMode.hpp"
+#include "machgui/Network/ModemNetworkMode.hpp"
 #include "machgui/Network/NetworkProtocolMode.hpp"
 #include "machgui/Network/SerialNetworkMode.hpp"
-#include "machgui/Network/ModemNetworkMode.hpp"
-#include "machgui/Network/InternetNetworkMode.hpp"
-#include "machgui/Network/IPXNetworkMode.hpp"
-#include "gui/ResourceString.hpp"
-#include "gui/Manager.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/db/Database.hpp"
+#include "machgui/db/DbPlanet.hpp"
+#include "machgui/db/DbScenario.hpp"
+#include "machgui/db/DbSystem.hpp"
+#include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/TitledPanel.hpp"
+
+#include "gui/Manager.hpp"
+#include "gui/ResourceString.hpp"
+
+#include "base/Diag.hpp"
+#include "machlog/Messaging/Network.hpp"
 #include "network/Network.hpp"
-#include "render/Font.hpp"
 
 #include "MachinesVersion.hpp"
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-#define JOINGAME_LB_MINX 48
-#define JOINGAME_LB_MAXX 262
-#define JOINGAME_LB_MINY 56
-#define JOINGAME_LB_MAXY 300
-#define SCROLLBAR_WIDTH 17
-
 MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sc", pStartupScreens)
 {
-    WAYNE_STREAM("JOINGAME_LB_MAXY: " << JOINGAME_LB_MAXY << std::endl);
     pJoinBtn_ = new MachGuiMenuButton(
         pStartupScreens,
         pStartupScreens,
@@ -76,39 +69,12 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
     pShowGamesBtn_->defaultControl(true);
 
-    const Ren::Font& font = MachGui::Menu::font();
-
-    // Display list box heading
-    GuiResourceString currentGames(IDS_MENULB_GAMES);
-    MachGuiMenuText* pCurrentGamesText = new MachGuiMenuText(
+    using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
+    pGamesList_ = MachGui::Menu::addTitledSelectionList(
         pStartupScreens,
-        Gui::Box(
-            Gui::Coord(JOINGAME_LB_MINX, JOINGAME_LB_MINY) * MachGui::menuScaleFactor(),
-            Gui::Size(
-                (JOINGAME_LB_MAXX - JOINGAME_LB_MINX) * MachGui::menuScaleFactor(),
-                font.height() + 1 * MachGui::menuScaleFactor())),
+        Gui::Box(48, 56, 262, 300),
         IDS_MENULB_GAMES,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    // Create games list box
-    pGamesList_ = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            MachGui::menuScaleFactor() * JOINGAME_LB_MINX,
-            pCurrentGamesText->absoluteBoundary().maxCorner().y() - getBackdropTopLeft().first,
-            MachGui::menuScaleFactor() * (JOINGAME_LB_MAXX - SCROLLBAR_WIDTH),
-            MachGui::menuScaleFactor() * JOINGAME_LB_MAXY),
-        1000,
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
-
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(JOINGAME_LB_MAXX - SCROLLBAR_WIDTH, JOINGAME_LB_MINY) * MachGui::menuScaleFactor(),
-        (JOINGAME_LB_MAXY - JOINGAME_LB_MINY) * MachGui::menuScaleFactor(),
-        pGamesList_);
+        { .scrollBar = ScrollBar::BESIDE_PANEL, .headingPadding = 1 });
 
     pGamesList_->setSelectionChangedCallback([this](GuiSingleSelectionListBox* pBox) {
         ASSERT(pBox == pGamesList_, "");
@@ -213,7 +179,7 @@ std::size_t MachGuiCtxJoin::numGamesInList() const
 
 void MachGuiCtxJoin::addNewGameListItem()
 {
-    const int itemWidth = (JOINGAME_LB_MAXX - JOINGAME_LB_MINX - SCROLLBAR_WIDTH) * MachGui::menuScaleFactor();
+    const int itemWidth = pGamesList_->width();
     // Setup edit box for new game name to be entered into...
     GuiResourceString enterName(IDS_MENU_ENTERGAMENAME);
     pNewGameName_ = new MachGuiEditBoxListBoxItem(pStartupScreens_, pGamesList_, itemWidth, enterName.asString());
@@ -374,7 +340,7 @@ void MachGuiCtxJoin::update()
     const NetNetwork::Sessions& sessions = NetNetwork::instance().sessions();
     if (numGamesInList() != sessions.size())
     {
-        const int itemWidth = (JOINGAME_LB_MAXX - JOINGAME_LB_MINX - SCROLLBAR_WIDTH) * MachGui::menuScaleFactor();
+        const int itemWidth = pGamesList_->width();
         for (std::size_t sessionIndex = numGamesInList(); sessionIndex < sessions.size(); ++sessionIndex)
         {
             new MachGuiSingleSelectionListBoxItem(
