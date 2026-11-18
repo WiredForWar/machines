@@ -61,6 +61,8 @@ public:
 
     ~GuiScrollButton() override;
 
+    static Gui::Size sizeFor(const GuiBitmap& bitmap);
+
     void CLASS_INVARIANT;
 
 protected:

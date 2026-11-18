@@ -14,7 +14,6 @@
 #include "machgui/InGameScreen.hpp"
 #include "machgui/ui/ScrollableText.hpp"
 #include "machgui/db/DbTextData.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
 #include "machlog/Races.hpp"
 #include "machlog/World/DatabaseHandler.hpp"
 #include "machlog/GameSession.hpp"
@@ -112,13 +111,8 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
 
     displayDeBriefImage();
 
-    MachGuiScrollableText* pTextInfo
-        = new MachGuiScrollableText(pStartupScreens, Gui::Box(359, 265, 558, 426) * MachGui::menuScaleFactor());
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(559, 265) * MachGui::menuScaleFactor(),
-        160 * MachGui::menuScaleFactor(),
-        pTextInfo);
+    MachGuiScrollableText* pTextInfo = MachGuiScrollableText::createWithScrollBar(
+        pStartupScreens, Gui::Box(359, 265, 558, 426), { .gap = 1, .bottomInset = 1 });
 
     std::string winLoseText;
     // Display win/lose text...

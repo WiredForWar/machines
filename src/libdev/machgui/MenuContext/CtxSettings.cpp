@@ -24,7 +24,6 @@
 #include "machgui/ui/ScrollableText.hpp"
 #include "machgui/ui/SettingsLayout.hpp"
 #include "machgui/ui/TitledPanel.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
 
 #include "machlog/Messaging/Network.hpp"
 
@@ -177,13 +176,8 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     }
 
     // Scenario description
-    pScenarioDesc_
-        = new MachGuiScrollableText(pStartupScreens, Gui::Box(353, 288, 576, 384) * MachGui::menuScaleFactor());
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(576, 288) * MachGui::menuScaleFactor(),
-        96 * MachGui::menuScaleFactor(),
-        pScenarioDesc_);
+    pScenarioDesc_ = MachGuiScrollableText::createWithScrollBar(
+        pStartupScreens, Gui::Box(353, 288, 576, 384), {});
 
     using MachGui::Menu::addTitledSelectionList;
     pMapSizeList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 15, 266, 84), IDS_MENULB_MAPSIZE);

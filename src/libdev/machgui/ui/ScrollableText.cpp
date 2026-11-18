@@ -7,22 +7,54 @@
 
 #include "machgui/ui/ScrollableText.hpp"
 
-#include "base/Diag.hpp"
-#include "gui/Font.hpp"
-#include "gui/Root.hpp"
 #include "machgui/gui.hpp"
-#include "machgui/menus_helper.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/ui/Text.hpp"
+#include "machgui/ui/VerticalScrollBar.hpp"
+
+#include "gui/Container.hpp"
+#include "gui/Font.hpp"
+#include "gui/Layout.hpp"
+#include "gui/Root.hpp"
+#include "gui/ScrollButton.hpp"
+
+#include "base/Diag.hpp"
+
+#include <algorithm>
+#include <memory>
 
 static const std::string &fontName = MachGui::Menu::smallFontLight();
 
-MachGuiScrollableText::MachGuiScrollableText(GuiDisplayable* pParent, const Gui::Box& box, uint columnWidth)
+MachGuiScrollableText* MachGuiScrollableText::createWithScrollBar(
+    GuiDisplayable* pParent, const Gui::Box& textBounds, ScrollBarSpacing spacing)
+{
+    const auto scale = MachGui::menuScaleFactor();
+    const auto textBox = textBounds * scale;
+    const auto barWidth = std::max(
+        GuiScrollButton::sizeFor(MachGui::menuScrollUpBmp()).width(),
+        GuiScrollButton::sizeFor(MachGui::menuScrollDownBmp()).width());
+    const auto gap = spacing.gap * scale;
+    auto* pPanel = new GuiContainer(
+        pParent, Gui::Box(textBox.minCorner(), textBox.width() + gap + barWidth, textBox.height()));
+    auto* pText = new MachGuiScrollableText(pPanel, Gui::Box(Gui::Coord{}, textBox.size()));
+
+    const auto barHeight = textBox.height() - spacing.bottomInset * scale;
+    auto* pBar = new GuiContainer(pPanel, Gui::Box(0, 0, barWidth, barHeight));
+    MachGuiVerticalScrollBar::createWholeBar(pBar, Gui::Coord{}, barHeight, pText);
+
+    auto pLayout = std::make_unique<GuiGridLayout>(gap);
+    pLayout->add(pText, 0, 0);
+    pLayout->add(pBar, 0, 1, Gui::AlignTop);
+    pPanel->setLayout(std::move(pLayout));
+    return pText;
+}
+
+MachGuiScrollableText::MachGuiScrollableText(GuiDisplayable* pParent, const Gui::Box& box)
     : GuiSimpleScrollableList(
         pParent,
         box,
-        columnWidth,
+        1000,
         Gui::getFont(fontName).height() + 1 * MachGui::menuScaleFactor(),
         1)
 {
