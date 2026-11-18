@@ -6,9 +6,12 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "gui/ScrollBar.hpp"
+
+#include "gui/Event.hpp"
 #include "gui/GuiPainter.hpp"
 #include "gui/ScrollableList.hpp"
-#include "gui/Event.hpp"
+
+#include <algorithm>
 
 GuiVerticalScrollBar::GuiVerticalScrollBar(
     GuiDisplayable* pParent,
@@ -50,11 +53,12 @@ void GuiVerticalScrollBar::listUpdated()
     {
         Gui::Box area = absoluteBoundary();
         const Gui::XCoord frameWidth = barFrameWidth();
+        const auto visiblePositions = list().visiblePositions();
+        const auto numItems = list().numListItems();
 
-        if (list().numListItems() <= list().visiblePositions())
+        if (visiblePositions == 0 || numItems <= visiblePositions)
         {
-            // Special case, there are less items than the visible portion of the list box,
-            // therefore make the scroll box fill the scroll bar
+            // A list that cannot scroll shows a full thumb.
             Gui::XCoord boxLeft = area.minCorner().x() + frameWidth;
             Gui::YCoord boxTop = area.minCorner().y();
 
@@ -68,10 +72,10 @@ void GuiVerticalScrollBar::listUpdated()
             double pixHeight = height();
 
             // Work out how many pixels represent each item in the list...
-            double itemPix = pixHeight / list().numListItems();
+            double itemPix = pixHeight / numItems;
 
             // ...therefore work out the size of the scroll box
-            size_t pixBoxHeight = list().visiblePositions() * itemPix;
+            size_t pixBoxHeight = visiblePositions * itemPix;
 
             // Make sure scroll box size is not less than minimum size
             pixBoxHeight = std::max(minBoxHeight(), pixBoxHeight);
@@ -81,10 +85,11 @@ void GuiVerticalScrollBar::listUpdated()
             // Work out how much of the scroll bar is not covered by the scroll box
             double pixRemainderHeight = pixHeight - pixBoxHeight;
 
-            double itemRemainderPix = pixRemainderHeight / (list().numListItems() - list().visiblePositions());
+            const auto scrollableItems = numItems - visiblePositions;
+            double itemRemainderPix = pixRemainderHeight / scrollableItems;
 
-            // Work out the position of the scroll box in relation to the top of the scroll bar
-            int pixTopOffset = list().scrollOffset() * itemRemainderPix;
+            // A final scroll step can leave a partial page. Keep the thumb in the bar.
+            int pixTopOffset = std::min(list().scrollOffset(), scrollableItems) * itemRemainderPix;
 
             Gui::XCoord boxLeft = area.minCorner().x() + frameWidth;
             Gui::YCoord boxTop = area.minCorner().y() + pixTopOffset;
