@@ -9,7 +9,6 @@
 
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/MessageBoxResponder.hpp"
-#include "machgui/NumPlayersDropDownListBoxCreator.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/StartupData.hpp"
@@ -283,8 +282,17 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
         },
         data.playerRaceStr());
 
-    pNumPlayersSelector_ = new MachGuiNumPlayersDropDownListBoxCreator(
+    pNumPlayersSelector_ = new MachGuiDropDownListBoxCreator(
         &settings, pStartupScreens_, pGrid->columnWidth(), true);
+    pNumPlayersSelector_->setPopupWhiteFont(false);
+    pNumPlayersSelector_->setActivatedCallback([this] {
+        const int index = pNumPlayersSelector_->currentIndex();
+        if (index >= 0)
+        {
+            chosenNumPlayers() = index + 2;
+            SysRegistry::instance().setIntegerValue("Game Settings\\Num Players", "Value", chosenNumPlayers());
+        }
+    });
     pGrid->addSetting(IDS_MENU_NUMPLAYERS, *pNumPlayersSelector_);
     settings.setLayout(std::move(pGrid));
 }

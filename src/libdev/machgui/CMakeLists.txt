@@ -176,8 +176,6 @@ set(MACHGUI_SOURCES
     NewProductionIcon.hpp
     NewResearchIcon.cpp
     NewResearchIcon.hpp
-    NumPlayersDropDownListBoxCreator.cpp
-    NumPlayersDropDownListBoxCreator.hpp
     PausedImage.cpp
     PausedImage.hpp
     PlayerColour.cpp
