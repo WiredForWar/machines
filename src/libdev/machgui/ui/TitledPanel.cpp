@@ -18,7 +18,11 @@ namespace MachGui::Menu
 {
 
 GuiContainer* addTitledPanel(
-    GuiDisplayable* pParent, const Gui::Box& bounds, const ResolvedUiString& heading, int headingPadding)
+    GuiDisplayable* pParent,
+    const Gui::Box& bounds,
+    const ResolvedUiString& heading,
+    int headingPadding,
+    int headingGap)
 {
     const auto scale = MachGui::menuScaleFactor();
     auto* pPanel = new GuiContainer(pParent, bounds * scale);
@@ -32,11 +36,12 @@ GuiContainer* addTitledPanel(
         menuLightTextOptions(),
         Gui::AlignLeft);
 
-    auto pLayout = std::make_unique<GuiGridLayout>();
+    const auto gap = static_cast<std::size_t>(headingGap * scale);
+    auto pLayout = std::make_unique<GuiGridLayout>(0, gap);
     pLayout->add(pHeading, 0, 0);
     pLayout->setRowMinimumHeight(0, headingHeight);
 
-    const auto contentHeight = pPanel->height() - pLayout->sizeHint().height();
+    const auto contentHeight = pPanel->height() - pLayout->sizeHint().height() - gap;
     auto* pContent = new GuiContainer(pPanel, Gui::Box(0, 0, pPanel->width(), contentHeight));
     pLayout->add(pContent, 1, 0);
     pPanel->setLayout(std::move(pLayout));
@@ -51,7 +56,7 @@ MachGuiSingleSelectionListBox* addTitledSelectionList(
 {
     using ScrollBar = TitledSelectionListOptions::ScrollBar;
     const auto scale = MachGui::menuScaleFactor();
-    auto* pContent = addTitledPanel(pParent, bounds, heading, options.headingPadding);
+    auto* pContent = addTitledPanel(pParent, bounds, heading, options.headingPadding, options.headingGap);
     const auto scrollBarSpace = options.scrollBar == ScrollBar::NONE ? 0 : 17 * scale;
     const auto listWidth = pContent->width() - scrollBarSpace;
     auto* pList = new MachGuiSingleSelectionListBox(

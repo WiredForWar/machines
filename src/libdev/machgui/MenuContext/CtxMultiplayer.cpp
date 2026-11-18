@@ -7,22 +7,22 @@
 
 #include "machgui/MenuContext/CtxMultiplayer.hpp"
 
-#include "base/Diag.hpp"
-#include "machgui/ui/MenuButton.hpp"
-#include "machgui/ui/MenuStyle.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/ui/MenuText.hpp"
-#include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleLineEditBox.hpp"
+#include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
+#include "machgui/StartupData.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
+#include "machgui/ui/MenuButton.hpp"
+#include "machgui/ui/MenuStyle.hpp"
+#include "machgui/ui/TitledPanel.hpp"
+
 #include "gui/Manager.hpp"
-#include "gui/Font.hpp"
-#include "gui/GuiPainter.hpp"
 #include "gui/ResourceString.hpp"
-#include "network/Session.hpp"
+
+#include "base/Diag.hpp"
 #include "network/Network.hpp"
+#include "network/Session.hpp"
 #include "render/Font.hpp"
 
 //////////////////////////////////////////////////////////////////////////////////////////////
@@ -103,34 +103,16 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
 
     GuiManager::instance().charFocus(pSingleLineEditBox_);
 
-    GuiResourceString connectionType(IDS_MENULB_CONNECTIONTYPE);
-
-    size_t startY = 123 * MachGui::menuScaleFactor();
-    int startX = 62 * MachGui::menuScaleFactor();
-    int listBoxWidth = 413 * MachGui::menuScaleFactor();
-    new MachGuiMenuText(
+    auto* pListBox = MachGui::Menu::addTitledSelectionList(
         pStartupScreens,
-        Gui::Box(Gui::Coord(startX, startY), Gui::Size(listBoxWidth, font.height() + 2 * MachGui::menuScaleFactor())),
+        Gui::Box(62, 123, 475, 287),
         IDS_MENULB_CONNECTIONTYPE,
-        font,
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-    startY += font.height() + 3 * MachGui::menuScaleFactor();
-    MachGuiSingleSelectionListBox* pListBox = new MachGuiSingleSelectionListBox(
-        pStartupScreens,
-        Gui::Box(
-            startX,
-            startY,
-            startX + listBoxWidth,
-            287 * MachGui::menuScaleFactor()),
-        1000 * MachGui::menuScaleFactor(),
-        MachGuiSingleSelectionListBoxItem::reqHeight(),
-        1);
+        { .headingGap = 1 });
 
     MachGuiProtocolListBoxItem* pSelectedItem = nullptr;
     for (ConnectionType type : AllConnectionTypes)
     {
-        auto* pItem = new MachGuiProtocolListBoxItem(pStartupScreens, pListBox, listBoxWidth, type);
+        auto* pItem = new MachGuiProtocolListBoxItem(pStartupScreens, pListBox, pListBox->width(), type);
         if (pItem->isSelected())
             pSelectedItem = pItem;
     }
