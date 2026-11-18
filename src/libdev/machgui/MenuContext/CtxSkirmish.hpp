@@ -21,7 +21,6 @@ class MachGuiDbPlanet;
 class MachGuiDbScenario;
 class GuiSimpleScrollableList;
 class MachGuiDropDownListBoxCreator;
-class MachGuiText;
 
 class MachGuiCtxSkirmish : public MachGui::GameMenuContext
 // Canonical form revoked
@@ -46,7 +45,7 @@ public:
     static int& chosenNumPlayers();
 
 protected:
-    MachGuiText* addSetting(bool numPlayers, MachGuiDropDownListBoxCreator*&, uint labelStrId, int numStrs, ...);
+    void addSetting(bool numPlayers, MachGuiDropDownListBoxCreator*&, uint labelStrId, int numStrs, ...);
 
     void updateMaxPlayersList(MachGuiDbScenario&);
 
@@ -71,10 +70,9 @@ private:
     MachGuiDropDownListBoxCreator* pStartingResourcesSelector_;
     MachGuiDropDownListBoxCreator* pStartingPosSelector_;
     MachGuiDropDownListBoxCreator* pVictorySelector_;
-    MachGuiDropDownListBoxCreator* pNumPlayersSelector_;
+    MachGuiDropDownListBoxCreator* pNumPlayersSelector_{};
     MachGuiDropDownListBoxCreator* pTechLevelSelector_;
     MachGuiDropDownListBoxCreator* pColourSelector_;
-    MachGuiText* pNumPlayersText_;
     bool autoLoadGame_;
 };
 
