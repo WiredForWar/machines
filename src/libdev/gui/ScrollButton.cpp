@@ -6,9 +6,25 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "gui/ScrollButton.hpp"
+
 #include "gui/Border.hpp"
-#include "gui/gui.hpp"
 #include "gui/ScrollableList.hpp"
+#include "gui/gui.hpp"
+
+namespace
+{
+
+GuiBorderMetrics scrollButtonBorder()
+{
+    return GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor();
+}
+
+} // namespace
+
+Gui::Size GuiScrollButton::sizeFor(const GuiBitmap& bitmap)
+{
+    return exteriorRelativeBoundary(bitmap, scrollButtonBorder(), Gui::Coord{}).size();
+}
 
 GuiScrollButton::GuiScrollButton(
     GuiDisplayable* pParent,
@@ -21,7 +37,7 @@ GuiScrollButton::GuiScrollButton(
     , GuiBitmapButtonWithFilledBorder(
           pParent,
           rel,
-          GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
+          scrollButtonBorder(),
           colours,
           bitmap,
           Gui::Coord(1, 1) * Gui::uiScaleFactor())
@@ -44,7 +60,7 @@ GuiScrollButton::GuiScrollButton(
     , GuiBitmapButtonWithFilledBorder(
           pParent,
           rel,
-          GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
+          scrollButtonBorder(),
           GuiFilledBorderColours(Gui::BLACK(), Gui::LIGHTGREY(), Gui::DARKGREY(), Gui::RED()),
           bitmap,
           Gui::Coord(1, 1) * Gui::uiScaleFactor())
@@ -69,7 +85,7 @@ GuiScrollButton::GuiScrollButton(
     , GuiBitmapButtonWithFilledBorder(
           pParent,
           rel,
-          GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
+          scrollButtonBorder(),
           colours,
           enabledBitmap,
           Gui::Coord(1, 1) * Gui::uiScaleFactor())
@@ -93,7 +109,7 @@ GuiScrollButton::GuiScrollButton(
     , GuiBitmapButtonWithFilledBorder(
           pParent,
           rel,
-          GuiBorderMetrics(1, 1, 1) * Gui::uiScaleFactor(),
+          scrollButtonBorder(),
           GuiFilledBorderColours(Gui::BLACK(), Gui::LIGHTGREY(), Gui::DARKGREY(), Gui::RED()),
           enabledBitmap,
           Gui::Coord(1, 1) * Gui::uiScaleFactor())

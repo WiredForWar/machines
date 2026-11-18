@@ -17,7 +17,6 @@
 #include "machgui/db/DbPlayerScenario.hpp"
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/Database.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/MessageBoxResponder.hpp"
 #include "machlog/World/DatabaseHandler.hpp"
@@ -67,12 +66,8 @@ MachGuiCtxBriefing::MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens)
 
     pCancelBtn->escapeControl(true);
 
-    pTextInfo_ = new MachGuiScrollableText(pStartupScreens, Gui::Box(23, 21, 305, 336) * MachGui::menuScaleFactor());
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(306, 21) * MachGui::menuScaleFactor(),
-        315 * MachGui::menuScaleFactor(),
-        pTextInfo_);
+    pTextInfo_ = MachGuiScrollableText::createWithScrollBar(
+        pStartupScreens, Gui::Box(23, 21, 305, 336), { .gap = 1 });
 
     displayObjectives();
     displayBriefingImage();

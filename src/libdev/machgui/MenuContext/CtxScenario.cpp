@@ -24,7 +24,6 @@
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/ScrollableText.hpp"
 #include "machgui/ui/TitledPanel.hpp"
-#include "machgui/ui/VerticalScrollBar.hpp"
 
 #include "gui/Container.hpp"
 #include "gui/Event.hpp"
@@ -352,12 +351,8 @@ MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     pPlanetList_ = addListSection(Gui::Box(38, 140, 251, 254), IDS_MENULB_PLANET);
     pScenarioList_ = addListSection(Gui::Box(38, 274, 251, 453), IDS_MENULB_SCENARIO);
 
-    pTextInfo_ = new MachGuiScrollableText(pStartupScreens, Gui::Box(338, 155, 556, 260) * MachGui::menuScaleFactor());
-    MachGuiVerticalScrollBar::createWholeBar(
-        pStartupScreens,
-        Gui::Coord(557, 155) * MachGui::menuScaleFactor(),
-        104 * MachGui::menuScaleFactor(),
-        pTextInfo_);
+    pTextInfo_ = MachGuiScrollableText::createWithScrollBar(
+        pStartupScreens, Gui::Box(338, 155, 556, 260), { .gap = 1, .bottomInset = 1 });
 
 #ifdef DEMO
     if (!MachGuiDatabase::instance().nPlayers())
