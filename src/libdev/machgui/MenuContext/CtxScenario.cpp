@@ -25,8 +25,6 @@
 #include "machgui/ui/ScrollableText.hpp"
 #include "machgui/ui/TitledPanel.hpp"
 
-#include "gui/Container.hpp"
-#include "gui/Event.hpp"
 #include "gui/Image.hpp"
 #include "gui/ResolvedUiString.hpp"
 
@@ -37,285 +35,46 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-class MachGuiSystemPlanetScenarioListBox : public MachGuiSingleSelectionListBox
+namespace
 {
-public:
-    MachGuiSystemPlanetScenarioListBox(
-        GuiDisplayable* pParent,
-        const Gui::Box& box,
-        size_t horizontalSpacing,
-        size_t verticalSpacing,
-        size_t scrollInc)
-        : MachGuiSingleSelectionListBox(pParent, box, horizontalSpacing, verticalSpacing, scrollInc)
-    {
-    }
 
-    void doNavSelectNewItem(MachGuiSingleSelectionListBoxItem* pItem) override;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiSystemPlanetScenarioListBoxItem : public MachGuiSingleSelectionListBoxItem
+bool scenarioCompleted(MachGuiDbScenario& scenario)
 {
-public:
-    MachGuiSystemPlanetScenarioListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        const std::string& text)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, text)
-    {
-    }
+    auto& database = MachGuiDatabase::instance();
+    MachGuiDbPlayerScenario* pPlayerScenario = nullptr;
+    if (!database.hasCurrentPlayer() || !database.currentPlayer().hasPlayed(scenario, &pPlayerScenario))
+        return false;
 
-    virtual void updateDisplayInfo() = 0;
-
-    void doHandleMouseClickEvent(const GuiMouseEvent& rel) override
-    {
-        MachGuiSingleSelectionListBoxItem::doHandleMouseClickEvent(rel);
-
-        if (rel.leftButton() == Gui::PRESSED)
-        {
-            updateDisplayInfo();
-        }
-    }
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-// virtual
-void MachGuiSystemPlanetScenarioListBox::doNavSelectNewItem(MachGuiSingleSelectionListBoxItem* pItem)
-{
-    pItem->selectThisItem();
-
-    // Make sure smacker animation and text is updated
-    MachGuiSystemPlanetScenarioListBoxItem* pRCItem = reinterpret_cast<MachGuiSystemPlanetScenarioListBoxItem*>(pItem);
-    pRCItem->updateDisplayInfo();
+    ASSERT(pPlayerScenario, "failed to get player scenario information");
+    return pPlayerScenario->hasWon();
 }
 
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiPlanetListBoxItem : public MachGuiSystemPlanetScenarioListBoxItem
-// Canonical form revoked
+bool planetCompleted(MachGuiDbPlanet& planet)
 {
-public:
-    MachGuiPlanetListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbPlanet& planet,
-        MachGuiCtxScenario* pScenarioCtx)
-        : MachGuiSystemPlanetScenarioListBoxItem(pStartupScreens, pListBox, width, displayString(planet))
-        , planet_(planet)
-        , pScenarioCtx_(pScenarioCtx)
+    for (uint index = 0; index != planet.nScenarios(); ++index)
     {
+        if (!scenarioCompleted(planet.scenario(index)))
+            return false;
     }
+    return true;
+}
 
-    ~MachGuiPlanetListBoxItem() override { }
-
-    static bool allScenariosCompleted(MachGuiDbPlanet& planet)
-    {
-        // Work out if all the scenarios on this planet have been played and won
-        // Iterate through scenarios
-        uint numScenarios = planet.nScenarios();
-
-        bool allComplete = true;
-
-        for (uint loop = 0; loop < numScenarios && allComplete; ++loop)
-        {
-            MachGuiDbScenario& scenario = planet.scenario(loop);
-
-            MachGuiDbPlayerScenario* pPlayerScenario = nullptr;
-
-            if (MachGuiDatabase::instance().hasCurrentPlayer()
-                && MachGuiDatabase::instance().currentPlayer().hasPlayed(scenario, &pPlayerScenario)
-                && pPlayerScenario->hasWon())
-            {
-                // Level completed
-            }
-            else
-            {
-                allComplete = false;
-            }
-        }
-
-        return allComplete;
-    }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pScenarioCtx_->updateScenarioList(planet_);
-    }
-
-    void updateDisplayInfo() override
-    {
-        pScenarioCtx_->updateDisplayedInfo(planet_.textData().campaignText(), SysPathName(planet_.campaignPicture()));
-    }
-
-    static std::string displayString(MachGuiDbPlanet& planet)
-    {
-        std::string retValue;
-
-        if (allScenariosCompleted(planet))
-        {
-            retValue = MachGui::wonSymbolText();
-        }
-
-        retValue += planet.menuString();
-
-        return retValue;
-    }
-
-private:
-    MachGuiPlanetListBoxItem(const MachGuiPlanetListBoxItem&);
-    MachGuiPlanetListBoxItem& operator=(const MachGuiPlanetListBoxItem&);
-
-    // Data members...
-    MachGuiDbPlanet& planet_;
-    MachGuiCtxScenario* pScenarioCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiSystemListBoxItem : public MachGuiSystemPlanetScenarioListBoxItem
-// Canonical form revoked
+bool systemCompleted(MachGuiDbSystem& system)
 {
-public:
-    MachGuiSystemListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbSystem& system,
-        MachGuiCtxScenario* pScenarioCtx)
-        : MachGuiSystemPlanetScenarioListBoxItem(pStartupScreens, pListBox, width, displayString(system))
-        , system_(system)
-        , pScenarioCtx_(pScenarioCtx)
+    for (uint index = 0; index != system.nPlanets(); ++index)
     {
+        if (!planetCompleted(system.planet(index)))
+            return false;
     }
+    return true;
+}
 
-    ~MachGuiSystemListBoxItem() override { }
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pScenarioCtx_->updatePlanetList(system_);
-    }
-
-    void updateDisplayInfo() override
-    {
-        pScenarioCtx_->updateDisplayedInfo(system_.textData().campaignText(), SysPathName(system_.campaignPicture()));
-    }
-
-    static std::string displayString(MachGuiDbSystem& system)
-    {
-        std::string retValue;
-
-        if (allPlanetsCompleted(system))
-        {
-            retValue = MachGui::wonSymbolText();
-        }
-
-        retValue += system.menuString();
-
-        return retValue;
-    }
-
-private:
-    MachGuiSystemListBoxItem(const MachGuiSystemListBoxItem&);
-    MachGuiSystemListBoxItem& operator=(const MachGuiSystemListBoxItem&);
-
-    // Work out if all the planets in this system have been played and won
-    static bool allPlanetsCompleted(MachGuiDbSystem& system)
-    {
-        uint numPlanets = system.nPlanets();
-
-        bool allComplete = true;
-
-        for (uint loop = 0; loop < numPlanets && allComplete; ++loop)
-        {
-            MachGuiDbPlanet& planet = system.planet(loop);
-
-            allComplete = MachGuiPlanetListBoxItem::allScenariosCompleted(planet);
-        }
-
-        return allComplete;
-    }
-
-    // Data members...
-    MachGuiDbSystem& system_;
-    MachGuiCtxScenario* pScenarioCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiScenarioListBoxItem : public MachGuiSystemPlanetScenarioListBoxItem
-// Canonical form revoked
+std::string markedName(const std::string& name, bool completed)
 {
-public:
-    MachGuiScenarioListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbScenario& scenario,
-        MachGuiCtxScenario* pScenarioCtx)
-        : MachGuiSystemPlanetScenarioListBoxItem(pStartupScreens, pListBox, width, displayString(scenario))
-        , scenario_(scenario)
-        , pScenarioCtx_(pScenarioCtx)
-    {
-    }
+    return completed ? MachGui::wonSymbolText() + name : name;
+}
 
-    ~MachGuiScenarioListBoxItem() override { }
-
-protected:
-    static std::string displayString(MachGuiDbScenario& scenario)
-    {
-        std::string retValue;
-        MachGuiDbPlayerScenario* pPlayerScenario = nullptr;
-
-        if (MachGuiDatabase::instance().hasCurrentPlayer()
-            && MachGuiDatabase::instance().currentPlayer().hasPlayed(scenario, &pPlayerScenario))
-        {
-            ASSERT(pPlayerScenario, "failed to get player scenario information");
-
-            if (pPlayerScenario->hasWon())
-            {
-                retValue = MachGui::wonSymbolText();
-            }
-        }
-
-        retValue += scenario.menuString();
-
-        return retValue;
-    }
-
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pScenarioCtx_->updateSelectedScenario(scenario_);
-    }
-
-    void updateDisplayInfo() override
-    {
-        pScenarioCtx_->updateDisplayedInfo(
-            scenario_.textData().campaignText(),
-            SysPathName(scenario_.campaignPicture()));
-    }
-
-private:
-    MachGuiScenarioListBoxItem(const MachGuiScenarioListBoxItem&);
-    MachGuiScenarioListBoxItem& operator=(const MachGuiScenarioListBoxItem&);
-
-    // Data members...
-    MachGuiDbScenario& scenario_;
-    MachGuiCtxScenario* pScenarioCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
+} // namespace
 
 MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sl", pStartupScreens)
@@ -337,19 +96,10 @@ MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
     pOkBtn->defaultControl(true);
 
-    const auto addListSection = [&](const Gui::Box& box, const ResolvedUiString& heading) {
-        auto* pContent = MachGui::Menu::addTitledPanel(pStartupScreens, box, heading);
-        return new MachGuiSystemPlanetScenarioListBox(
-            pContent,
-            Gui::Box(Gui::Coord{}, pContent->size()),
-            1000,
-            MachGuiSingleSelectionListBoxItem::reqHeight(),
-            1);
-    };
-
-    pSystemList_ = addListSection(Gui::Box(38, 27, 251, 120), IDS_MENULB_SYSTEM);
-    pPlanetList_ = addListSection(Gui::Box(38, 140, 251, 254), IDS_MENULB_PLANET);
-    pScenarioList_ = addListSection(Gui::Box(38, 274, 251, 453), IDS_MENULB_SCENARIO);
+    using MachGui::Menu::addTitledSelectionList;
+    pSystemList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 27, 251, 120), IDS_MENULB_SYSTEM);
+    pPlanetList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 140, 251, 254), IDS_MENULB_PLANET);
+    pScenarioList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 274, 251, 453), IDS_MENULB_SCENARIO);
 
     pTextInfo_ = MachGuiScrollableText::createWithScrollBar(
         pStartupScreens, Gui::Box(338, 155, 556, 260), { .gap = 1, .bottomInset = 1 });
@@ -404,7 +154,7 @@ void MachGuiCtxScenario::updateSystemList()
 {
     uint numSystems = MachGuiDatabase::instance().nCampaignSystems();
     bool selectFirstItem = true;
-    MachGuiSystemListBoxItem* pFirstItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pFirstItem = nullptr;
     MachGuiDbSystem* pFirstSystem = nullptr;
 
     for (uint loop = 0; loop < numSystems; ++loop)
@@ -417,8 +167,14 @@ void MachGuiCtxScenario::updateSystemList()
 #endif
         )
         {
-            MachGuiSystemListBoxItem* pItem
-                = new MachGuiSystemListBoxItem(pStartupScreens_, pSystemList_, pSystemList_->width(), system, this);
+            auto* pItem = new MachGuiSingleSelectionListBoxItem(
+                pStartupScreens_, pSystemList_, pSystemList_->width(),
+                markedName(system.menuString(), systemCompleted(system)));
+            pItem->setSelectedCallback([this, &system] { updatePlanetList(system); });
+            pItem->setActivationHandler([this, pItem, &system] {
+                pItem->selectThisItem();
+                updateDisplayedInfo(system.textData().campaignText(), SysPathName(system.campaignPicture()));
+            });
             // Store first item in list
             if (! pFirstItem)
             {
@@ -494,7 +250,7 @@ void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
     // Insert new items into list
     uint numPlanets = system.nPlanets();
     bool selectFirstItem = true;
-    MachGuiPlanetListBoxItem* pFirstItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pFirstItem = nullptr;
 
     for (uint loop = 0; loop < numPlanets; ++loop)
     {
@@ -506,8 +262,14 @@ void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
 #endif
         )
         {
-            MachGuiPlanetListBoxItem* pItem
-                = new MachGuiPlanetListBoxItem(pStartupScreens_, pPlanetList_, pPlanetList_->width(), planet, this);
+            auto* pItem = new MachGuiSingleSelectionListBoxItem(
+                pStartupScreens_, pPlanetList_, pPlanetList_->width(),
+                markedName(planet.menuString(), planetCompleted(planet)));
+            pItem->setSelectedCallback([this, &planet] { updateScenarioList(planet); });
+            pItem->setActivationHandler([this, pItem, &planet] {
+                pItem->selectThisItem();
+                updateDisplayedInfo(planet.textData().campaignText(), SysPathName(planet.campaignPicture()));
+            });
 
             // Store first item in list
             if (! pFirstItem)
@@ -557,7 +319,7 @@ void MachGuiCtxScenario::updateScenarioList(MachGuiDbPlanet& planet)
     // Insert new items into list
     uint numScenarios = planet.nScenarios();
     bool selectFirstItem = true;
-    MachGuiScenarioListBoxItem* pFirstItem = nullptr;
+    MachGuiSingleSelectionListBoxItem* pFirstItem = nullptr;
 
     for (uint loop = 0; loop < numScenarios; ++loop)
     {
@@ -569,8 +331,14 @@ void MachGuiCtxScenario::updateScenarioList(MachGuiDbPlanet& planet)
 #endif
         )
         {
-            MachGuiScenarioListBoxItem* pItem
-                = new MachGuiScenarioListBoxItem(pStartupScreens_, pScenarioList_, pScenarioList_->width(), scenario, this);
+            auto* pItem = new MachGuiSingleSelectionListBoxItem(
+                pStartupScreens_, pScenarioList_, pScenarioList_->width(),
+                markedName(scenario.menuString(), scenarioCompleted(scenario)));
+            pItem->setSelectedCallback([this, &scenario] { updateSelectedScenario(scenario); });
+            pItem->setActivationHandler([this, pItem, &scenario] {
+                pItem->selectThisItem();
+                updateDisplayedInfo(scenario.textData().campaignText(), SysPathName(scenario.campaignPicture()));
+            });
 
             // Store first item in list
             if (! pFirstItem)
