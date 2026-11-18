@@ -10,6 +10,7 @@
 #include "machgui/EditBoxListBoxItem.hpp"
 #include "machgui/MessageBoxResponder.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
+#include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/StartupData.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
@@ -40,61 +41,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiPlayerListBoxItem : public MachGuiSingleSelectionListBoxItem
-// Canonical form revoked
-{
-public:
-    MachGuiPlayerListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
-        MachGuiDbPlayer& player,
-        MachGuiCtxCampaign* pCampaignCtx)
-        : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, player.name())
-        , player_(player)
-        , pCampaignCtx_(pCampaignCtx)
-    {
-        // Select this list box item if it was the last one selected
-        if (player.name() == SysRegistry::instance().queryStringValue("Misc", "Current Player Name"))
-        {
-            selectThisItem();
-        }
-    }
-
-    ~MachGuiPlayerListBoxItem() override { }
-
-    void CLASS_INVARIANT;
-
-protected:
-    void select() override
-    {
-        MachGuiSingleSelectionListBoxItem::select();
-
-        pCampaignCtx_->selectedPlayer(&player_);
-        MachGuiDatabase::instance().currentPlayer(&player_);
-
-        // Store the fact that this item was just selected
-        SysRegistry::instance().setStringValue("Misc", "Current Player Name", player_.name());
-    }
-
-    void unselect() override
-    {
-        MachGuiSingleSelectionListBoxItem::unselect();
-
-        pCampaignCtx_->clearSelectedPlayer();
-    }
-
-private:
-    MachGuiPlayerListBoxItem(const MachGuiPlayerListBoxItem&);
-    MachGuiPlayerListBoxItem& operator=(const MachGuiPlayerListBoxItem&);
-
-    // Data members...
-    MachGuiDbPlayer& player_;
-    MachGuiCtxCampaign* pCampaignCtx_;
-};
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -218,7 +164,21 @@ void MachGuiCtxCampaign::updatePlayersList()
     for (uint loop = 0; loop < numPlayers; ++loop)
     {
         MachGuiDbPlayer& player = MachGuiDatabase::instance().player(loop);
-        new MachGuiPlayerListBoxItem(pStartupScreens_, pPlayersList_, pPlayersList_->width(), player, this);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(
+            pStartupScreens_, pPlayersList_, pPlayersList_->width(), player.name());
+        pItem->setSelectedCallback([this, &player] {
+            pSelectedPlayer_ = &player;
+            displayCurrentStatus();
+            MachGuiDatabase::instance().currentPlayer(&player);
+            SysRegistry::instance().setStringValue("Misc", "Current Player Name", player.name());
+        });
+        pItem->setUnselectedCallback([this] {
+            pSelectedPlayer_ = nullptr;
+            displayCurrentStatus();
+        });
+
+        if (player.name() == SysRegistry::instance().queryStringValue("Misc", "Current Player Name"))
+            pItem->selectThisItem();
     }
 
     // Get list to redraw.
@@ -269,19 +229,6 @@ bool MachGuiCtxCampaign::okayToSwitchContext()
     return true;
 }
 
-void MachGuiCtxCampaign::selectedPlayer(MachGuiDbPlayer* pPlayer)
-{
-    pSelectedPlayer_ = pPlayer;
-    displayCurrentStatus();
-}
-
-void MachGuiCtxCampaign::clearSelectedPlayer()
-{
-    pSelectedPlayer_ = nullptr;
-    displayCurrentStatus();
-}
-
-// virtual
 void MachGuiCtxCampaign::buttonEvent(MachGui::ButtonEvent be)
 {
     if (be == MachGui::ButtonEvent::NEW)

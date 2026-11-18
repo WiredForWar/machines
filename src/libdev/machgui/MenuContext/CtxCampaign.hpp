@@ -34,9 +34,6 @@ public:
 
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void selectedPlayer(MachGuiDbPlayer*);
-    void clearSelectedPlayer();
-
     void deletePlayer();
     // PRE( pSelectedPlayer_ );
 
