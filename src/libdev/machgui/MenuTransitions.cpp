@@ -62,12 +62,12 @@ std::span<const ButtonRule> buttonRules()
             { CTX_IMREADY, ButtonEvent::SETTINGS, CTX_SETTINGS, false },
             { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, false },
             { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, false },
-            { CTX_MAINMENU, ButtonEvent::EXIT, CTX_SPLASH1, false },
-            { CTX_MAINMENU, ButtonEvent::DUMMY_OK, CTX_SPLASH1, false },
-            { CTX_MAINMENU, ButtonEvent::CAMPAIGN, CTX_SCENARIO, false },
-            { CTX_MAINMENU, ButtonEvent::SKIRMISH, CTX_SKIRMISH, false },
-            { CTX_MAINMENU, ButtonEvent::OPTIONS, CTX_OPTIONS, false },
-            { CTX_MAINMENU, ButtonEvent::MULTIPLAYER, CTX_MULTIPLAYER, false },
+
+
+
+
+
+
             { CTX_SCENARIO, ButtonEvent::EXIT, CTX_MAINMENU, false },
             { CTX_SCENARIO, ButtonEvent::OK, CTX_BRIEFING, false },
             { CTX_BRIEFING, ButtonEvent::EXIT, CTX_SCENARIO, false },
@@ -123,11 +123,11 @@ std::span<const ButtonRule> buttonRules()
             { CTX_IMREADY, ButtonEvent::SETTINGS, CTX_SETTINGS, true },
             { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, true },
             { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, true },
-            { CTX_MAINMENU, ButtonEvent::EXIT, CTX_FINISH, true },
-            { CTX_MAINMENU, ButtonEvent::DUMMY_OK, CTX_FINISH, true },
-            { CTX_MAINMENU, ButtonEvent::SINGLEPLAYER, CTX_SINGLEPLAYER, true },
-            { CTX_MAINMENU, ButtonEvent::OPTIONS, CTX_OPTIONS, true },
-            { CTX_MAINMENU, ButtonEvent::MULTIPLAYER, CTX_MULTIPLAYER, true },
+
+
+
+
+
             { CTX_CAMPAIGN, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
             { CTX_CAMPAIGN, ButtonEvent::OK, CTX_SCENARIO, true },
             { CTX_SCENARIO, ButtonEvent::EXIT, CTX_CAMPAIGN, true },
@@ -268,7 +268,7 @@ std::span<const KeyRule> keyRules()
             { CTX_SKINGAMEOPTIONS, Device::KeyCode::ESCAPE, CTX_SKIRMISH, false, ButtonEvent::EXIT },
             { CTX_MPINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
             { CTX_MPINGAMEOPTIONS, Device::KeyCode::ESCAPE, CTX_JOIN, false, ButtonEvent::EXIT },
-            { CTX_MAINMENU, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::DUMMY_OK },
+
             { CTX_SPLASH1, Device::KeyCode::ESCAPE, CTX_SPLASH2, false, ButtonEvent::EXIT },
             { CTX_SPLASH1, Device::KeyCode::SPACE, CTX_SPLASH2, false, ButtonEvent::EXIT },
             { CTX_SPLASH1, Device::KeyCode::ENTER, CTX_SPLASH2, false, ButtonEvent::EXIT },
@@ -332,7 +332,7 @@ std::span<const KeyRule> keyRules()
             { CTX_MPINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
             { CTX_HOTKEYS, Device::KeyCode::ENTER, CTX_INGAMEOP, true, ButtonEvent::EXIT },
             { CTX_HOTKEYS, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_MAINMENU, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::DUMMY_OK },
+
         };
 
         return cki;

@@ -31,58 +31,55 @@ MachGuiCtxMainMenu::MachGuiCtxMainMenu(MachGuiStartupScreens* pStartupScreens)
         pStartupScreens,
         Gui::Box(368, 40, 527, 75) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CAMPAIGN,
-        MachGui::ButtonEvent::CAMPAIGN);
+        open(MachGui::CTX_SCENARIO));
     new MachGuiMenuButton(
         pStartupScreens,
         Gui::Box(368, 130, 527, 165) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_MULTIPLAYER,
-        MachGui::ButtonEvent::MULTIPLAYER);
+        open(MachGui::CTX_MULTIPLAYER));
     new MachGuiMenuButton(
         pStartupScreens,
         Gui::Box(368, 217, 527, 252) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SKIRMISH,
-        MachGui::ButtonEvent::SKIRMISH);
+        open(MachGui::CTX_SKIRMISH));
     new MachGuiMenuButton(
         pStartupScreens,
         Gui::Box(368, 297, 527, 332) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OPTIONS,
-        MachGui::ButtonEvent::OPTIONS);
+        open(MachGui::CTX_OPTIONS));
     MachGuiMenuButton* pExitBtn = new MachGuiMenuButton(
         pStartupScreens,
         Gui::Box(117, 410, 275, 445) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_EXIT,
-        MachGui::ButtonEvent::DUMMY_OK);
+        [this] { confirmQuit(); });
 
 #else
     new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(368, 40, 527, 75) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SINGLEPLAYER,
-        MachGui::ButtonEvent::SINGLEPLAYER);
+        open(MachGui::CTX_SINGLEPLAYER));
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(368, 130, 527, 165) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_MULTIPLAYER,
-        MachGui::ButtonEvent::MULTIPLAYER);
+        open(MachGui::CTX_MULTIPLAYER));
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(368, 217, 527, 252) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OPTIONS,
-        MachGui::ButtonEvent::OPTIONS);
+        open(MachGui::CTX_OPTIONS));
     MachGuiMenuButton* pExitBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(368, 297, 527, 332) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_EXIT,
-        MachGui::ButtonEvent::DUMMY_OK);
+        [this] { confirmQuit(); });
 
 #endif
 
     // Create exit button, responds to escape...
     pExitBtn->escapeControl(true);
+    setKeyActions({}, [this] { confirmQuit(); });
 
     new MachGuiMenuText(
         pStartupScreens,
@@ -117,7 +114,11 @@ void MachGuiCtxMainMenu::update()
 {
     if (quit_)
     {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::EXIT);
+#ifdef DEMO
+        navigate(MachGui::CTX_SPLASH1);
+#else
+        navigate(MachGui::CTX_FINISH);
+#endif
     }
     else
     {
@@ -126,21 +127,15 @@ void MachGuiCtxMainMenu::update()
 }
 
 // virtual
-bool MachGuiCtxMainMenu::okayToSwitchContext()
+void MachGuiCtxMainMenu::confirmQuit()
 {
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::DUMMY_OK)
-    {
-        pStartupScreens_->dialogs().confirm(
-            IDS_MENUMSG_QUIT,
-            {.onOk = [this] {
-                quit_ = true;
-                return true;
-            }},
-            true);
-        return false;
-    }
-
-    return true;
+    pStartupScreens_->dialogs().confirm(
+        IDS_MENUMSG_QUIT,
+        {.onOk = [this] {
+            quit_ = true;
+            return true;
+        }},
+        true);
 }
 
 /* End CTXMMENU.CPP *************************************************/
