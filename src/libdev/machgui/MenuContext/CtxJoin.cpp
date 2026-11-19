@@ -252,20 +252,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
     MachGuiDbPlanet& planet = system.planet(0);
     MachGuiDbScenario& scenario = planet.scenario(0);
     pStartupScreens_->startupData()->scenario(&scenario);
-    // Initialise player slots to unavailable if scenario is limited in number of players.
-    // Based on the maximum number of players allowed in this multiplayer game update the
-    // player slots to "open" or "unavailable".
-    for (int loop = 0; loop < 4; ++loop)
-    {
-        if (loop < scenario.maxPlayers())
-        {
-            pStartupScreens_->startupData()->players()[loop].setPlayerName(MachGui::openText());
-        }
-        else
-        {
-            pStartupScreens_->startupData()->players()[loop].setPlayerName(MachGui::unavailableText());
-        }
-    }
+    pStartupScreens_->multiplayerSession().setPlayerCapacity(scenario.maxPlayers(), true);
 
     // Was CREATE pressed...
     if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::CREATE)
@@ -297,7 +284,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
             }
 
             pStartupScreens_->startupData()->resetData();
-            pStartupScreens_->startupData()->hostGame(true);
+            pStartupScreens_->multiplayerSession().hostGame(true);
 
             return true;
         }
@@ -321,7 +308,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
             // Initiate non-blocking join — connection completes in CtxImReady::update
             MachLogNetwork::instance().beginJoinSession(ipAddress, pStartupScreens_->startupData()->playerName());
             pStartupScreens_->startupData()->resetData();
-            pStartupScreens_->startupData()->hostGame(false);
+            pStartupScreens_->multiplayerSession().hostGame(false);
             return true;
         }
     }

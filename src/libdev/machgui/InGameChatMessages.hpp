@@ -24,7 +24,10 @@ template <class T> class ctl_list;
 template <class T> class ctl_vector;
 
 class MachGuiMessageBroker;
-class MachGuiStartupScreens;
+namespace MachGui
+{
+class MultiplayerSession;
+}
 
 class MachGuiInGameChatMessages
 // Canonical form revoked
@@ -34,7 +37,7 @@ public:
     static MachGuiInGameChatMessages& instance();
     ~MachGuiInGameChatMessages();
 
-    void initialise(MachGuiMessageBroker*, MachGuiStartupScreens*);
+    void initialise(MachGuiMessageBroker*, const MachGui::MultiplayerSession*);
 
     void CLASS_INVARIANT;
 
@@ -76,7 +79,7 @@ private:
     PhysAbsoluteTime lastUpdateTime_;
     bool messageAdded_{};
     MachGuiMessageBroker* pMessageBroker_{};
-    MachGuiStartupScreens* pStartupScreens_{};
+    const MachGui::MultiplayerSession* pSession_{};
     std::vector<std::string> standardMessages_;
 };
 

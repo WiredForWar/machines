@@ -10,15 +10,11 @@
 #include <algorithm>
 #include <stdlib.h>
 #include "base/Diag.hpp"
-#include "gui/ResourceString.hpp"
 #include "network/Message.hpp"
-#include "machgui/MessageDisplay.hpp"
-#include "machgui/ChatWindow.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/InGameChatMessages.hpp"
-#include "machgui/internal/strings.hpp"
-#include "machgui/internal/SoundManager.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
 #include "system/PathName.hpp"
+
+using MachGui::MultiplayerSession;
 
 #pragma pack(push, 1)
 struct MachGuiChatMessage
@@ -38,7 +34,7 @@ struct LobbyPlayerPacket
 {
     char playerName_[MAX_PLAYERNAME_LEN + 1];
     MachPhys::Race race_;
-    MachGuiStartupData::PlayerInfo::Status status_;
+    MultiplayerSession::PlayerInfo::Status status_;
     bool ready_;
     bool host_;
     bool hasMachinesCD_;
@@ -61,7 +57,7 @@ struct GameSettingsPacket
     bool fogOfWar_;
     MachLog::StartingResources startingResources_;
     MachLog::RandomStarts startingPosition_;
-    MachGuiStartupData::VictoryCondition victoryCondition_;
+    MultiplayerSession::VictoryCondition victoryCondition_;
     int numPlayers_;
     MachPhys::Race playerRace_;
     MachLog::TechnologyLevel techLevel_;
@@ -138,8 +134,8 @@ struct MachGuiNameChangeMessage
 };
 #pragma pack(pop)
 
-MachGuiMessageBroker::MachGuiMessageBroker(MachGuiStartupData* pStartupData)
-    : pStartupData_(pStartupData)
+MachGuiMessageBroker::MachGuiMessageBroker(MultiplayerSession& session)
+    : session_(session)
 {
 
     TEST_INVARIANT;
@@ -153,31 +149,26 @@ MachGuiMessageBroker::~MachGuiMessageBroker()
 
 void MachGuiMessageBroker::processChatMessage(MachGuiChatMessage* pMessage)
 {
-    // Play sound
-    MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
-
-    MachGuiChatWindow::addText(pMessage->chat_);
+    session_.receivedLobbyChatMessage(pMessage->chat_);
 }
 
 void MachGuiMessageBroker::processJoinMessage(MachGuiJoinMessage* pMessage)
 {
-    PRE(pStartupData_);
-
-    pStartupData_->receivedJoinMessage(pMessage->playerName_, pMessage->uniqueMachineNumber_);
+    session_.receivedJoinMessage(pMessage->playerName_, pMessage->uniqueMachineNumber_);
 }
 
 void MachGuiMessageBroker::processUpdatePlayersMessage(MachGuiUpdatePlayersMessage* pMessage)
 {
     NETWORK_STREAM("MachGuiMessageBroker::processUpdatePlayersMessage\n");
     NETWORK_INDENT(2);
-    PRE(pStartupData_);
-
     // Copy new information into players info structure
-    for (std::size_t slot = 0; slot < 4; ++slot)
+    MultiplayerSession::Roster players{};
+    for (std::size_t slot = 0; slot < players.size(); ++slot)
     {
         const LobbyPlayerPacket& packet = pMessage->playerInfo_[slot];
-        MachGuiStartupData::PlayerInfo& player = pStartupData_->players()[slot];
+        MultiplayerSession::PlayerInfo& player = players[slot];
         std::copy(std::begin(packet.playerName_), std::end(packet.playerName_), std::begin(player.playerName_));
+        player.playerName_[MAX_PLAYERNAME_LEN] = '\0';
         player.race_ = packet.race_;
         player.status_ = packet.status_;
         player.ready_ = packet.ready_;
@@ -186,18 +177,16 @@ void MachGuiMessageBroker::processUpdatePlayersMessage(MachGuiUpdatePlayersMessa
     }
 
     // Refresh any gui components...
-    pStartupData_->receivedUpdatePlayersMessage();
+    session_.receivedUpdatePlayersMessage(players);
     NETWORK_INDENT(-2);
     NETWORK_STREAM("MachGuiMessageBroker::processUpdatePlayersMessage DONE\n");
 }
 
 void MachGuiMessageBroker::processUpdateGameSettingsMessage(MachGuiUpdateGameSettingsMessage* pMessage)
 {
-    PRE(pStartupData_);
-
     // Copy new information into game settings structure
     const GameSettingsPacket& packet = pMessage->gameSettings_;
-    *pStartupData_->gameSettings() = {
+    session_.receivedUpdateGameSettingsMessage({
         packet.mapSizeId_,
         packet.terrainTypeId_,
         packet.scenarioId_,
@@ -213,48 +202,44 @@ void MachGuiMessageBroker::processUpdateGameSettingsMessage(MachGuiUpdateGameSet
         packet.broadcastAlliances_,
         packet.disableFirstPerson_,
         packet.superWeapons_,
-    };
+    });
 
     // Refresh any gui components...
-    pStartupData_->receivedUpdateGameSettingsMessage();
 }
 
 void MachGuiMessageBroker::processRaceChangeRequest(MachGuiRaceChangeRequestMessage* pMessage)
 {
-    pStartupData_->receivedRaceChangeRequest(pMessage->playerName_, pMessage->index_, pMessage->race_);
+    session_.receivedRaceChangeRequest(pMessage->playerName_, pMessage->index_, pMessage->race_);
 }
 
 void MachGuiMessageBroker::processImReadyMessage(MachGuiImReadyMessage* pMessage)
 {
-    PRE(pStartupData_);
-
-    pStartupData_->receivedImReadyMessage(pMessage->playerName_, pMessage->ready_);
+    session_.receivedImReadyMessage(pMessage->playerName_, pMessage->ready_);
 }
 
 void MachGuiMessageBroker::processStartMessage(MachGuiStartMessage* /*pMessage*/)
 {
-    pStartupData_->receivedStartMessage();
+    session_.receivedStartMessage();
 }
 
 void MachGuiMessageBroker::processHostCancelMessage(MachGuiHostCancelMessage* /*pMessage*/)
 {
-    pStartupData_->receivedHostCancelMessage();
+    session_.receivedHostCancelMessage();
 }
 
 void MachGuiMessageBroker::processClientCancelMessage(MachGuiClientCancelMessage* pMessage)
 {
-    pStartupData_->receivedClientCancelMessage(pMessage->playerName_);
+    session_.receivedClientCancelMessage(pMessage->playerName_);
 }
 
 void MachGuiMessageBroker::processInGameChatMessage(MachGuiInGameChatMessage* pMessage)
 {
-    pStartupData_->receivedInGameChatMessage(pMessage->chatMessage_, pMessage->race_);
+    session_.receivedInGameChatMessage(pMessage->chatMessage_, pMessage->race_);
 }
 
 void MachGuiMessageBroker::processIveLostMessage(MachGuiIveLostMessage* pMessage)
 {
-    MachGuiInGameChatMessages::instance().addMessage(
-        Gui::formatResourceString(IDS_PLAYER_HAS_LOST, pMessage->playerName_));
+    session_.receivedPlayerDefeat(pMessage->playerName_);
 }
 
 void MachGuiMessageBroker::processMachGuiMessage(NetMessage* pMessage)
@@ -414,7 +399,7 @@ void MachGuiMessageBroker::sendUpdatePlayersMessage()
 
     for (std::size_t slot = 0; slot < 4; ++slot)
     {
-        const MachGuiStartupData::PlayerInfo& player = pStartupData_->players()[slot];
+        const MultiplayerSession::PlayerInfo& player = session_.players()[slot];
         LobbyPlayerPacket& packet = pMessage->playerInfo_[slot];
         std::copy(std::begin(player.playerName_), std::end(player.playerName_), std::begin(packet.playerName_));
         packet.race_ = player.race_;
@@ -435,7 +420,7 @@ void MachGuiMessageBroker::sendUpdateGameSettingsMessage()
     pMessage->header_.messageCode_ = MY_UPDATEGAMESETTINGSMESSAGE;
     pMessage->header_.totalLength_ = sizeof(MachGuiUpdateGameSettingsMessage);
 
-    const MachGuiStartupData::GameSettings& settings = *pStartupData_->gameSettings();
+    const MultiplayerSession::GameSettings& settings = session_.gameSettings();
     pMessage->gameSettings_ = {
         settings.mapSizeId_,
         settings.terrainTypeId_,
@@ -622,11 +607,8 @@ void MachGuiMessageBroker::sendHasMachinesCDMessage(const std::string& playerNam
     doSend(pLogMessage);
 }
 
-void MachGuiMessageBroker::processHasMachinesCDMessage(MachGuiHasMachinesCDMessage* pMessage)
+void MachGuiMessageBroker::processHasMachinesCDMessage(MachGuiHasMachinesCDMessage*)
 {
-    PRE(pStartupData_);
-
-    pStartupData_->receivedHasMachinesCDMessage(pMessage->playerName_, pMessage->hasMachinesCD_);
 }
 
 void MachGuiMessageBroker::sendIveLostMessage(const std::string& playerName)
@@ -665,7 +647,7 @@ void MachGuiMessageBroker::sendNameChangeMessage(const std::string& newPlayerNam
 
 void MachGuiMessageBroker::processNameChangeMessage(MachGuiNameChangeMessage* pMessage)
 {
-    pStartupData_->receivedNameChangeMessage(pMessage->playerName_, pMessage->uniqueMachineNumber_);
+    session_.receivedNameChangeMessage(pMessage->playerName_, pMessage->uniqueMachineNumber_);
 }
 
 /* End MESSBROK.CPP *************************************************/

@@ -296,7 +296,7 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
 
 void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
 {
-    startupData_.initMachLogNetwork();
+    startupData_.multiplayerSession().initMachLogNetwork();
 
     // Remove all chat messages from last multiplayer game
     MachGuiInGameChatMessages::instance().clearAllMessages();
@@ -343,7 +343,7 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
     size_t numberOfPlayers = 0;
     for (int i = 0; i < 4; ++i)
     {
-        MachGuiStartupData::PlayerInfo& playerInfo = startupData_.players()[i];
+        const MachGui::MultiplayerSession::PlayerInfo& playerInfo = startupData_.multiplayerSession().players()[i];
         HAL_STREAM("Setting up with player element " << playerInfo << std::endl);
         switch (playerInfo.status_)
         {

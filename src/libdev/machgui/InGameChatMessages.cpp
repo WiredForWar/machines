@@ -11,8 +11,7 @@
 #include "phys/phys.hpp"
 #include "ctl/List.hpp"
 #include "machgui/MessageBroker.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/internal/SoundManager.hpp"
 #include "gui/Font.hpp"
@@ -117,10 +116,10 @@ const ctl_list<std::string>& MachGuiInGameChatMessages::messages() const
     return chatMessages_;
 }
 
-void MachGuiInGameChatMessages::initialise(MachGuiMessageBroker* pMessageBroker, MachGuiStartupScreens* pStartupScreens)
+void MachGuiInGameChatMessages::initialise(MachGuiMessageBroker* pMessageBroker, const MachGui::MultiplayerSession* session)
 {
     pMessageBroker_ = pMessageBroker;
-    pStartupScreens_ = pStartupScreens;
+    pSession_ = session;
 }
 
 void MachGuiInGameChatMessages::sendMessage(const std::string& message, MachPhys::Race intendedRace)
@@ -132,7 +131,7 @@ void MachGuiInGameChatMessages::sendMessage(const std::string& message, MachPhys
 
 const std::string& MachGuiInGameChatMessages::playerName() const
 {
-    return pStartupScreens_->startupData()->playerName();
+    return pSession_->playerName();
 }
 
 MachPhys::Race MachGuiInGameChatMessages::playerRace() const
@@ -141,9 +140,10 @@ MachPhys::Race MachGuiInGameChatMessages::playerRace() const
 
     for (int i = 0; i < 4 && playersRace == MachPhys::N_RACES; ++i)
     {
-        if (pStartupScreens_->startupData()->players()[i].getDisplayName() == playerName())
+        if (pSession_->players()[i].status_ == MachGui::MultiplayerSession::PlayerInfo::HUMAN
+            && pSession_->players()[i].playerName_ == playerName())
         {
-            playersRace = pStartupScreens_->startupData()->players()[i].race_;
+            playersRace = pSession_->players()[i].race_;
         }
     }
 
@@ -157,8 +157,8 @@ bool MachGuiInGameChatMessages::opponentExists(int index) const
 
     for (int i = 0; i < 4 && ! returnVal; ++i)
     {
-        if (pStartupScreens_->startupData()->players()[i].status_ == MachGuiStartupData::PlayerInfo::HUMAN
-            && pStartupScreens_->startupData()->players()[i].getDisplayName() != playerName())
+        if (pSession_->players()[i].status_ == MachGui::MultiplayerSession::PlayerInfo::HUMAN
+            && pSession_->players()[i].playerName_ != playerName())
         {
             if (index == opponentIndex)
             {
@@ -181,13 +181,13 @@ std::string MachGuiInGameChatMessages::opponentName(int index) const
 
     for (int i = 0; i < 4 && ! opponentFound; ++i)
     {
-        if (pStartupScreens_->startupData()->players()[i].status_ == MachGuiStartupData::PlayerInfo::HUMAN
-            && pStartupScreens_->startupData()->players()[i].getDisplayName() != playerName())
+        if (pSession_->players()[i].status_ == MachGui::MultiplayerSession::PlayerInfo::HUMAN
+            && pSession_->players()[i].playerName_ != playerName())
         {
             if (index == opponentIndex)
             {
                 opponentFound = true;
-                returnVal = pStartupScreens_->startupData()->players()[i].getDisplayName();
+                returnVal = pSession_->players()[i].playerName_;
             }
             ++opponentIndex;
         }
@@ -206,13 +206,13 @@ MachPhys::Race MachGuiInGameChatMessages::opponentRace(int index) const
 
     for (int i = 0; i < 4 && ! opponentFound; ++i)
     {
-        if (pStartupScreens_->startupData()->players()[i].status_ == MachGuiStartupData::PlayerInfo::HUMAN
-            && pStartupScreens_->startupData()->players()[i].getDisplayName() != playerName())
+        if (pSession_->players()[i].status_ == MachGui::MultiplayerSession::PlayerInfo::HUMAN
+            && pSession_->players()[i].playerName_ != playerName())
         {
             if (index == opponentIndex)
             {
                 opponentFound = true;
-                returnVal = pStartupScreens_->startupData()->players()[i].race_;
+                returnVal = pSession_->players()[i].race_;
             }
             ++opponentIndex;
         }

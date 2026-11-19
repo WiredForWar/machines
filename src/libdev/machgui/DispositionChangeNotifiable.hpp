@@ -12,17 +12,22 @@
 #ifndef _MACHGUI_DISPNOTI_HPP
 #define _MACHGUI_DISPNOTI_HPP
 
+#include "machgui/GameType.hpp"
+
 #include "base/base.hpp"
 #include "gui/StringId.hpp"
 #include "machlog/World/DispositionNotifiable.hpp"
 
-class MachGuiStartupScreens;
+namespace MachGui
+{
+class MultiplayerSession;
+}
 
 class MachGuiDispositionChangeNotifiable : public MachLogDispositionChangeNotifiable
 // Canonical form revoked
 {
 public:
-    MachGuiDispositionChangeNotifiable(MachGuiStartupScreens*);
+    MachGuiDispositionChangeNotifiable(const MachGui::MultiplayerSession& session, const MachGui::GameType& gameType);
 
     ~MachGuiDispositionChangeNotifiable() override;
 
@@ -45,7 +50,8 @@ private:
     MachGuiDispositionChangeNotifiable(const MachGuiDispositionChangeNotifiable&) = delete;
     MachGuiDispositionChangeNotifiable& operator=(const MachGuiDispositionChangeNotifiable&) = delete;
 
-    MachGuiStartupScreens* pStartupScreens_;
+    const MachGui::MultiplayerSession& session_;
+    const MachGui::GameType& gameType_;
 };
 
 #endif

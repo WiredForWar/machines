@@ -9,39 +9,31 @@
 
 #include "base/Diag.hpp"
 #include "system/Registry.hpp"
-#include "machgui/db/DbScenario.hpp"
-#include "machgui/MenuContext/CtxImReady.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/MessageBroker.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/ChatWindow.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbSystem.hpp"
 #include "machgui/db/DbPlanet.hpp"
 #include "machgui/db/DbScenario.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/InGameChatMessages.hpp"
 #include "machlog/GameSession.hpp"
 #include "machlog/Messaging/Network.hpp"
 #include "machgui/Network/NetworkVariables.hpp"
 #include "afx/resource.hpp"
 #include "machgui/internal/strings.hpp"
-#include "machgui/internal/SoundManager.hpp"
 #include "gui/ResourceString.hpp"
 #include "mathex/Random.hpp"
 
 #include <climits>
 
-MachGuiStartupData::PlayerInfo::PlayerInfo()
-{
-    reset();
-}
+////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-std::string MachGuiStartupData::PlayerInfo::getDisplayName() const
+std::string MachGui::lobbyPlayerDisplayName(const MultiplayerSession::PlayerInfo& player)
 {
     std::string retVal;
 
-    switch (status_)
+    using enum MultiplayerSession::PlayerInfo::Status;
+
+    switch (player.status_)
     {
         case OPEN:
             retVal = MachGui::openText();
@@ -56,84 +48,15 @@ std::string MachGuiStartupData::PlayerInfo::getDisplayName() const
             retVal = MachGui::unavailableText();
             break;
         case HUMAN:
-            retVal = playerName_;
+            retVal = player.playerName_;
             break;
-            DEFAULT_ASSERT_BAD_CASE(status_);
+            DEFAULT_ASSERT_BAD_CASE(player.status_);
     }
 
-    DEBUG_STREAM(DIAG_NEIL, "MachGuiStartupData::PlayerInfo::getDisplayName " << retVal << std::endl);
+    DEBUG_STREAM(DIAG_NEIL, "MultiplayerSession::PlayerInfo::getDisplayName " << retVal << std::endl);
 
     return retVal;
 }
-
-void MachGuiStartupData::PlayerInfo::setPlayerName(const std::string& playerName)
-{
-    ASSERT(playerName.length() <= MAX_PLAYERNAME_LEN, "players name too long")
-
-    DEBUG_STREAM(
-        DIAG_NEIL,
-        "MachGuiStartupData::PlayerInfo::setPlayerName " << playerName << " " << playerName_ << std::endl);
-
-    // Set status_ to correct value...
-    if (strcasecmp(playerName.c_str(), MachGui::openText().c_str()) == 0)
-    {
-        status_ = OPEN;
-        race_ = MachPhys::NORACE;
-        hasMachinesCD_ = false;
-        ready_ = false;
-        // Copy name into playerInfo structure.
-        strcpy(playerName_, playerName.c_str());
-    }
-    else if (strcasecmp(playerName.c_str(), MachGui::computerText().c_str()) == 0)
-    {
-        status_ = COMPUTER;
-        hasMachinesCD_ = false;
-        ready_ = false;
-        // Copy name into playerInfo structure.
-        strcpy(playerName_, playerName.c_str());
-    }
-    else if (strcasecmp(playerName.c_str(), MachGui::closedText().c_str()) == 0)
-    {
-        status_ = CLOSED;
-        race_ = MachPhys::NORACE;
-        hasMachinesCD_ = false;
-        ready_ = false;
-        // Copy name into playerInfo structure.
-        strcpy(playerName_, playerName.c_str());
-    }
-    else if (strcasecmp(playerName.c_str(), MachGui::unavailableText().c_str()) == 0)
-    {
-        status_ = UNAVAILABLE;
-        race_ = MachPhys::NORACE;
-        hasMachinesCD_ = false;
-        ready_ = false;
-        // Copy name into playerInfo structure.
-        strcpy(playerName_, playerName.c_str());
-    }
-    else
-    {
-        status_ = HUMAN;
-
-        // Is new name same as old name? No need to change...
-        if (strcasecmp(playerName_, playerName.c_str()) != 0)
-        {
-            ready_ = false;
-            // Copy name into playerInfo structure.
-            strcpy(playerName_, playerName.c_str());
-        }
-    }
-}
-
-void MachGuiStartupData::PlayerInfo::reset()
-{
-    playerName_[0] = '\0';
-    status_ = OPEN;
-    race_ = MachPhys::NORACE;
-    ready_ = false;
-    host_ = false;
-    hasMachinesCD_ = false;
-}
-/////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace
 {
@@ -194,19 +117,20 @@ void saveGameSettings(const MachGuiStartupData::GameSettings& settings)
     SysRegistry::instance().setIntegerValue("Game Settings\\Super Weapons", "Value", settings.superWeapons_);
 }
 
+int makeMachineNumber()
+{
+    MexBasicRandom rng = MexBasicRandom::constructSeededFromTime();
+    return mexRandomInt(&rng, std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+}
+
 } // namespace
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-MachGuiStartupData::MachGuiStartupData(MachGuiStartupScreens* pStartupScreens)
+MachGuiStartupData::MachGuiStartupData()
     : pScenario_(nullptr)
-    , host_(false)
-    , pCtxImReady_(nullptr)
-    , pStartupScreens_(pStartupScreens)
-    , gameSettings_(loadGameSettings())
+    , multiplayerSession_(Config::netPlayerName.get(), makeMachineNumber(), loadGameSettings())
     , playerRace_(MachPhys::RED)
-    , terminalMultiPlayerGameProblem_(false)
-    , includedInGame_(false)
 {
     NETWORK_STREAM("MachGuiStartupData::MachGuiStartupData " << static_cast<const void*>(this) << std::endl);
     // Get default for menu transitions (on/off)
@@ -218,11 +142,7 @@ MachGuiStartupData::MachGuiStartupData(MachGuiStartupScreens* pStartupScreens)
             .value_or(MachPhys::RED);
 
     newGameName_ = SysRegistry::instance().queryStringValue("Misc", "New Game Name");
-    playerName_ = Config::netPlayerName.get();
     lastConnectionType_ = Config::netSelectedProtocol.get();
-
-    MexBasicRandom rng = MexBasicRandom::constructSeededFromTime();
-    uniqueMachineNumber_ = mexRandomInt(&rng, std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
 
     TEST_INVARIANT;
 }
@@ -230,7 +150,7 @@ MachGuiStartupData::MachGuiStartupData(MachGuiStartupScreens* pStartupScreens)
 MachGuiStartupData::~MachGuiStartupData()
 {
     TEST_INVARIANT;
-    saveGameSettings(gameSettings_);
+    saveGameSettings(multiplayerSession_.gameSettings());
     NETWORK_STREAM("MachGuiStartupData::~MachGuiStartupData " << static_cast<const void*>(this) << std::endl);
 }
 
@@ -250,14 +170,14 @@ std::ostream& operator<<(std::ostream& o, const MachGuiStartupData& t)
 
 const std::string& MachGuiStartupData::playerName() const
 {
-    return playerName_;
+    return multiplayerSession_.playerName();
 }
 
 void MachGuiStartupData::playerName(const std::string& playerName)
 {
-    playerName_ = playerName;
+    multiplayerSession_.playerName(playerName);
 
-    Config::netPlayerName.set(playerName_);
+    Config::netPlayerName.set(playerName);
 }
 
 void MachGuiStartupData::scenario(MachGuiDbScenario* pScenario)
@@ -306,117 +226,8 @@ void MachGuiStartupData::setConnectionType(ConnectionType ct)
     ASSERT(success, "failed to set protocol");
 }
 
-void MachGuiStartupData::resetData()
+void MachGuiStartupData::resolveLobbyScenario()
 {
-    includedInGame_ = false;
-    terminalMultiPlayerGameProblem_ = false;
-    MachGuiChatWindow::clearAllText();
-}
-
-void MachGuiStartupData::receivedJoinMessage(const std::string& playerName, int uniqueMachineNumber)
-{
-    NETWORK_STREAM("MachGuiStartupData::receivedJoinMessage " << playerName << std::endl);
-    NETWORK_INDENT(2);
-    if (host_)
-    {
-        bool nameChanged = false;
-        bool uniqueName = false;
-        int nameChangeNumber = 2;
-        std::string newPlayerName = playerName;
-
-        // Check to see if name is unique. If not then add a number on the end.
-        while (! uniqueName)
-        {
-            uniqueName = true;
-
-            // Check against host
-            if (strcasecmp(getHostName().c_str(), newPlayerName.c_str()) == 0)
-            {
-                uniqueName = false;
-                nameChanged = true;
-                newPlayerName = playerName;
-                char buffer[20];
-                //              newPlayerName += itoa( nameChangeNumber++, buffer, 10 );
-                snprintf(buffer, sizeof(buffer), "%d", nameChangeNumber++);
-                newPlayerName += buffer;
-            }
-            else // Check against other players
-            {
-                for (ctl_vector<std::string>::iterator iter = availablePlayers_.begin(); iter != availablePlayers_.end();
-                     ++iter)
-                {
-                    if (strcasecmp((*iter).c_str(), newPlayerName.c_str()) == 0)
-                    {
-                        uniqueName = false;
-                        nameChanged = true;
-                        newPlayerName = playerName;
-                        char buffer[20];
-                        //                      newPlayerName += itoa( nameChangeNumber++, buffer, 10 );
-                        snprintf(buffer, sizeof(buffer), "%d", nameChangeNumber++);
-                        newPlayerName += buffer;
-                        break;
-                    }
-                }
-            }
-        }
-
-        NETWORK_STREAM("host\n");
-        availablePlayers_.push_back(newPlayerName);
-
-        if (nameChanged)
-        {
-            NETWORK_STREAM("MachGuiStartupData::receivedJoinMessage name has changed " << newPlayerName << std::endl);
-            // Tell player that his name has had to change.
-            pStartupScreens_->messageBroker().sendNameChangeMessage(newPlayerName, uniqueMachineNumber);
-        }
-
-        int nextSlot = getNextAvailablePlayerSlot();
-        NETWORK_STREAM("getNextAvailablePlayerSlot returned " << nextSlot << std::endl);
-
-        if (nextSlot >= 0)
-        {
-            players_[nextSlot].status_ = PlayerInfo::HUMAN;
-            players_[nextSlot].setPlayerName(newPlayerName);
-            players_[nextSlot].race_ = getNextAvailableRace();
-            NETWORK_STREAM("sendUpdatePlayersMessage\n");
-            sendUpdatePlayersMessage();
-        }
-
-        // Play sound
-        MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
-
-        // Display message telling host person has joined
-        MachGuiChatWindow::addText(Gui::formatResourceString(IDS_MENUMSG_CLIENTJOIN, newPlayerName));
-
-        // Send out this message so that the new player knows what scenario etc is
-        // being used.
-        NETWORK_STREAM("sendUpdateGameSettingsMessage\n");
-        sendUpdateGameSettingsMessage();
-    }
-    NETWORK_INDENT(-2);
-    NETWORK_STREAM("MachGuiStartupData::receivedJoinMessage DONE " << playerName << std::endl);
-}
-
-void MachGuiStartupData::receivedUpdatePlayersMessage()
-{
-    NETWORK_STREAM("MachGuiStartupData::receivedUpdatePlayersMessage()\n");
-    ASSERT(! host_, "host getting receivedUpdatePlayersMessage");
-
-    if (pCtxImReady_)
-    {
-        pCtxImReady_->updatePlayerList();
-    }
-    else
-    {
-        NETWORK_ERRORS_STREAM(
-            "NW03: receivedUpdatePlayersMessage but pCtxImReady was NULL so I'm not doing anything with it\n");
-    }
-}
-
-void MachGuiStartupData::receivedUpdateGameSettingsMessage()
-{
-    ASSERT(! host_, "host getting receivedUpdateGameSettingsMessage");
-
     ASSERT_INFO(gameSettings()->mapSizeId_);
     ASSERT_INFO(gameSettings()->terrainTypeId_);
     ASSERT_INFO(gameSettings()->scenarioId_);
@@ -451,7 +262,7 @@ void MachGuiStartupData::receivedUpdateGameSettingsMessage()
 
                         if (scenario.menuStringId() == gameSettings()->scenarioId_)
                         {
-                            pStartupScreens_->startupData()->scenario(&scenario);
+                            this->scenario(&scenario);
                             found = true;
                         }
                     }
@@ -461,91 +272,17 @@ void MachGuiStartupData::receivedUpdateGameSettingsMessage()
     }
 
     ASSERT(found, "network passed settings that are not valid");
-
-    if (pCtxImReady_)
-        pCtxImReady_->updateGameSettings();
 }
 
-void MachGuiStartupData::hostGame(bool host)
+MachGui::MultiplayerSession& MachGuiStartupData::multiplayerSession()
 {
-    host_ = host;
-
-    if (host_)
-    {
-        // Clean down available players list
-        availablePlayers_.erase(availablePlayers_.begin(), availablePlayers_.end());
-
-        int nextSlot = getNextAvailablePlayerSlot();
-
-        ASSERT(nextSlot >= 0, "Trying to host game but the players list is full already!!")
-
-        players_[nextSlot].status_ = PlayerInfo::HUMAN;
-        players_[nextSlot].setPlayerName(playerName_);
-        players_[nextSlot].race_ = getNextAvailableRace();
-        players_[nextSlot].host_ = true;
-
-        terminalMultiPlayerGameProblem_ = false;
-        MachGuiChatWindow::clearAllText();
-        // Add message to say that we are waiting for other people to join in
-        GuiResourceString waitingForPlayers(IDS_LOBBY_WAITING_FOR_PLAYERS);
-        MachGuiChatWindow::addText(waitingForPlayers.asString());
-    }
+    return multiplayerSession_;
 }
 
-void MachGuiStartupData::setCtxImReady(MachGuiCtxImReady* pCtxImReady)
+void MachGuiStartupData::resetData()
 {
-    pCtxImReady_ = pCtxImReady;
-}
-
-void MachGuiStartupData::removeCtxImReady()
-{
-    NETWORK_STREAM("MachGuiStartupData::removeCtxImReady\n");
-    pCtxImReady_ = nullptr;
-    NETWORK_STREAM("MachGuiStartupData::removeCtxImReady DONE\n");
-}
-
-ctl_vector<std::string>& MachGuiStartupData::availablePlayers()
-{
-    return availablePlayers_;
-}
-
-int MachGuiStartupData::getNextAvailablePlayerSlot() const
-{
-    // Choose open spaces first
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (players_[loop].status_ == PlayerInfo::OPEN)
-        {
-            return loop;
-        }
-    }
-
-    // Replace computers with human players if no open spaces.
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (players_[loop].status_ == PlayerInfo::COMPUTER)
-        {
-            return loop;
-        }
-    }
-
-    return -1;
-}
-
-MachPhys::Race MachGuiStartupData::getNextAvailableRace() const
-{
-    for (MachPhys::Race race : MachPhys::AllRaces)
-    {
-        if (isRaceAvailable(race)) // Found an available race
-            return race;
-    }
-
-    return MachPhys::NORACE; // No free race colours
-}
-
-MachGuiStartupData::PlayerInfo* MachGuiStartupData::players()
-{
-    return players_;
+    multiplayerSession_.resetLobby();
+    MachGuiChatWindow::clearAllText();
 }
 
 bool MachGuiStartupData::transitionFlicsOn() const
@@ -556,335 +293,6 @@ bool MachGuiStartupData::transitionFlicsOn() const
 void MachGuiStartupData::transitionFlicsOn(bool flicOn)
 {
     transitionFlicsOn_ = flicOn;
-}
-
-bool MachGuiStartupData::isRaceAvailable(MachPhys::Race race) const
-{
-    if (race == MachPhys::NORACE)
-        return true;
-
-    bool free = true;
-
-    for (size_t loop = 0; loop < 4 && free; ++loop)
-    {
-        if (players_[loop].race_ == race)
-        {
-            free = false;
-        }
-    }
-
-    return free;
-}
-
-void MachGuiStartupData::receivedRaceChangeRequest(const std::string& playerName, size_t playerIndex, MachPhys::Race race)
-{
-    if (isHost())
-    {
-        if (isRaceAvailable(race))
-        {
-            if (playerName == players_[playerIndex].playerName_)
-            {
-                players_[playerIndex].race_ = race;
-
-                sendUpdatePlayersMessage();
-            }
-        }
-    }
-}
-
-bool MachGuiStartupData::isHost() const
-{
-    return host_;
-}
-
-void MachGuiStartupData::sendUpdatePlayersMessage()
-{
-    ASSERT(isHost(), "Only the host can call sendUpdatePlayersMessage");
-
-    // Update my own list
-    if (pCtxImReady_)
-        pCtxImReady_->updatePlayerList();
-
-    // Tell all players to update their list of players.
-    pStartupScreens_->messageBroker().sendUpdatePlayersMessage();
-}
-
-void MachGuiStartupData::receivedImReadyMessage(const std::string& playerName, bool ready)
-{
-    if (isHost())
-    {
-        for (size_t loop = 0; loop < 4; ++loop)
-        {
-            if (strcasecmp(playerName.c_str(), players_[loop].playerName_) == 0)
-            {
-                players_[loop].ready_ = ready;
-            }
-        }
-        sendUpdatePlayersMessage();
-    }
-}
-
-bool MachGuiStartupData::isReady(const std::string& playerName)
-{
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (strcasecmp(playerName.c_str(), players_[loop].playerName_) == 0)
-        {
-            return players_[loop].ready_;
-        }
-    }
-
-    return false;
-}
-
-bool MachGuiStartupData::canStartMultiPlayerGame() const
-{
-    // Only the host can start a multi player game
-    if (! isHost() || terminalMultiPlayerGameProblem_)
-        return false;
-
-    bool canStart = true;
-    size_t humans = 0;
-
-    for (size_t loop = 0; loop < 4 && canStart; ++loop)
-    {
-        if (players_[loop].status_ == PlayerInfo::HUMAN)
-        {
-            ++humans;
-
-            // Check for hosts name
-            if (strcasecmp(players_[loop].playerName_, playerName().c_str()) == 0)
-            {
-                // Host never has to press "I'm Ready" button so make an exception at this point
-            }
-            else
-            {
-                canStart = players_[loop].ready_;
-            }
-        }
-    }
-
-    // Must be at least 2 human players
-    if (humans < 2)
-        canStart = false;
-
-    return canStart;
-}
-
-bool MachGuiStartupData::updateIncludedInGame()
-{
-    NETWORK_STREAM("MachGuiStartupData::updateIncludedInGame() " << std::endl);
-    NETWORK_STREAM(" playerName.length " << playerName().length() << std::endl);
-    NETWORK_STREAM(" playername " << playerName() << std::endl);
-    includedInGame_ = false;
-    if (playerName().length() > 0)
-    {
-        for (size_t loop = 0; loop < 4 && ! includedInGame_; ++loop)
-        {
-            if (players_[loop].status_ == PlayerInfo::HUMAN)
-            {
-                // Check for players name
-                if (strcasecmp(players_[loop].playerName_, playerName().c_str()) == 0)
-                {
-                    includedInGame_ = true;
-                }
-            }
-        }
-    }
-
-    return includedInGame_;
-}
-
-bool MachGuiStartupData::includedInGame() const
-{
-    return includedInGame_;
-}
-
-void MachGuiStartupData::receivedHostCancelMessage()
-{
-    ASSERT(! isHost(), "host shouldn't receive this message");
-
-    terminalMultiPlayerGameProblem_ = true;
-
-    // Play sound
-    MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
-
-    // Display message saying host has canceled
-    MachGuiChatWindow::addText(Gui::formatResourceString(IDS_MENUMSG_HOSTTERM, getHostName()));
-
-    if (pCtxImReady_)
-        pCtxImReady_->updatePlayerList();
-}
-
-bool MachGuiStartupData::terminalMultiPlayerGameProblem() const
-{
-    return terminalMultiPlayerGameProblem_;
-}
-
-void MachGuiStartupData::receivedClientCancelMessage(const std::string& playerName)
-{
-    if (isHost())
-    {
-        std::string replacePlayerName = MachGui::openText();
-
-        // Find player not currently included in game and replace slot left empty by client with
-        // this new player
-        for (ctl_vector<std::string>::iterator iter = availablePlayers_.begin(); iter != availablePlayers_.end(); ++iter)
-        {
-            std::string iterPlayerName = *iter;
-            bool included = false;
-
-            for (size_t loop = 0; loop < 4; ++loop)
-            {
-                if (players_[loop].status_ == PlayerInfo::HUMAN)
-                {
-                    // Check for players name
-                    if (strcasecmp(players_[loop].playerName_, iterPlayerName.c_str()) == 0)
-                    {
-                        included = true;
-                        break;
-                    }
-                }
-            }
-
-            // Found a player not included in the game
-            if (! included)
-            {
-                replacePlayerName = iterPlayerName;
-                break;
-            }
-        }
-
-        for (size_t loop = 0; loop < 4; ++loop)
-        {
-            if (players_[loop].status_ == PlayerInfo::HUMAN)
-            {
-                // Check for players name
-                if (strcasecmp(players_[loop].playerName_, playerName.c_str()) == 0)
-                {
-                    players_[loop].setPlayerName(replacePlayerName);
-                    break;
-                }
-            }
-        }
-
-        // Remove name from available players list
-        ctl_vector<std::string>::iterator iter = find(availablePlayers_.begin(), availablePlayers_.end(), playerName);
-        if (iter != availablePlayers_.end())
-            availablePlayers_.erase(iter);
-
-        // Play sound
-        MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
-
-        // Display message telling host person has left
-        MachGuiChatWindow::addText(Gui::formatResourceString(IDS_MENUMSG_CLIENTTERM, playerName));
-
-        sendUpdatePlayersMessage();
-    }
-}
-
-void MachGuiStartupData::receivedStartMessage()
-{
-    NETWORK_STREAM("MachGuiStartupData::receivedStartMessage\n");
-    if (pStartupScreens_->currentContext() == MachGuiStartupScreens::CTX_MULTI_GAME)
-    {
-        NETWORK_STREAM(" already in CTX_MULTI_GAME so returning\n");
-        return;
-    }
-
-    NETWORK_STREAM(" checking against updateIncludedInGame" << std::endl);
-    if (! updateIncludedInGame())
-    {
-        NETWORK_STREAM(" player not in the game so set some values" << std::endl);
-
-        // Play sound
-        MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
-
-        // This player has not been included in the game. Display message and
-        // grey out all multiplayer buttons.
-        terminalMultiPlayerGameProblem_ = true;
-        GuiResourceString message(IDS_MENUMSG_GAMESTARTNOTIN);
-        MachGuiChatWindow::addText(message.asString());
-
-        //      NETWORK_STREAM(" pCtxImReady_ " << (void*)pCtxImReady_ << std::endl );
-        //      if ( pCtxImReady_ )
-        //      {
-        //          NETWORK_STREAM(" calling updatePlayerList" << std::endl );
-        //          pCtxImReady_->updatePlayerList();
-        //      }
-
-        NETWORK_STREAM("calling terminate and reset" << std::endl);
-        MachLogGameSession::instance().end();
-        NETWORK_STREAM("calling switch context" << std::endl);
-        switch (pStartupScreens_->currentContext())
-        {
-            case MachGuiStartupScreens::CTX_IMREADY:
-                pStartupScreens_->buttonAction(MachGui::ButtonEvent::EXIT);
-                break;
-            default:
-                pStartupScreens_->switchContext(MachGuiStartupScreens::CTX_JOIN);
-        }
-        // Disconnect from network ( keep protocol!! )
-    }
-    else
-    {
-        NETWORK_STREAM(" switch context to CTX_MULTI_GAME\n");
-        pStartupScreens_->switchContext(MachGuiStartupScreens::CTX_MULTI_GAME);
-    }
-}
-
-std::string MachGuiStartupData::getHostName() const
-{
-    std::string retVal;
-
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (players_[loop].host_)
-        {
-            retVal = players_[loop].getDisplayName();
-            break;
-        }
-    }
-
-    return retVal;
-}
-
-void MachGuiStartupData::initMachLogNetwork()
-{
-    HAL_STREAM("MachGuiStartupData::initMachLogNetwork\n");
-
-    // Assign a race to all players marked as NORACE.
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (players_[loop].race_ == MachPhys::NORACE)
-        {
-            HAL_STREAM("player " << loop << " marked as NORACE calling getNextAvailableRace\n");
-        }
-        if (players_[loop].race_ == MachPhys::NORACE)
-        {
-            players_[loop].race_ = getNextAvailableRace();
-            HAL_STREAM("player " << loop << " now has race " << players_[loop].race_ << std::endl);
-        }
-    }
-
-    // Set ready status on all slots not partaking in game
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (players_[loop].status_ != PlayerInfo::HUMAN)
-        {
-            MachLogNetwork::instance().ready(players_[loop].race_, true);
-        }
-    }
-
-    // The network which race is local race
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        if (players_[loop].status_ == PlayerInfo::HUMAN
-            && strcasecmp(playerName().c_str(), players_[loop].playerName_) == 0)
-        {
-            MachLogNetwork::instance().localRace(players_[loop].race_);
-        }
-    }
 }
 
 const std::string& MachGuiStartupData::newGameName() const
@@ -900,43 +308,38 @@ void MachGuiStartupData::newGameName(const std::string& gameName)
     SysRegistry::instance().setStringValue("Misc", "New Game Name", newGameName_);
 }
 
-void MachGuiStartupData::resetPlayers()
+const MachGuiStartupData::GameSettings* MachGuiStartupData::gameSettings() const
 {
-    for (size_t loop = 0; loop < 4; ++loop)
-    {
-        players_[loop].reset();
-    }
+    return &multiplayerSession_.gameSettings();
 }
 
-MachGuiStartupData::GameSettings* MachGuiStartupData::gameSettings()
+void MachGuiStartupData::prepareLobbySettings()
 {
-    return &gameSettings_;
-}
-
-void MachGuiStartupData::sendUpdateGameSettingsMessage()
-{
-    PRE(isHost());
+    PRE(multiplayerSession_.isHost());
 
     MachGuiDbScenario& currScenario = *scenario();
 
-    gameSettings_.scenarioId_ = currScenario.menuStringId();
-    gameSettings_.terrainTypeId_ = currScenario.planet().menuStringId();
-    gameSettings_.mapSizeId_ = currScenario.planet().system().menuStringId();
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.scenarioId_ = currScenario.menuStringId();
+    settings.terrainTypeId_ = currScenario.planet().menuStringId();
+    settings.mapSizeId_ = currScenario.planet().system().menuStringId();
     // every time we send this rerandomize the value - this will ensure that we get no repition on a restart
     // as we know at least one new updateGameSettings message will be sent. (In fact several will be).
 
     MexBasicRandom rng = MexBasicRandom::constructSeededFromTime();
 
-    gameSettings_.randomStartsSeed_ = mexRandomInt(&rng, 0, 20000);
+    settings.randomStartsSeed_ = mexRandomInt(&rng, 0, 20000);
 
-    pStartupScreens_->messageBroker().sendUpdateGameSettingsMessage();
+    multiplayerSession_.setGameSettings(settings);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
 void MachGuiStartupData::resources(MachLog::ResourcesAvailable res)
 {
-    gameSettings()->resources_ = res;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.resources_ = res;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::resources(const std::string& str)
@@ -966,7 +369,7 @@ void MachGuiStartupData::resources(const std::string& str)
 
 MachLog::ResourcesAvailable MachGuiStartupData::resources() const
 {
-    return gameSettings_.resources_;
+    return multiplayerSession_.gameSettings().resources_;
 }
 
 std::string MachGuiStartupData::resourcesStr() const
@@ -993,7 +396,9 @@ std::string MachGuiStartupData::resourcesStr() const
 
 void MachGuiStartupData::fogOfWar(bool fog)
 {
-    gameSettings()->fogOfWar_ = fog;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.fogOfWar_ = fog;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::fogOfWar(const std::string& str)
@@ -1018,7 +423,7 @@ void MachGuiStartupData::fogOfWar(const std::string& str)
 
 bool MachGuiStartupData::fogOfWar() const
 {
-    return gameSettings_.fogOfWar_;
+    return multiplayerSession_.gameSettings().fogOfWar_;
 }
 
 std::string MachGuiStartupData::fogOfWarStr() const
@@ -1038,7 +443,9 @@ std::string MachGuiStartupData::fogOfWarStr() const
 
 void MachGuiStartupData::superWeapons(bool enabled)
 {
-    gameSettings()->superWeapons_ = enabled;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.superWeapons_ = enabled;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::superWeapons(const std::string& str)
@@ -1063,7 +470,7 @@ void MachGuiStartupData::superWeapons(const std::string& str)
 
 bool MachGuiStartupData::superWeapons() const
 {
-    return gameSettings_.superWeapons_;
+    return multiplayerSession_.gameSettings().superWeapons_;
 }
 
 std::string MachGuiStartupData::superWeaponsStr() const
@@ -1083,7 +490,9 @@ std::string MachGuiStartupData::superWeaponsStr() const
 
 void MachGuiStartupData::startingResources(MachLog::StartingResources startRes)
 {
-    gameSettings()->startingResources_ = startRes;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.startingResources_ = startRes;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::startingResources(const std::string& str)
@@ -1128,7 +537,7 @@ void MachGuiStartupData::startingResources(const std::string& str)
 
 MachLog::StartingResources MachGuiStartupData::startingResources() const
 {
-    return gameSettings_.startingResources_;
+    return multiplayerSession_.gameSettings().startingResources_;
 }
 
 std::string MachGuiStartupData::startingResourcesStr() const
@@ -1175,7 +584,9 @@ std::string MachGuiStartupData::startingResourcesStr() const
 
 void MachGuiStartupData::startingPosition(MachLog::RandomStarts sp)
 {
-    gameSettings()->startingPosition_ = sp;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.startingPosition_ = sp;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::startingPosition(const std::string& str)
@@ -1200,7 +611,7 @@ void MachGuiStartupData::startingPosition(const std::string& str)
 
 MachLog::RandomStarts MachGuiStartupData::startingPosition() const
 {
-    return gameSettings_.startingPosition_;
+    return multiplayerSession_.gameSettings().startingPosition_;
 }
 
 std::string MachGuiStartupData::startingPositionStr() const
@@ -1227,7 +638,9 @@ std::string MachGuiStartupData::startingPositionStr() const
 
 void MachGuiStartupData::victoryCondition(VictoryCondition vc)
 {
-    gameSettings()->victoryCondition_ = vc;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.victoryCondition_ = vc;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::victoryCondition(const std::string& str)
@@ -1302,7 +715,7 @@ void MachGuiStartupData::victoryCondition(const std::string& str)
 
 MachGuiStartupData::VictoryCondition MachGuiStartupData::victoryCondition() const
 {
-    return gameSettings_.victoryCondition_;
+    return multiplayerSession_.gameSettings().victoryCondition_;
 }
 
 std::string MachGuiStartupData::victoryConditionStr() const
@@ -1381,7 +794,9 @@ void MachGuiStartupData::numPlayers(int numPlayers)
 {
     PRE(numPlayers >= 2 && numPlayers <= 4);
 
-    gameSettings()->numPlayers_ = numPlayers;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.numPlayers_ = numPlayers;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::numPlayers(const std::string& str)
@@ -1411,7 +826,7 @@ void MachGuiStartupData::numPlayers(const std::string& str)
 
 int MachGuiStartupData::numPlayers() const
 {
-    return gameSettings_.numPlayers_;
+    return multiplayerSession_.gameSettings().numPlayers_;
 }
 
 std::string MachGuiStartupData::numPlayersStr() const
@@ -1443,7 +858,9 @@ std::string MachGuiStartupData::numPlayersStr() const
 
 void MachGuiStartupData::techLevel(MachLog::TechnologyLevel tl)
 {
-    gameSettings()->techLevel_ = tl;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.techLevel_ = tl;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::techLevel(const std::string& str)
@@ -1478,7 +895,7 @@ void MachGuiStartupData::techLevel(const std::string& str)
 
 MachLog::TechnologyLevel MachGuiStartupData::techLevel() const
 {
-    return gameSettings_.techLevel_;
+    return multiplayerSession_.gameSettings().techLevel_;
 }
 
 std::string MachGuiStartupData::techLevelStr() const
@@ -1563,96 +980,25 @@ uint MachGuiStartupData::raceStringId(MachPhys::Race race)
 
 int MachGuiStartupData::randomStartSeed() const
 {
-    return gameSettings_.randomStartsSeed_;
+    return multiplayerSession_.gameSettings().randomStartsSeed_;
 }
 
-void MachGuiStartupData::receivedInGameChatMessage(const std::string& message, MachPhys::Race intendedRace)
+std::ostream& MachGui::operator<<(std::ostream& out, const MultiplayerSession::PlayerInfo& player)
 {
-    bool displayMessage = false;
-
-    if (intendedRace == MachPhys::N_RACES)
-    {
-        displayMessage = true;
-    }
-    else
-    {
-        for (int i = 0; i < 4 && ! displayMessage; ++i)
-        {
-            if (players_[i].race_ == intendedRace && players_[i].status_ == PlayerInfo::HUMAN
-                && players_[i].getDisplayName() == playerName())
-            {
-                displayMessage = true;
-            }
-        }
-    }
-
-    if (displayMessage)
-        MachGuiInGameChatMessages::instance().addMessage(message);
-}
-
-void MachGuiStartupData::receivedHasMachinesCDMessage(const std::string& /*playerName*/, bool /*hasMachinesCD*/)
-{
-}
-
-std::ostream& operator<<(std::ostream& o, const MachGuiStartupData::PlayerInfo& t)
-{
-    o << "getDisplayName " << t.getDisplayName() << std::endl;
-    o << "Race           " << t.race_ << std::endl;
-    o << "status_        " << t.status_ << std::endl;
-    o << "ready_         " << t.ready_ << std::endl;
-    o << "host_          " << t.host_ << std::endl;
-    return o;
-}
-std::ostream& operator<<(std::ostream& o, const MachGuiStartupData::GameSettings& t)
-{
-    o << "mapSizeId_ " << t.mapSizeId_ << std::endl;
-    o << "terrainTypeId_ " << t.terrainTypeId_ << std::endl;
-    o << "scenarioId_ " << t.scenarioId_ << std::endl;
-    o << "resources_ " << t.resources_ << std::endl;
-    o << "fogOfWar_ " << t.fogOfWar_ << std::endl;
-    o << "startingResources_ " << t.startingResources_ << std::endl;
-    o << "startingPosition_ " << t.startingPosition_ << std::endl;
-    o << "victoryCondition_ " << t.victoryCondition_ << std::endl;
-    o << "numPlayers_ " << t.numPlayers_ << std::endl;
-    o << "playerRace_ " << t.playerRace_ << std::endl;
-    o << "techLevel_ " << t.techLevel_ << std::endl;
-    o << "randomStartsSeed_ " << t.randomStartsSeed_ << std::endl;
-    o << "broadcastAlliances_ " << t.broadcastAlliances_ << std::endl;
-    o << "disableFirstPerson_ " << t.disableFirstPerson_ << std::endl;
-    o << "superWeapons_ " << t.superWeapons_ << std::endl;
-    return o;
-}
-
-std::ostream& operator<<(std::ostream& o, const MachGuiStartupData::PlayerInfo::Status& t)
-{
-    switch (t)
-    {
-        case MachGuiStartupData::PlayerInfo::COMPUTER:
-            o << "COMPUTER";
-            break;
-        case MachGuiStartupData::PlayerInfo::OPEN:
-            o << "OPEN";
-            break;
-        case MachGuiStartupData::PlayerInfo::CLOSED:
-            o << "CLOSED";
-            break;
-        case MachGuiStartupData::PlayerInfo::HUMAN:
-            o << "HUMAN";
-            break;
-        case MachGuiStartupData::PlayerInfo::UNAVAILABLE:
-            o << "UNAVAILABLE";
-            break;
-        default:
-            o << "Unknown status in MachGuiStartupData::PlayerInfo::Status " << std::endl;
-    }
-    return o;
+    return out << "name " << player.playerName_
+               << ", race " << player.race_
+               << ", status " << +player.status_
+               << ", ready " << player.ready_
+               << ", host " << player.host_;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
 void MachGuiStartupData::broadcastAlliances(bool newValue)
 {
-    gameSettings()->broadcastAlliances_ = newValue;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.broadcastAlliances_ = newValue;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::broadcastAlliances(const std::string& str)
@@ -1677,7 +1023,7 @@ void MachGuiStartupData::broadcastAlliances(const std::string& str)
 
 bool MachGuiStartupData::broadcastAlliances() const
 {
-    return gameSettings_.broadcastAlliances_;
+    return multiplayerSession_.gameSettings().broadcastAlliances_;
 }
 
 std::string MachGuiStartupData::broadcastAlliancesStr() const
@@ -1697,7 +1043,9 @@ std::string MachGuiStartupData::broadcastAlliancesStr() const
 
 void MachGuiStartupData::disableFirstPerson(bool newValue)
 {
-    gameSettings()->disableFirstPerson_ = newValue;
+    GameSettings settings = multiplayerSession_.gameSettings();
+    settings.disableFirstPerson_ = newValue;
+    multiplayerSession_.setGameSettings(settings);
 }
 
 void MachGuiStartupData::disableFirstPerson(const std::string& str)
@@ -1722,7 +1070,7 @@ void MachGuiStartupData::disableFirstPerson(const std::string& str)
 
 bool MachGuiStartupData::disableFirstPerson() const
 {
-    return gameSettings_.disableFirstPerson_;
+    return multiplayerSession_.gameSettings().disableFirstPerson_;
 }
 
 std::string MachGuiStartupData::disableFirstPersonStr() const
@@ -1736,27 +1084,6 @@ std::string MachGuiStartupData::disableFirstPersonStr() const
     }
 
     return offStr.asString();
-}
-
-void MachGuiStartupData::receivedNameChangeMessage(const std::string& newPlayerName, int uniqueMachineNum)
-{
-    if (uniqueMachineNum == uniqueMachineNumber())
-    {
-        GuiStrings names;
-        names.reserve(2);
-        names.push_back(newPlayerName);
-        names.push_back(playerName());
-
-        // Change players name
-        playerName(newPlayerName);
-
-        pStartupScreens_->displayMsgBox(IDS_MENUMSG_NAMECHANGE, names);
-    }
-}
-
-int MachGuiStartupData::uniqueMachineNumber() const
-{
-    return uniqueMachineNumber_;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
