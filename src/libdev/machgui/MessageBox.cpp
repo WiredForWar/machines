@@ -142,8 +142,6 @@ void MachGuiMessageBox::displayButtons(MachGuiStartupScreens* pStartupScreens)
             this);
         pOkBtn->hasFocus(true);
         pCancelBtn->escapeControl(true);
-        pCancelBtn->setMsgBoxButton(true);
-        pOkBtn->setMsgBoxButton(true);
     }
     else if (mbType_ == MBOK)
     {
@@ -154,7 +152,6 @@ void MachGuiMessageBox::displayButtons(MachGuiStartupScreens* pStartupScreens)
             MachGui::ButtonEvent::OK,
             this);
         pOkBtn->hasFocus(true);
-        pOkBtn->setMsgBoxButton(true);
     }
     else if (mbType_ == MBYESNO)
     {
@@ -172,8 +169,6 @@ void MachGuiMessageBox::displayButtons(MachGuiStartupScreens* pStartupScreens)
             this);
         pOkBtn->hasFocus(true);
         pCancelBtn->escapeControl(true);
-        pCancelBtn->setMsgBoxButton(true);
-        pOkBtn->setMsgBoxButton(true);
     }
 }
 
