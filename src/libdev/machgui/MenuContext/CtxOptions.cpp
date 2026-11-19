@@ -9,7 +9,6 @@
 
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/InputLayout.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/StartupData.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/VSyncMode.hpp"
@@ -63,24 +62,6 @@ constexpr int AllScaleFactorValues[] = {
 };
 
 } // namespace
-
-class MachGuiOptionsExitMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiOptionsExitMessageBoxResponder(MachGuiCtxOptions* pOptionsCtx)
-        : pOptionsCtx_(pOptionsCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pOptionsCtx_->exitFromOptions();
-        return true;
-    }
-
-private:
-    MachGuiCtxOptions* pOptionsCtx_;
-};
 
 MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sf", pStartupScreens)
@@ -392,7 +373,12 @@ void MachGuiCtxOptions::buttonEvent(MachGui::ButtonEvent buttonEvent)
         if (bDisplayMessageBox)
         {
             // Inform user that changes will not take effect until the machine is rebooted
-            pStartupScreens_->displayOKMsgBox(idsMessage, new MachGuiOptionsExitMessageBoxResponder(this));
+            pStartupScreens_->displayOKMsgBox(
+                idsMessage,
+                {.onOk = [this] {
+                    exitFromOptions_ = true;
+                    return true;
+                }});
         }
         else
         {
@@ -606,11 +592,6 @@ void MachGuiCtxOptions::load3dSoundFiles(bool enabled)
         else
             W4dSoundManager::instance().readSoundDefinitionFile("sounds/sd2d16.dat");
     }
-}
-
-void MachGuiCtxOptions::exitFromOptions()
-{
-    exitFromOptions_ = true;
 }
 
 Ren::WindowMode MachGuiCtxOptions::selectedWindowMode() const
