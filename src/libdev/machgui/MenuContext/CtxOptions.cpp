@@ -101,6 +101,7 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
             [this] { cancelOptions(); });
         pCancelBtn->escapeControl(true);
         pOkBtn->defaultControl(true);
+        setKeyActions([this] { applyOptions(); }, [this] { cancelOptions(); });
     }
 
     enum Column

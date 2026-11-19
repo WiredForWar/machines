@@ -5,14 +5,6 @@
 using namespace MachGui;
 using enum MachGui::MenuScreen;
 
-TEST(MenuTransitionsTests, LeavingMultiplayerOptionsReturnsToJoin)
-{
-    const std::optional<MenuTransitions::Transition> transition =
-        MenuTransitions::forButton(CTX_MPINGAMEOPTIONS, ButtonEvent::EXIT);
-    ASSERT_TRUE(transition);
-    EXPECT_EQ(transition->destination, CTX_JOIN);
-}
-
 TEST(MenuTransitionsTests, SkippingAnAnimationDoesNotSimulateAButton)
 {
     const std::optional<MenuTransitions::KeyTransition> transition =

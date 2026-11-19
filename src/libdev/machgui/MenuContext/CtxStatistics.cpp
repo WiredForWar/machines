@@ -43,13 +43,17 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     : MachGui::GameMenuContext("sq", pStartupScreens, LoadAnimations::No)
     , delayBarsGrowth_(2)
 {
+    using enum MachGui::MenuScreen;
+    const MachGui::MenuScreen screen = pStartupScreens->currentContext();
+    const MachGui::MenuScreen debriefScreen = screen == CTX_CASTATISTICS ? CTX_CADEBRIEFING
+        : screen == CTX_SKSTATISTICS ? CTX_SKDEBRIEFING : CTX_MPDEBRIEFING;
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(425, 406, 576, 439) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::EXIT);
+        open(debriefScreen));
     pOkBtn->escapeControl(true);
+    setKeyActions(open(debriefScreen), open(debriefScreen));
 
     changeBackdrop("gui/menu/sq.bmp");
 

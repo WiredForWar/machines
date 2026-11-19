@@ -210,10 +210,10 @@ MachGuiCtxHotKeys::MachGuiCtxHotKeys(MachGuiStartupScreens* pStartupScreens)
 
     MachGuiMenuButton* pContinueBtn = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(351, 420, 553, 464) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CONTINUE,
-        MachGui::ButtonEvent::EXIT);
+        open(MachGui::CTX_INGAMEOP));
+    setKeyActions(open(MachGui::CTX_INGAMEOP), open(MachGui::CTX_INGAMEOP));
     new MachGuiMenuText(
         pStartupScreens,
         Gui::Box(42, 353, 224, 464) * MachGui::menuScaleFactor(),

@@ -73,33 +73,31 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     // Create menu buttons. Order of creation denotes TAB order.
     MachGuiMenuButton* pStatisticsButton = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(87, 206, 279, 248) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_STATS,
-        MachGui::ButtonEvent::STATISTICS);
+        [this] { showStatistics(); });
     MachGuiMenuButton* pContinueButton;
     // display back to lobby on button for zone games.
     if (! NetNetwork::instance().isLobbiedGame())
         pContinueButton = new MachGuiMenuButton(
             pStartupScreens,
-            pStartupScreens,
             Gui::Box(87, 310, 279, 353) * MachGui::menuScaleFactor(),
             IDS_MENUBTN_CONTINUE,
-            MachGui::ButtonEvent::CONTINUE);
+            [this] { leaveDebriefing(); });
     else
         pContinueButton = new MachGuiMenuButton(
             pStartupScreens,
-            pStartupScreens,
             Gui::Box(87, 310, 279, 353) * MachGui::menuScaleFactor(),
             IDS_MENUBTN_BACK_TO_ZONE,
-            MachGui::ButtonEvent::CONTINUE);
+            [this] { leaveDebriefing(); });
 
     MachGuiMenuButton* pRestartButton = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(87, 100, 279, 142) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_RESTART,
-        MachGui::ButtonEvent::RESTART);
+        [this] { stopPlayingDeBriefingVoicemail(); pStartupScreens_->restartGame(); });
+
+    setKeyActions([this] { leaveDebriefing(); });
 
 #ifdef DEMO
     pStatisticsButton->setEnabled(false);
@@ -199,35 +197,42 @@ void MachGuiCtxDeBriefing::update()
 }
 
 // virtual
-void MachGuiCtxDeBriefing::buttonEvent(MachGui::ButtonEvent be)
+void MachGuiCtxDeBriefing::showStatistics()
 {
-    if (be == MachGui::ButtonEvent::RESTART)
+    using enum MachGui::MenuScreen;
+    stopPlayingDeBriefingVoicemail();
+
+    switch (pStartupScreens_->currentContext())
     {
-        stopPlayingDeBriefingVoicemail();
-        pStartupScreens_->restartGame();
+        case CTX_CADEBRIEFING: navigate(CTX_CASTATISTICS); break;
+        case CTX_SKDEBRIEFING: navigate(CTX_SKSTATISTICS); break;
+        case CTX_MPDEBRIEFING: navigate(CTX_MPSTATISTICS); break;
+        default: break;
     }
 }
 
 // virtual
-bool MachGuiCtxDeBriefing::okayToSwitchContext()
+void MachGuiCtxDeBriefing::leaveDebriefing()
 {
+    using enum MachGui::MenuScreen;
+    const MachGui::MenuScreen screen = pStartupScreens_->currentContext();
     stopPlayingDeBriefingVoicemail();
+    pStartupScreens_->unloadGame();
 
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::CONTINUE)
+    if (NetNetwork::instance().isLobbiedGame())
     {
-        // Unload the game that has just finished.
-        pStartupScreens_->unloadGame();
-
-        // if we got into this screen via a lobby session then we need to terminate correctly at this point.
-        if (NetNetwork::instance().isLobbiedGame())
-        {
-            MachLogGameSession::instance().end();
-            pStartupScreens_->contextFinishFromLobby();
-            return false;
-        }
+        MachLogGameSession::instance().end();
+        pStartupScreens_->contextFinishFromLobby();
+        return;
     }
 
-    return true;
+    switch (screen)
+    {
+        case CTX_CADEBRIEFING: navigate(CTX_SCENARIO); break;
+        case CTX_SKDEBRIEFING: navigate(CTX_SKIRMISH); break;
+        case CTX_MPDEBRIEFING: navigate(CTX_JOIN); break;
+        default: break;
+    }
 }
 
 void MachGuiCtxDeBriefing::displayDeBriefImage()
