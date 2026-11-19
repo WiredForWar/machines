@@ -17,14 +17,6 @@ constexpr bool cDemoVersion{true};
 constexpr bool cDemoVersion{false};
 #endif
 
-struct ButtonRule
-{
-    Context source{};
-    ButtonEvent buttonEvent{};
-    Context destination{};
-    bool animate{};
-};
-
 struct TimeoutRule
 {
     enum Type
@@ -44,47 +36,8 @@ struct KeyRule
     Context source{};
     Device::KeyCode key{};
     Context destination{};
-    bool animate{};
-    ButtonEvent buttonEvent{};
+    bool playClick{};
 };
-
-std::span<const ButtonRule> buttonRules()
-{
-    if constexpr (cDemoVersion)
-    {
-        static constexpr ButtonRule csi[] = {
-            { CTX_MULTIPLAYER, ButtonEvent::JOIN, CTX_JOIN, false },
-            { CTX_MULTIPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_JOIN, ButtonEvent::EXIT, CTX_MULTIPLAYER, false },
-            { CTX_JOIN, ButtonEvent::CREATE, CTX_IMREADY, false },
-            { CTX_JOIN, ButtonEvent::JOIN, CTX_IMREADY, false },
-            { CTX_IMREADY, ButtonEvent::EXIT, CTX_JOIN, false },
-            { CTX_IMREADY, ButtonEvent::SETTINGS, CTX_SETTINGS, false },
-            { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, false },
-            { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, false },
-
-        };
-
-        return csi;
-    }
-    else
-    {
-        static constexpr ButtonRule csi[] = {
-            { CTX_MULTIPLAYER, ButtonEvent::JOIN, CTX_JOIN, true },
-            { CTX_MULTIPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, true },
-            { CTX_JOIN, ButtonEvent::EXIT, CTX_MULTIPLAYER, true },
-            { CTX_JOIN, ButtonEvent::CREATE, CTX_IMREADY, true },
-            { CTX_JOIN, ButtonEvent::JOIN, CTX_IMREADY, true },
-            { CTX_IMREADY, ButtonEvent::EXIT, CTX_JOIN, true },
-            { CTX_IMREADY, ButtonEvent::SETTINGS, CTX_SETTINGS, true },
-            { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, true },
-            { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, true },
-
-        };
-
-        return csi;
-    }
-}
 
 std::span<const TimeoutRule> timeoutRules()
 {
@@ -134,25 +87,17 @@ std::span<const KeyRule> keyRules()
     if constexpr (cDemoVersion)
     {
         static constexpr KeyRule cki[] = {
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::NO_IMP },
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::SPACE, CTX_MAINMENU, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::ESCAPE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::SPACE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_MULTIPLAYER, Device::KeyCode::ENTER, CTX_JOIN, false, ButtonEvent::JOIN },
-            { CTX_MULTIPLAYER, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::EXIT },
+            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::ESCAPE, CTX_MAINMENU, false },
+            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::SPACE, CTX_MAINMENU, false },
+            { CTX_LEGALSCREEN, Device::KeyCode::ESCAPE, CTX_PROBEACCLAIMLOGO, false },
+            { CTX_LEGALSCREEN, Device::KeyCode::SPACE, CTX_PROBEACCLAIMLOGO, false },
 
-            { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, false, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, false, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, false, ButtonEvent::OK },
-
-            { CTX_IMREADY, Device::KeyCode::ESCAPE, CTX_JOIN, false, ButtonEvent::EXIT },
-
-            { CTX_SPLASH1, Device::KeyCode::ESCAPE, CTX_SPLASH2, false, ButtonEvent::EXIT },
-            { CTX_SPLASH1, Device::KeyCode::SPACE, CTX_SPLASH2, false, ButtonEvent::EXIT },
-            { CTX_SPLASH1, Device::KeyCode::ENTER, CTX_SPLASH2, false, ButtonEvent::EXIT },
-            { CTX_SPLASH2, Device::KeyCode::ESCAPE, CTX_FINISH, false, ButtonEvent::EXIT },
-            { CTX_SPLASH2, Device::KeyCode::ENTER, CTX_FINISH, false, ButtonEvent::EXIT },
-            { CTX_SPLASH2, Device::KeyCode::SPACE, CTX_FINISH, false, ButtonEvent::EXIT },
+            { CTX_SPLASH1, Device::KeyCode::ESCAPE, CTX_SPLASH2, true },
+            { CTX_SPLASH1, Device::KeyCode::SPACE, CTX_SPLASH2, true },
+            { CTX_SPLASH1, Device::KeyCode::ENTER, CTX_SPLASH2, true },
+            { CTX_SPLASH2, Device::KeyCode::ESCAPE, CTX_FINISH, true },
+            { CTX_SPLASH2, Device::KeyCode::ENTER, CTX_FINISH, true },
+            { CTX_SPLASH2, Device::KeyCode::SPACE, CTX_FINISH, true },
         };
 
         return cki;
@@ -160,24 +105,16 @@ std::span<const KeyRule> keyRules()
     else
     {
         static constexpr KeyRule cki[] = {
-            { CTX_DEFEAT, Device::KeyCode::ESCAPE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_VICTORY, Device::KeyCode::ESCAPE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::ESCAPE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::SPACE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::ESCAPE, CTX_CHARYBDISLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_CHARYBDISLOGO, Device::KeyCode::ESCAPE, CTX_INTROANIMATION, false, ButtonEvent::NO_IMP },
-            { CTX_DEFEAT, Device::KeyCode::SPACE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_VICTORY, Device::KeyCode::SPACE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::SPACE, CTX_CHARYBDISLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_CHARYBDISLOGO, Device::KeyCode::SPACE, CTX_INTROANIMATION, false, ButtonEvent::NO_IMP },
-            { CTX_MULTIPLAYER, Device::KeyCode::ENTER, CTX_JOIN, true, ButtonEvent::JOIN },
-            { CTX_MULTIPLAYER, Device::KeyCode::ESCAPE, CTX_MAINMENU, true, ButtonEvent::EXIT },
-
-            { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, true, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, true, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, true, ButtonEvent::OK },
-
-            { CTX_IMREADY, Device::KeyCode::ESCAPE, CTX_JOIN, true, ButtonEvent::EXIT },
+            { CTX_DEFEAT, Device::KeyCode::ESCAPE, CTX_DEBRIEFING, false },
+            { CTX_VICTORY, Device::KeyCode::ESCAPE, CTX_DEBRIEFING, false },
+            { CTX_LEGALSCREEN, Device::KeyCode::ESCAPE, CTX_PROBEACCLAIMLOGO, false },
+            { CTX_LEGALSCREEN, Device::KeyCode::SPACE, CTX_PROBEACCLAIMLOGO, false },
+            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::ESCAPE, CTX_CHARYBDISLOGO, false },
+            { CTX_CHARYBDISLOGO, Device::KeyCode::ESCAPE, CTX_INTROANIMATION, false },
+            { CTX_DEFEAT, Device::KeyCode::SPACE, CTX_DEBRIEFING, false },
+            { CTX_VICTORY, Device::KeyCode::SPACE, CTX_DEBRIEFING, false },
+            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::SPACE, CTX_CHARYBDISLOGO, false },
+            { CTX_CHARYBDISLOGO, Device::KeyCode::SPACE, CTX_INTROANIMATION, false },
 
         };
 
@@ -222,18 +159,6 @@ bool isAnimationContext(Context context)
 
 } // namespace
 
-std::optional<Transition> forButton(Context context, ButtonEvent event)
-{
-    const std::span<const ButtonRule> rules = buttonRules();
-    const auto rule = std::ranges::find_if(rules, [context, event](const ButtonRule& candidate) {
-        return candidate.source == context && candidate.buttonEvent == event;
-    });
-    if (rule == rules.end())
-        return std::nullopt;
-
-    return Transition{ .destination = rule->destination, .animate = rule->animate };
-}
-
 std::optional<KeyTransition> forKey(Context context, Device::KeyCode key)
 {
     if (isAnimationContext(context) && (key == Device::KeyCode::ESCAPE || key == Device::KeyCode::SPACE))
@@ -241,7 +166,7 @@ std::optional<KeyTransition> forKey(Context context, Device::KeyCode key)
         const std::span<const TimeoutRule> rules = timeoutRules();
         const auto rule = std::ranges::find(rules, context, &TimeoutRule::source);
         if (rule != rules.end())
-            return KeyTransition{ .transition = { .destination = rule->destination } };
+            return KeyTransition{ .destination = rule->destination };
     }
 
     const std::span<const KeyRule> rules = keyRules();
@@ -252,8 +177,8 @@ std::optional<KeyTransition> forKey(Context context, Device::KeyCode key)
         return std::nullopt;
 
     return KeyTransition{
-        .transition = { .destination = rule->destination, .animate = rule->animate },
-        .buttonEvent = rule->buttonEvent,
+        .destination = rule->destination,
+        .playClick = rule->playClick,
     };
 }
 

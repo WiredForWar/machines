@@ -5,13 +5,13 @@
 using namespace MachGui;
 using enum MachGui::MenuScreen;
 
-TEST(MenuTransitionsTests, SkippingAnAnimationDoesNotSimulateAButton)
+TEST(MenuTransitionsTests, SkippingAnAnimationChangesScreensSilently)
 {
     const std::optional<MenuTransitions::KeyTransition> transition =
         MenuTransitions::forKey(CTX_TRANSITION, Device::KeyCode::SPACE);
     ASSERT_TRUE(transition);
-    EXPECT_EQ(transition->transition.destination, CTX_TRANSITIONEND);
-    EXPECT_FALSE(transition->buttonEvent);
+    EXPECT_EQ(transition->destination, CTX_TRANSITIONEND);
+    EXPECT_FALSE(transition->playClick);
 }
 
 TEST(MenuTransitionsTests, SkippingTheIntroKeepsTheMainMenuOpen)

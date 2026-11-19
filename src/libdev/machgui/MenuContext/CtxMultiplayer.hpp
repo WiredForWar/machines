@@ -23,12 +23,15 @@ public:
     MachGuiCtxMultiplayer(MachGuiStartupScreens*);
     ~MachGuiCtxMultiplayer() override;
 
-    bool okayToSwitchContext() override;
     void update() override;
 
     void CLASS_INVARIANT;
 
 private:
+    std::string enteredPlayerName() const;
+    void connect();
+    void cancel();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxMultiplayer& t);
 
     MachGuiCtxMultiplayer(const MachGuiCtxMultiplayer&) = delete;

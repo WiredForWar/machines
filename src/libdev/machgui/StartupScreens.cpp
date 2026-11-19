@@ -445,39 +445,6 @@ void MachGuiStartupScreens::switchGuiRootToBarePlanet(const BarePlanetRequest& r
     gameLauncher().startBarePlanet(progress, request.name, request.race);
 }
 
-void MachGuiStartupScreens::buttonAction(ButtonEvent be)
-{
-    if (be != ButtonEvent::NO_IMP)
-    {
-        buttonAction(be, "gui/sounds/click.wav");
-    }
-    else
-    {
-        buttonAction(be, "gui/sounds/clickbad.wav");
-    }
-}
-
-void MachGuiStartupScreens::buttonAction(ButtonEvent be, const std::string& wavFile)
-{
-    // Update last button event
-    lastButtonEvent_ = be;
-
-    // Play sound
-    MachGuiSoundManager::instance().playSound(wavFile);
-
-    // Dismiss message box?
-    if (dialogs_.isOpen() && (be == ButtonEvent::OK || be == ButtonEvent::CANCEL))
-    {
-        dialogs_.respond(be == ButtonEvent::OK);
-        return;
-    }
-
-    if (const std::optional<MenuTransitions::Transition> transition = MenuTransitions::forButton(context_, be))
-        navigateTo(transition->destination, transition->animate);
-    else if (pCurrContext_)
-        pCurrContext_->buttonEvent(be);
-}
-
 void MachGuiStartupScreens::navigateTo(Context destination, bool animate)
 {
     if (animate && Config::uiMenuTransitions.get())
@@ -577,18 +544,8 @@ void MachGuiStartupScreens::switchContext(Context newContext)
 
     DEBUG_STREAM(DIAG_NEIL, "MachGuiStartupScreens::switchContext enter (" << newContext << ")" << std::endl);
 
-    // Switch away from context. You can abort a context change at this point if, for example, not
-    // enough info has been entered to proceed to the next screen.
-    NETWORK_STREAM("(void*)pCurrContext_ " << pCurrContext_.get() << std::endl);
     if (pCurrContext_)
-    {
-        if (! pCurrContext_->okayToSwitchContext())
-        {
-            NETWORK_STREAM("not ok to switch context returning\n");
-            NETWORK_INDENT(-2);
-            return;
-        }
-    }
+        pCurrContext_->leavingMenu();
 
     const bool leavingGame = isGameContext();
     if (leavingGame)
@@ -1104,14 +1061,10 @@ bool MachGuiStartupScreens::doHandleKeyEvent(const GuiKeyEvent& e)
         {
             if (const std::optional<MenuTransitions::KeyTransition> route = MenuTransitions::forKey(context_, e.key()))
             {
-                if (route->buttonEvent)
-                {
-                    lastButtonEvent_ = *route->buttonEvent;
-                    if (lastButtonEvent_ != ButtonEvent::NO_IMP)
-                        MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
-                }
+                if (route->playClick)
+                    MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
 
-                navigateTo(route->transition.destination, route->transition.animate);
+                switchContext(route->destination);
                 processed = true;
             }
         }
@@ -1663,11 +1616,6 @@ void MachGuiStartupScreens::contextLogo()
         desiredCdTrack(MENU_MUSIC);
 }
 
-MachGui::ButtonEvent MachGuiStartupScreens::lastButtonEvent() const
-{
-    return lastButtonEvent_;
-}
-
 void MachGuiStartupScreens::selectCampaignScenario(MachGuiDbScenario& scenario)
 {
     pCampaignScenario_ = &scenario;
@@ -1893,7 +1841,7 @@ bool MachGuiStartupScreens::handleHostMessage()
             if (! ignoreHostLostSystemMessage_)
             {
                 ignoreHostLostSystemMessage_ = true;
-                buttonAction(MachGui::ButtonEvent::EXIT);
+                pCurrContext_->runCancelAction();
                 ignoreHostLostSystemMessage_ = false;
             }
             return true;
@@ -1917,7 +1865,7 @@ bool MachGuiStartupScreens::handleDestroyPlayerMessage(const std::string& name)
             else if (multiplayerSession().removeLobbyPlayer(name))
             {
                 ignoreHostLostSystemMessage_ = true;
-                buttonAction(MachGui::ButtonEvent::EXIT);
+                pCurrContext_->runCancelAction();
                 ignoreHostLostSystemMessage_ = false;
             }
             return true;
@@ -1985,7 +1933,7 @@ void MachGuiStartupScreens::initializeMultiplayerSession()
 
             MachLogGameSession::instance().end();
             if (context_ == CTX_IMREADY)
-                buttonAction(MachGui::ButtonEvent::EXIT);
+                pCurrContext_->runCancelAction();
             else
                 switchContext(CTX_JOIN);
         },

@@ -8,7 +8,6 @@
 #include "MenuButton.hpp"
 
 #include "machgui/gui.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "sound/Mixer.hpp"
 #include "sound/WaveformId.hpp"
@@ -35,28 +34,6 @@ MachGuiMenuButton::MachGuiMenuButton(GuiDisplayable* pParent, const Gui::Box& bo
     setAcceptsFocus(true);
 
     TEST_INVARIANT;
-}
-
-MachGuiMenuButton::MachGuiMenuButton(
-    GuiRoot* pRootParent,
-    MachGuiStartupScreens* pParent,
-    const Gui::Box& box,
-    unsigned int stringId,
-    MachGui::ButtonEvent buttonEvent)
-    : MachGuiMenuButton(pParent, box, stringId, buttonEvent, pParent)
-{
-}
-
-MachGuiMenuButton::MachGuiMenuButton(
-    MachGuiStartupScreens* pStartupScreens,
-    const Gui::Box& box,
-    unsigned int stringId,
-    MachGui::ButtonEvent buttonEvent,
-    GuiDisplayable* pParent)
-    : MachGuiMenuButton(pParent, box, stringId, Action{})
-{
-    pStartupScreens_ = pStartupScreens;
-    buttonEvent_ = buttonEvent;
 }
 
 MachGuiMenuButton::~MachGuiMenuButton()
@@ -223,10 +200,6 @@ void MachGuiMenuButton::activate()
     {
         MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
         action();
-    }
-    else if (pStartupScreens_)
-    {
-        pStartupScreens_->buttonAction(buttonEvent_);
     }
 }
 

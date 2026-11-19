@@ -29,19 +29,10 @@ void MachGuiStartupScreenContext::update()
     // Intentionally empty
 }
 
-// virtual
-bool MachGuiStartupScreenContext::okayToSwitchContext()
+void MachGuiStartupScreenContext::leavingMenu()
 {
-    return true;
 }
 
-// virtual
-void MachGuiStartupScreenContext::buttonEvent(MachGui::ButtonEvent)
-{
-    // Intentionally empty
-}
-
-// virtual
 bool MachGuiStartupScreenContext::doHandleKeyEvent(const GuiKeyEvent&)
 {
     // Intentionally empty

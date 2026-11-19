@@ -32,7 +32,7 @@ public:
 
     void update() override;
 
-    bool okayToSwitchContext() override;
+    void leavingMenu() override;
 
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxScenario& t);
