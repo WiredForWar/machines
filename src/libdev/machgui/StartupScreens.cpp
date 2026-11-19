@@ -106,29 +106,18 @@
 
 using namespace MachGui;
 
-class LoadGameProgressIndicator : public ProgressIndicator
+namespace
 {
-    static Gui::Box getBoundingBox(Gui::Coord offset)
-    {
-        const Gui::Coord cIndicatorOffset{275, 250};
-        const Gui::Size cIndicatorSize{86 + 1, 4 + 1};
-        return Gui::Box(offset + cIndicatorOffset * Gui::uiScaleFactor(), cIndicatorSize * Gui::uiScaleFactor());
-    }
 
-    static Gui::Colour getColor()
-    {
-        const double red = 255.0 / 255.0;
-        const double green = 252.0 / 255.0;
-        const double blue = 223.0 / 255.0;
+ProgressIndicator makeLoadGameProgressIndicator(const Gui::Coord& menuOffset)
+{
+    const Gui::Coord offset = Gui::Coord(275, 250) * Gui::uiScaleFactor();
+    const Gui::Size size = Gui::Size(87, 5) * Gui::uiScaleFactor();
+    const Gui::Colour colour(1.0, 252.0 / 255.0, 223.0 / 255.0);
+    return ProgressIndicator(Gui::Box(menuOffset + offset, size), colour);
+}
 
-        return Gui::Colour(red, green, blue);
-    }
-public:
-    LoadGameProgressIndicator(int xOffset, int yOffset)
-        : ProgressIndicator(getBoundingBox(Gui::Coord(xOffset, yOffset)), getColor())
-    {
-    }
-};
+} // namespace
 
 MachGuiStartupScreens::MachGuiStartupScreens(
     W4dSceneManager* pSceneManager, W4dRoot* pRoot, System::IConsole* console, IProgressReporter* pReporter)
@@ -412,7 +401,7 @@ void MachGuiStartupScreens::switchGuiRootToGame()
 
     displayLoadingScreen();
 
-    LoadGameProgressIndicator progressIndicator(xMenuOffset(), yMenuOffset());
+    ProgressIndicator progressIndicator = makeLoadGameProgressIndicator(Gui::Coord(xMenuOffset(), yMenuOffset()));
 
     // Free up any cached memory used by menus.
     releaseCachedMemory();
@@ -489,7 +478,7 @@ void MachGuiStartupScreens::switchGuiRootToBarePlanet(const BarePlanetRequest& r
 {
     PRE(gameType_ == NOGAME);
 
-    LoadGameProgressIndicator progressIndicator(xMenuOffset(), yMenuOffset());
+    ProgressIndicator progressIndicator = makeLoadGameProgressIndicator(Gui::Coord(xMenuOffset(), yMenuOffset()));
 
     // Free up any cached memory used by menus.
     releaseCachedMemory();
@@ -551,7 +540,7 @@ void MachGuiStartupScreens::switchGuiRootToSkirmishGame()
 
     displayLoadingScreen();
 
-    LoadGameProgressIndicator progressIndicator(xMenuOffset(), yMenuOffset());
+    ProgressIndicator progressIndicator = makeLoadGameProgressIndicator(Gui::Coord(xMenuOffset(), yMenuOffset()));
 
     // Free up any cached memory used by menus.
     releaseCachedMemory();
@@ -688,7 +677,7 @@ void MachGuiStartupScreens::switchGuiRootToMultiGame()
 
     displayLoadingScreen();
 
-    LoadGameProgressIndicator progressIndicator(xMenuOffset(), yMenuOffset());
+    ProgressIndicator progressIndicator = makeLoadGameProgressIndicator(Gui::Coord(xMenuOffset(), yMenuOffset()));
 
     // Free up any cached memory used by menus.
     releaseCachedMemory();
@@ -2495,7 +2484,7 @@ void MachGuiStartupScreens::loadSavedGame(MachGuiDbSavedGame* pSavedGame)
 
     displayLoadingScreen();
 
-    LoadGameProgressIndicator progressIndicator(xMenuOffset(), yMenuOffset());
+    ProgressIndicator progressIndicator = makeLoadGameProgressIndicator(Gui::Coord(xMenuOffset(), yMenuOffset()));
 
     // Store the current scenario
     startupData()->scenario(&pSavedGame->scenario());
