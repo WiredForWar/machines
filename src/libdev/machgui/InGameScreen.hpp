@@ -13,12 +13,11 @@
 #define _MACHGUI_INGAME_HPP
 
 #include "base/base.hpp"
-#include "world4d/Subject/Observer.hpp"
 #include "gui/Root.hpp"
 #include "gui/ResolvedUiString.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/CursorSpec.hpp"
-#include "ctl/PtrVector.hpp"
+#include "machgui/ActorSelection.hpp"
 #include "phys/phys.hpp"
 #include "utility/CallbackHandle.hpp"
 #include "world4d/Scene/Domain.hpp"
@@ -76,9 +75,7 @@ class IConsole;
 } // namespace System
 
 // orthodox canonical (revoked)
-class MachInGameScreen
-    : public GuiRoot
-    , public W4dObserver
+class MachInGameScreen : public GuiRoot
 {
 public:
     // The scene manager for the 3d window is pSceneManager
@@ -100,7 +97,6 @@ public:
     void unloadGame();
 
     // Export components
-    MachGuiCorral& corral();
     MachWorldViewWindow& worldViewWindow();
     MachPromptText& promptTextWindow();
 
@@ -113,14 +109,14 @@ public:
     bool isConstructionNavigationVisible() const;
     bool isSquadronBankVisible() const;
 
-    using Actors = ctl_pvector<MachActor>;
+    using Actors = MachGuiActorSelection::Actors;
     using Commands = std::vector<std::unique_ptr<MachGuiCommand>>;
 
     // The collection of selected actors
     const Actors& selectedActors() const;
 
     // True if actor is currently in the selected set
-    bool isSelected(MachActor& actor) const;
+    bool isSelected(const MachActor& actor) const;
 
     // Add pActor to the collection of selected actors
     void select(MachActor* pActor);
@@ -402,18 +398,6 @@ protected:
     // be dispatched according to location
     bool doHandleRightClickEvent(const GuiMouseEvent&) override;
 
-    // Inherited from W4dObserver
-    // true iff this observer is to exist in this subject's list of observers
-    // following this call. This will typically be implemented using double dispatch.
-    // The clientData is of interest only if event == CLIENT_SPECIFIC.Interpretation
-    // is client defined.
-    bool beNotified(W4dSubject* pSubject, W4dSubject::NotificationEvent event, int clientData) override;
-
-    // Informs observer that an observed domain is being deleted.
-    // This observer need not call the W4dDomain::detach() method - this
-    // will be done automatically.
-    void domainDeleted(W4dDomain* pDomain) override;
-
     // Helper methods for actor prompt text
     bool addPromptTextMachineInfo(const MachActor* pActor, std::string& prompt);
     bool addPromptTextConstructionInfo(const MachActor* pActor, std::string& prompt);
@@ -435,8 +419,8 @@ private:
     // Initialise the allCommands collection
     void initialiseAllCommands();
 
-    // Do some of the deselection work
-    void unselect(MachActor* pActor);
+    void selectionChanged(MachGuiActorSelection::Change change, MachGuiActorSelection::ActorView added);
+    void updateSingleSelection();
 
     // Add/remove display of various banks where appropriate.
     void setupActorBank();
@@ -465,7 +449,7 @@ private:
     System::IConsole* console_{};
     MachWorldViewWindow* pWorldViewWindow_{};
     MachGuiBmuButton* pBmuButton_{};
-    Actors selectedActors_; // The collection of currently selected actors
+    MachGuiActorSelection selection_;
     Commands allCommands_; // The collection of all the potential commands
     std::unique_ptr<MachGuiCommand> pDefaultCommand_; // The command that is active when no other command is active
     std::unique_ptr<MachGuiCommand> pActiveCommand_; // The active command. Null => use pDefaultCommand_.

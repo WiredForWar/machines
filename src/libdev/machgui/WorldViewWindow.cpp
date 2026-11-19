@@ -289,7 +289,7 @@ void MachWorldViewWindow::dispatchCursor(
                 }
 
                 // If the actor under the cursor is not selected, highlight it
-                if (hitActor.selectionState() != MachLog::SELECTED
+                if (!pInGameScreen_->isSelected(hitActor)
                     && hitActor.selectableType() == MachLog::FULLY_SELECTABLE)
                     pNewHighlightedActor = &hitActor;
             }
@@ -608,7 +608,7 @@ void MachWorldViewWindow::updateActorsSelectedViaRubberBand(
             {
                 if (highlightOnly) // Just highlight the actors for now because the rubber-banding hasn't finished
                 {
-                    if (actor.selectionState() != MachLog::SELECTED)
+                    if (!pInGameScreen_->isSelected(actor))
                     {
                         actor.selectionState(MachLog::HIGHLIGHTED);
                         selectedEntities_.push_back(pEntity->id());
@@ -616,7 +616,7 @@ void MachWorldViewWindow::updateActorsSelectedViaRubberBand(
                 }
                 else // Select actors into corral
                 {
-                    if (actor.selectionState() != MachLog::SELECTED)
+                    if (!pInGameScreen_->isSelected(actor))
                     {
                         if (actor.objectIsMachine())
                         {

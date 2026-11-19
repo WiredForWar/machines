@@ -264,12 +264,12 @@ void MachGuiDefaultCommand::selectActors(MachActor* pActor, bool ctrlPressed, bo
                 visibleActors.begin(),
                 visibleActors.end(),
                 std::back_inserter(actorsToAdd),
-                [pActor](MachActor* pReferenceActor) {
+                [this, pActor](MachActor* pReferenceActor) {
                     if (pActor->race() != pReferenceActor->race())
                         return false;
                     if (!MachActor::IsSameActorType(pActor, pReferenceActor))
                         return false;
-                    if (pReferenceActor->selectionState() == MachLog::SELECTED)
+                    if (inGameScreen().isSelected(*pReferenceActor))
                         return false;
 
                     return true;

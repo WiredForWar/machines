@@ -2,6 +2,8 @@
 set(MACHGUI_SOURCES
     ActorBitmaps.cpp
     ActorBitmaps.hpp
+    ActorSelection.cpp
+    ActorSelection.hpp
     ActorStringIdRestorer.cpp
     ActorStringIdRestorer.hpp
     Animation.cpp

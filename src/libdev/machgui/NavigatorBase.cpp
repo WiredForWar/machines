@@ -1892,7 +1892,7 @@ void MachGuiNavigatorBase::selectAll(bool keepSelection)
         if ((machineNav() && pActor->objectIsMachine()) || (! machineNav() && pActor->objectIsConstruction()))
         {
             // Make sure the actor hasn't already been selected
-            if (pActor->selectionState() != MachLog::SELECTED)
+            if (!pInGameScreen_->isSelected(*pActor))
             {
                 if (pActor->objectIsCanAttack())
                 {
