@@ -320,11 +320,8 @@ bool MachInGameScreen::doHandleKeyEventHacks(const GuiKeyEvent& e)
 
         if (e.key() == Device::KeyCode::F8 && e.isShiftPressed() && e.isCtrlPressed())
         {
-            for (MachInGameScreen::Actors::iterator i = selectedActors_.begin();
-                 i != selectedActors_.end();
-                 ++i)
+            for (MachActor* pActor : selectedActors())
             {
-                MachActor* pActor = *i;
                 ASSERT(pActor, "");
                 if (pActor->objectIsMachine())
                 {

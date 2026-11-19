@@ -19,8 +19,7 @@
 #include "world4d/Subject/Observer.hpp"
 
 #include "system/PathName.hpp"
-#include "ctl/List.hpp"
-#include "ctl/PtrVector.hpp"
+#include <span>
 
 //////////////////////////////////////////////////////////////////////
 
@@ -124,33 +123,11 @@ public:
     static size_t reqWidth();
     static size_t reqHeight(MachInGameScreen* pInGameScreen);
 
-    void clear();
-
-    using Actors = ctl_list<MachActor*>;
-
-    const Actors& actors() const;
-
-    // True if pActor is listed as selected
-    bool isSelected(MachActor* pActor) const;
-
-    // Add pActor to the list of selected actors and add its icon
-    void add(MachActor* pActor);
-    // PRE( not isSelected( pActor ) );
-
-    // Add actors to the list of selected actors and add their icons
-    void add(const ctl_pvector<MachActor>& actors);
-
-    // Remove pActor from the selected list, and remove its icon
-    void remove(MachActor* pActor);
-    // PRE( isSelected( pActor ) );
-
-    // Remove actors from the selected list, and remove their icons
-    void remove(const ctl_pvector<MachActor>& actors);
+    void appendActors(std::span<MachActor* const> actors);
+    void rebuildActors(std::span<MachActor* const> actors);
 
 protected:
     GuiSimpleScrollableList* createList(GuiDisplayable* pParent, const Gui::Coord& rel, MachInGameScreen*) override;
-
-    Actors& actors();
 
 private:
     // Operations revoked
@@ -158,13 +135,7 @@ private:
     MachGuiCorral& operator=(const MachGuiCorral&) = delete;
     bool operator==(const MachGuiCorral&) const = delete;
 
-    void eraseAllActors();
-    MachPhys::Race race() const;
-    friend class MachCorralIcons;
-
-    MachCorralIcons* pIcons_;
-    Actors actors_;
-    MachInGameScreen* pInGameScreen_;
+    MachCorralIcons* pIcons_{};
 };
 
 /* //////////////////////////////////////////////////////////////// */
@@ -182,7 +153,7 @@ public:
     static size_t columns();
 
     void add(MachActor* pActor);
-    void change();
+    void rebuild(std::span<MachActor* const> actors);
 
 protected:
     void doDisplay() override;
@@ -194,7 +165,6 @@ private:
     bool operator==(const MachCorralIcons&) const = delete;
 
     // Data members...
-    MachGuiCorral* pCorral_;
     MachInGameScreen* pInGameScreen_;
 };
 

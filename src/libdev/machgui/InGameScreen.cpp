@@ -122,6 +122,8 @@ MachInGameScreen::MachInGameScreen(W4dSceneManager* pSceneManager, W4dRoot* pRoo
         0,
         10000 /*pSceneManager->pDevice()->windowWidth()*/,
         10000 /*pSceneManager->pDevice()->windowHeight()*/))
+    , selection_([this](MachGuiActorSelection::Change change, MachGuiActorSelection::ActorView added)
+        { selectionChanged(change, added); })
     , uiVisible_(true)
 {
     // Control panel should be out to start with
@@ -143,7 +145,6 @@ MachInGameScreen::MachInGameScreen(W4dSceneManager* pSceneManager, W4dRoot* pRoo
     pRoot_ = pRoot;
 
     // Set reasonable collection allocation size
-    selectedActors_.reserve(64);
     allCommands_.reserve(32);
 
     // Set up area to hold map and other buttons at top of control panel
@@ -346,227 +347,112 @@ MachWorldViewWindow& MachInGameScreen::worldViewWindow()
     return *pWorldViewWindow_;
 }
 
-MachGuiCorral& MachInGameScreen::corral()
-{
-    return *pCorral_;
-}
-
 const MachInGameScreen::Actors& MachInGameScreen::selectedActors() const
 {
-    return selectedActors_;
+    return selection_.actors();
 }
 
-bool MachInGameScreen::isSelected(MachActor& actor) const
+bool MachInGameScreen::isSelected(const MachActor& actor) const
 {
-    return actor.selectionState() == MachLog::SELECTED;
+    return selection_.contains(actor);
 }
 
 void MachInGameScreen::select(MachActor* pActor)
 {
-    select(Actors({ pActor }));
+    selection_.add({ &pActor, 1 });
 }
 
 void MachInGameScreen::select(const Actors& actors)
 {
-    DEBUG_STREAM(DIAG_NEIL, "MachInGameScreen::select( const Actors& actors )");
-
-    for (Actors::const_iterator iter = actors.begin(); iter != actors.end(); ++iter)
-    {
-        MachActor* pActor = (*iter);
-
-        // Check to see if actor is already selected!!
-        ASSERT(! isSelected(*pActor), "actor already selected");
-
-        // Mark actor as selected
-        pActor->selectionState(MachLog::SELECTED);
-
-        // Add to local collection
-        selectedActors_.push_back(pActor);
-
-        // Become an observer, in case it gets deleted etc
-        pActor->attach(this);
-    }
-
-    // Add to corral
-    corral().add(actors);
-
-    updateCorralState();
-
-    // Update single icon corral and first person
-    if (selectedActors_.size() == 1)
-    {
-        // Get first actor
-        MachActor* pActor = selectedActors_.front();
-
-        // Update single icon corral
-        pCorralSingleIcon_->setActor(pActor, true);
-
-        // Tell first person control which actor has been selected
-        pFirstPerson_->setActor(pActor);
-    }
-    else
-    {
-        pCorralSingleIcon_->clear();
-        pFirstPerson_->resetActor();
-    }
-
-    // Command buttons will need processing
-    commandBankNeedsUpdating_ = true;
-
-    // Reset the self-destruct icon
-    MachGuiSelfDestructCommand::resetButtonState();
-
-    // Any active command should be cancelled - but deferred to next update
-    cancelActiveCommand();
-
-    // Selection has changed therefore we no longer have a squad
-    applyCommandToSquadron(false);
-
-    checkDismissNavigator();
-
-    // Add/remove any associated banks
-    setupActorBank();
-
-    DEBUG_STREAM(DIAG_NEIL, "leaving MachInGameScreen::select( const Actors& actors )");
-}
-
-void MachInGameScreen::deselect(const Actors& actors)
-{
-    removeHighlightedActor();
-
-    for (Actors::const_iterator iter = actors.begin(); iter != actors.end(); ++iter)
-    {
-        MachActor* pActor = (*iter);
-
-        // Check to see if actor is selected. Cannot deselect an unselected actor!!
-        ASSERT(isSelected(*pActor), "actor not selected");
-
-        // Cease being an observer
-        pActor->detach(this);
-
-        // Mark actor as not selected
-        pActor->selectionState(MachLog::NOT_SELECTED);
-
-        // Remove from local collection
-        Actors::iterator it = find(selectedActors_.begin(), selectedActors_.end(), pActor);
-        ASSERT(it != selectedActors_.end(), "");
-
-        selectedActors_.erase(it);
-    }
-
-    // Remove from corral
-    corral().remove(actors);
-
-    updateCorralState();
-
-    // Update single icon corral and first person
-    if (selectedActors_.size() == 1)
-    {
-        // Get first actor
-        MachActor* pActor = selectedActors_.front();
-
-        // Update single icon corral
-        pCorralSingleIcon_->setActor(pActor, true);
-
-        // Tell first person control which actor has been selected
-        pFirstPerson_->setActor(pActor);
-    }
-    else
-    {
-        pCorralSingleIcon_->clear();
-        pFirstPerson_->resetActor();
-    }
-
-    // Command buttons will need processing
-    commandBankNeedsUpdating_ = true;
-
-    // Reset the self-destruct icon
-    MachGuiSelfDestructCommand::resetButtonState();
-
-    // Any active command should be cancelled - but deferred to next update
-    cancelActiveCommand();
-
-    // Selection has changed therefore we no longer have a squad
-    applyCommandToSquadron(false);
-
-    checkDismissNavigator();
-
-    // Add/remove any associated banks
-    setupActorBank();
-
-    // Reset the initiative command's "movement direction" (which way it will move from the middle setting)
-    initiativeCommand()->resetDirectionFromMedium();
+    selection_.add(actors);
 }
 
 void MachInGameScreen::deselect(MachActor* pActor)
 {
-    PRE(isSelected(*pActor));
-
-    // Cease being an observer
-    pActor->detach(this);
-
-    // Do the bulk of the work
-    unselect(pActor);
+    selection_.remove(pActor);
 }
 
-void MachInGameScreen::unselect(MachActor* pActor)
+void MachInGameScreen::deselect(const Actors& actors)
 {
-    removeHighlightedActor();
+    selection_.remove(actors);
+}
 
-    // Mark actor as not selected
-    pActor->selectionState(MachLog::NOT_SELECTED);
+void MachInGameScreen::deselectAll()
+{
+    selection_.clear();
+}
 
-    // Remove from local collection
-    Actors::iterator it = find(selectedActors_.begin(), selectedActors_.end(), pActor);
-    ASSERT(it != selectedActors_.end(), "");
+void MachInGameScreen::selectionChanged(
+    MachGuiActorSelection::Change change, MachGuiActorSelection::ActorView added)
+{
+    using Change = MachGuiActorSelection::Change;
 
-    selectedActors_.erase(it);
+    if (change == Change::ActorAppearanceChanged)
+    {
+        if (MachActor* pActor = selection_.singleActor())
+            pCorralSingleIcon_->setActor(pActor, true);
+        pCorral_->changed();
+        commandBankNeedsUpdating_ = true;
+        return;
+    }
 
-    // Remove from corral
-    corral().remove(pActor);
+    if (change == Change::WeaponAvailabilityChanged)
+    {
+        commandBankNeedsUpdating_ = true;
+        return;
+    }
+
+    if (change == Change::ActorDeleted)
+    {
+        // Losing a unit must leave the currently open navigator visible.
+        if (isMachineNavigationContext())
+            pMachineNavigation_->remainVisible(true);
+        if (isConstructionNavigationContext())
+            pConstructionNavigation_->remainVisible(true);
+    }
+
+    if (change == Change::Added)
+    {
+        pCorral_->appendActors(added);
+    }
+    else
+    {
+        removeHighlightedActor();
+        pCorral_->rebuildActors(selectedActors());
+    }
 
     updateCorralState();
+    if (change != Change::Cleared)
+        updateSingleSelection();
 
-    // Update single icon corral and first person
-    if (selectedActors_.size() == 1)
+    if ((change == Change::RemovedActor || change == Change::ActorDeleted) && selectedActors().empty())
+        initiativeCommand()->resetDirectionFromMedium();
+
+    commandBankNeedsUpdating_ = true;
+    MachGuiSelfDestructCommand::resetButtonState();
+    cancelActiveCommand();
+    applyCommandToSquadron(false);
+    checkDismissNavigator();
+    setupActorBank();
+
+    if (change == Change::RemovedGroup)
+        initiativeCommand()->resetDirectionFromMedium();
+    if (change == Change::Cleared)
+        updateSingleSelection();
+}
+
+void MachInGameScreen::updateSingleSelection()
+{
+    if (MachActor* pActor = selection_.singleActor())
     {
-        // Get first actor
-        MachActor* pActor = selectedActors_.front();
-
-        // Update single icon corral
         pCorralSingleIcon_->setActor(pActor, true);
-
-        // Tell first person control which actor has been selected
         pFirstPerson_->setActor(pActor);
     }
     else
     {
         pCorralSingleIcon_->clear();
         pFirstPerson_->resetActor();
-
-        if (selectedActors_.size() == 0)
-        {
-            // Reset the initiative command's "movement direction"
-            initiativeCommand()->resetDirectionFromMedium();
-        }
     }
-
-    // Command buttons will need processing
-    commandBankNeedsUpdating_ = true;
-
-    // Reset the self-destruct icon
-    MachGuiSelfDestructCommand::resetButtonState();
-
-    // Any active command should be cancelled - but deferred to next update
-    cancelActiveCommand();
-
-    // Selection has changed therefore we no longer have a squad
-    applyCommandToSquadron(false);
-
-    checkDismissNavigator();
-
-    // Add/remove any associated banks
-    setupActorBank();
 }
 
 void MachInGameScreen::checkDismissNavigator()
@@ -588,51 +474,6 @@ void MachInGameScreen::checkDismissNavigator()
     // remain visible flag to true
     pMachineNavigation_->remainVisible(false);
     pConstructionNavigation_->remainVisible(false);
-}
-
-void MachInGameScreen::deselectAll()
-{
-    removeHighlightedActor();
-
-    for (Actors::iterator iter = selectedActors_.begin(); iter != selectedActors_.end(); ++iter)
-    {
-        MachActor* pActor = *iter;
-
-        // Cease being an observer
-        pActor->detach(this);
-
-        // Mark actor as not selected
-        pActor->selectionState(MachLog::NOT_SELECTED);
-    }
-
-    // Remove from corral
-    corral().remove(selectedActors_);
-
-    // Clean up list of selected actors
-    selectedActors_.erase(selectedActors_.begin(), selectedActors_.end());
-
-    updateCorralState();
-
-    // Command buttons will need processing
-    commandBankNeedsUpdating_ = true;
-
-    // Reset the self-destruct icon
-    MachGuiSelfDestructCommand::resetButtonState();
-
-    // Any active command should be cancelled - but deferred to next update
-    cancelActiveCommand();
-
-    // Selection has changed therefore we no longer have a squad
-    applyCommandToSquadron(false);
-
-    checkDismissNavigator();
-
-    // Add/remove any associated banks
-    setupActorBank();
-
-    // Remove reference to selected actors from 1st person and single icon corral
-    pCorralSingleIcon_->clear();
-    pFirstPerson_->resetActor();
 }
 
 MachInGameScreen::Actors MachInGameScreen::getVisibleActors() const
@@ -789,7 +630,7 @@ int MachInGameScreen::cursorFilter() const
 
 void MachInGameScreen::highlightActor(MachActor* pHighlightActor)
 {
-    if (selectedActors_.empty())
+    if (selectedActors().empty())
     {
         pHighlightedActor_ = pHighlightActor;
         pCorralSingleIcon_->setActor(pHighlightedActor_);
@@ -1179,7 +1020,7 @@ void MachInGameScreen::asynchronousUpdate()
 
         // Run along the commands, setting the visibility flag.
         bool forceInvisible
-            = selectedActors_.size() == 0 || !MachGui::canCommand(selectedActors_.front()->race());
+            = selectedActors().size() == 0 || !MachGui::canCommand(selectedActors().front()->race());
 
         for (const auto& pCommand : allCommands_)
         {
@@ -1338,57 +1179,6 @@ MachCameras* MachInGameScreen::cameras()
     return pCameras_.get();
 }
 
-// virtual
-bool MachInGameScreen::beNotified(W4dSubject* pSubject, W4dSubject::NotificationEvent event, int clientData)
-{
-    bool cancelSelection = false;
-
-    // We want to deselect the actor if being deleted, or entering an APC
-    switch (event)
-    {
-        case W4dSubject::DELETED:
-            cancelSelection = true;
-            break;
-
-        case W4dSubject::CLIENT_SPECIFIC:
-            if (clientData == MachLog::TELEPORTED_OUT_OF_WORLD || clientData == MachLog::ENTERED_WORLD
-                || clientData == MachLog::RACE_CHANGED || clientData == MachLog::CHANGED_CAMOUFLAGE_STATUS
-                || clientData == MachLog::CHANGED_MINERALS_CARRIED)
-            {
-                // Need to grey out or show the icon in the corral when leaving/entering APC
-                pCorralSingleIcon_->setActor(selectedActors().front(), true);
-                pCorral_->changed();
-                commandBankNeedsUpdating_ = true;
-            }
-            else if (clientData == MachLog::WEAPON_AVAILABILITY_CHANGED)
-            {
-                commandBankNeedsUpdating_ = true;
-            }
-            break;
-    }
-
-    // Cancel the selection if required
-    if (cancelSelection)
-    {
-        // Since we only observe MachActors, this cast, although unfortunate,
-        // should be safe.
-        MachActor* pActor = static_cast<MachActor*>(pSubject);
-
-        // Stop the navigator from being dismissed just because we are unselecting
-        // a deleted actor
-        if (isMachineNavigationContext())
-            pMachineNavigation_->remainVisible(true);
-
-        if (isConstructionNavigationContext())
-            pConstructionNavigation_->remainVisible(true);
-
-        // Do the work, but don't cancel the observer relation - let caller do that
-        unselect(pActor);
-    }
-
-    return ! cancelSelection;
-}
-
 bool MachInGameScreen::applyCommandToSquadron()
 {
     return applyCommandToSquadron_;
@@ -1397,12 +1187,6 @@ bool MachInGameScreen::applyCommandToSquadron()
 void MachInGameScreen::applyCommandToSquadron(bool apply)
 {
     applyCommandToSquadron_ = apply;
-}
-
-// virtual
-void MachInGameScreen::domainDeleted(W4dDomain*)
-{
-    // Do nothing
 }
 
 // virtual
@@ -1660,10 +1444,10 @@ void MachInGameScreen::updateCommandIcons()
         pSmallCommandIcons_->change();
 
     // Update special command icons
-    initiativeCommand()->update(selectedActors_);
-    MachGuiSelfDestructCommand::update(selectedActors_);
-    MachGuiIonAttackCommand::update(selectedActors_);
-    MachGuiNukeAttackCommand::update(selectedActors_);
+    initiativeCommand()->update(selectedActors());
+    MachGuiSelfDestructCommand::update(selectedActors());
+    MachGuiIonAttackCommand::update(selectedActors());
+    MachGuiNukeAttackCommand::update(selectedActors());
 }
 
 bool MachInGameScreen::isCorralVisible() const
@@ -1674,7 +1458,7 @@ bool MachInGameScreen::isCorralVisible() const
         || controlPanelContext_ == MachGui::CONSTRUCTION_NAVIGATION_MENU;
 
     // Only visible if there is more than one actor selected
-    visible &= (selectedActors_.size() > 1);
+    visible &= (selectedActors().size() > 1);
 
     // Only visible if control panel is not in the process of sliding in/out
     visible &= controlPanelXPos_ == MachGui::controlPanelOutXPos();
@@ -1690,7 +1474,7 @@ bool MachInGameScreen::isCorralSingleIconVisible() const
         || controlPanelContext_ == MachGui::CONSTRUCTION_NAVIGATION_MENU
         || controlPanelContext_ == MachGui::SINGLE_FACTORY || controlPanelContext_ == MachGui::HARDWARE_RESEARCH;
 
-    visible &= (selectedActors_.size() == 1 || (pHighlightedActor_ && selectedActors_.empty()));
+    visible &= (selectedActors().size() == 1 || (pHighlightedActor_ && selectedActors().empty()));
 
     // Only visible if control panel is not in the process of sliding in/out
     visible &= controlPanelXPos_ == MachGui::controlPanelOutXPos();
@@ -1861,7 +1645,7 @@ void MachInGameScreen::cursor2d(MachGui::Cursor2dType type, MachInGameCursors2d:
 void MachInGameScreen::setupActorBank()
 {
     // check for a single selected actor, and get its pointer
-    MachActor* pSelectedActor = (selectedActors_.size() == 1 ? selectedActors_.front() : nullptr);
+    MachActor* pSelectedActor = selection_.singleActor();
     MachLogFactory* pFactory = nullptr;
     MachLogHardwareLab* pHardwareLab = nullptr;
 
@@ -2607,7 +2391,7 @@ void MachInGameScreen::setupCorralAndCommandIcons()
     // Construct corral
     pCorral_ = new MachGuiCorral(pControlPanel_, Gui::Coord(1, 0), this);
     pCorral_->initialise();
-    pCorral_->add(selectedActors_);
+    pCorral_->appendActors(selectedActors());
 
     // Construct command icons
     Gui::Coord commandCoord(2, pCorral_->height() + 2);
@@ -2630,9 +2414,9 @@ void MachInGameScreen::updateCorralState()
     corralState_ = CORRAL_EMPTY;
 
     NEIL_STREAM("MachInGameScreen::updateCorralState()" << std::endl);
-    NEIL_STREAM("selectedActors_.size() " << selectedActors_.size() << std::endl);
+    NEIL_STREAM("selectedActors().size() " << selectedActors().size() << std::endl);
 
-    if (selectedActors_.size() > 0)
+    if (selectedActors().size() > 0)
     {
         bool allMachines = true;
         bool allConstructions = true;
@@ -2646,16 +2430,14 @@ void MachInGameScreen::updateCorralState()
 
         MachPhys::Race playerRace = MachLogRaces::instance().playerRace();
 
-        if (selectedActors_.size() == 1)
+        if (selectedActors().size() == 1)
         {
             corralState_ = CORRAL_ONEENTRY;
             NEIL_STREAM("   CORRAL_ONEENTRY" << std::endl);
         }
 
-        for (Actors::iterator iter = selectedActors_.begin(); iter != selectedActors_.end(); ++iter)
+        for (const MachActor* pActor : selectedActors())
         {
-            MachActor* pActor = *iter;
-
             // Work out if actor is enemy or friendly
             if (pActor->race() == playerRace)
             {

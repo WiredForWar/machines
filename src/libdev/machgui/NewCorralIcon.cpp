@@ -294,7 +294,6 @@ MachCorralIcons::MachCorralIcons(MachGuiCorral* pParent, const Gui::Coord& rel, 
         MachGuiCorralResource::buttonWidth(),
         MachGuiCorralResource::buttonHeight(),
         MachCorralIcons::columns())
-    , pCorral_(pParent)
     , pInGameScreen_(pInGameScreen)
 {
     // Intentionally Empty
@@ -305,12 +304,11 @@ MachCorralIcons::~MachCorralIcons()
     // Intentionally Empty
 }
 
-void MachCorralIcons::change()
+void MachCorralIcons::rebuild(std::span<MachActor* const> actors)
 {
     deleteAllChildren();
-    MachGuiCorral::Actors::iterator i = pCorral_->actors_.begin();
-    for (size_t j = 0; i != pCorral_->actors_.end(); ++i, ++j)
-        new MachGuiCorralResource(this, Gui::Coord(0, 0), *i, pInGameScreen_);
+    for (MachActor* pActor : actors)
+        new MachGuiCorralResource(this, Gui::Coord(0, 0), pActor, pInGameScreen_);
 
     childrenUpdated();
 }
@@ -320,7 +318,7 @@ void MachCorralIcons::add(MachActor* pActor)
     new MachGuiCorralResource(this, Gui::Coord(0, 0), pActor, pInGameScreen_);
 
     // note that "selected" voicemail is only given in the case of the first actor put into the corral
-    if (pActor->objectIsMachine() && MachGui::canCommand(pActor->race()) && pCorral_->actors_.size() == 1)
+    if (pActor->objectIsMachine() && MachGui::canCommand(pActor->race()) && children().size() == 1)
     {
         // give voicemail
         MachLogMachineVoiceMailManager::instance().postNewMail(*pActor, MachineVoiceMailEventID::SELECTED);
@@ -344,7 +342,6 @@ void MachCorralIcons::doDisplay()
 
 MachGuiCorral::MachGuiCorral(GuiDisplayable* pParent, const Gui::Coord& coord, MachInGameScreen* pInGameScreen)
     : MachGuiScrollArea(pParent, Gui::Boundary(coord, reqWidth(), reqHeight(pInGameScreen)), pInGameScreen)
-    , pInGameScreen_(pInGameScreen)
 {
 }
 
@@ -372,100 +369,16 @@ size_t MachCorralIcons::reqHeight(MachInGameScreen* pInGameScreen)
     return height;
 }
 
-MachPhys::Race MachGuiCorral::race() const
+void MachGuiCorral::appendActors(std::span<MachActor* const> actors)
 {
-    return MachLogRaces::instance().playerRace();
-}
-
-MachGuiCorral::Actors& MachGuiCorral::actors()
-{
-    return actors_;
-}
-
-const MachGuiCorral::Actors& MachGuiCorral::actors() const
-{
-    return actors_;
-}
-
-void MachGuiCorral::eraseAllActors()
-{
-    if (! actors_.empty())
-        actors_.erase(actors_.begin(), actors_.end());
-}
-
-void MachGuiCorral::clear()
-{
-    eraseAllActors();
-    pIcons_->change();
-    update();
-}
-
-bool MachGuiCorral::isSelected(MachActor* pActor) const
-{
-    return find(actors_.begin(), actors_.end(), pActor) != actors_.end();
-}
-
-void MachGuiCorral::add(MachActor* pActor)
-{
-    PRE(! isSelected(pActor));
-
-    // Add to the collection
-    actors_.push_back(pActor);
-
-    // Ensure updated
-    pIcons_->add(pActor);
-    update();
-}
-
-void MachGuiCorral::add(const ctl_pvector<MachActor>& actors)
-{
-    for (ctl_pvector<MachActor>::const_iterator iter = actors.begin(); iter != actors.end(); ++iter)
-    {
-        MachActor* pActor = (*iter);
-
-        ASSERT(! isSelected(pActor), "actor already selected");
-
-        // Add to the collection
-        actors_.push_back(pActor);
-
-        // Ensure updated
+    for (MachActor* pActor : actors)
         pIcons_->add(pActor);
-    }
-
     update();
 }
 
-void MachGuiCorral::remove(MachActor* pActor)
+void MachGuiCorral::rebuildActors(std::span<MachActor* const> actors)
 {
-    PRE(isSelected(pActor));
-
-    // Remove from the collection
-    Actors::iterator it = find(actors_.begin(), actors_.end(), pActor);
-    ASSERT(it != actors_.end(), "");
-
-    actors_.erase(it);
-
-    // Ensure updated
-    pIcons_->change();
-    update();
-}
-
-void MachGuiCorral::remove(const ctl_pvector<MachActor>& actors)
-{
-    for (ctl_pvector<MachActor>::const_iterator iter = actors.begin(); iter != actors.end(); ++iter)
-    {
-        MachActor* pActor = (*iter);
-        ASSERT(isSelected(pActor), "actor not selected");
-
-        // Remove from the collection
-        Actors::iterator it = find(actors_.begin(), actors_.end(), pActor);
-        ASSERT(it != actors_.end(), "");
-
-        actors_.erase(it);
-    }
-
-    // Ensure updated
-    pIcons_->change();
+    pIcons_->rebuild(actors);
     update();
 }
 

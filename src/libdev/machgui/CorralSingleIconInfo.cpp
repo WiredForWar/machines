@@ -105,7 +105,7 @@ public:
                  iter != pConstConstruction->machines().end();
                  ++iter)
             {
-                if ((*iter)->selectionState() != MachLog::SELECTED && MachGui::canCommand((*iter)->race()))
+                if (!pInGameScreen_->isSelected(**iter) && MachGui::canCommand((*iter)->race()))
                 {
                     pInGameScreen_->select(*iter);
                 }
