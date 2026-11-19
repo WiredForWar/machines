@@ -56,8 +56,6 @@ public:
 
     void hasFocus(bool) override;
 
-    void setMsgBoxButton(bool val) { msgBoxButton_ = val; };
-
 protected:
     void doHandleMouseClickEvent(const GuiMouseEvent& rel) override;
     void doHandleMouseExitEvent(const GuiMouseEvent& rel) override;
@@ -82,6 +80,5 @@ private:
     unsigned int stringId_{};
     bool highlighted_{};
     bool flash_{};
-    bool msgBoxButton_{};
     MachGui::ButtonEvent buttonEvent_;
 };
