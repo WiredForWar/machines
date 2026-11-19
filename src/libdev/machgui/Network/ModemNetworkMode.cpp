@@ -17,7 +17,6 @@
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "network/Network.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 
 MachGuiModemNetworkMode::MachGuiModemNetworkMode(GuiDisplayable* pParent, MachGuiStartupScreens* pStartupScreens)
     : MachGuiNetworkProtocolMode(pParent, pStartupScreens)

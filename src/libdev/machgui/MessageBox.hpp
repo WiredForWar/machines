@@ -3,33 +3,17 @@
  * (c) Charybdis Limited, 1998. All Rights Reserved
  */
 
-/*
-    MachGuiMessageBox
+#pragma once
 
-    A brief description of the class should go in here
-*/
+#include "machgui/Animation.hpp"
 
-#ifndef _MACHGUI_MSGBOX_HPP
-#define _MACHGUI_MSGBOX_HPP
-
-#include "base/base.hpp"
 #include "gui/Displayable.hpp"
 #include "gui/ResourceString.hpp"
-#include "machgui/Animation.hpp"
+
+#include "base/base.hpp"
 
 class MachGuiStartupScreens;
 class GuiImage;
-
-class MachGuiMessageBoxResponder
-// Canonical form
-{
-public:
-    MachGuiMessageBoxResponder();
-    virtual ~MachGuiMessageBoxResponder();
-
-    virtual bool okPressed();
-    virtual bool cancelPressed();
-};
 
 class MachGuiMessageBox : public GuiDisplayable
 // Canonical form revoked
@@ -68,7 +52,5 @@ private:
     MBType mbType_;
     MachGuiStartupScreens* pStartupScreens_;
 };
-
-#endif
 
 /* End MSGBOX.HPP ***************************************************/
