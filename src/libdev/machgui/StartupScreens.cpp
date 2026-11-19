@@ -3276,32 +3276,10 @@ bool MachGuiStartupScreens::handleDestroyPlayerMessage(const std::string& name)
     return false;
 }
 
-class MachGuiSessionLostMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiSessionLostMessageBoxResponder(MachGuiStartupScreens* pStartupScreens)
-        : pStartupScreens_(pStartupScreens) {};
-
-    bool okPressed() override
-    {
-        // Changed, do not exit the game
-        //      pStartupScreens_->contextFinishFromLobby();
-        return true;
-    }
-
-private:
-    MachGuiStartupScreens* pStartupScreens_;
-};
-
 bool MachGuiStartupScreens::handleSessionLostMessage()
 {
-    if (pMsgBoxResponder_)
-    {
-        delete pMsgBoxResponder_;
-        pMsgBoxResponder_ = nullptr;
-    }
-    // Display message box. Must choose game to join.
-    pMsgBoxResponder_ = new MachGuiSessionLostMessageBoxResponder(this);
+    delete pMsgBoxResponder_;
+    pMsgBoxResponder_ = nullptr;
     displayMsgBox(IDS_MULTI_ERROR_SESSION_LOST_MENUS);
     return true;
 }
