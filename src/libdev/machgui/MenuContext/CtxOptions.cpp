@@ -51,6 +51,8 @@
 #include "system/PathName.hpp"
 #include "system/Registry.hpp"
 
+#include <optional>
+
 namespace
 {
 
@@ -90,16 +92,14 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
 
         MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
             pStartupScreens,
-            pStartupScreens,
             Gui::Box(okTopLeft, buttonSize),
             IDS_MENUBTN_OK,
-            MachGui::ButtonEvent::DUMMY_OK);
+            [this] { applyOptions(); });
         MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-            pStartupScreens,
             pStartupScreens,
             Gui::Box(cancelTopLeft, buttonSize),
             IDS_MENUBTN_CANCEL,
-            MachGui::ButtonEvent::DUMMY_EXIT);
+            [this] { cancelOptions(); });
         pCancelBtn->escapeControl(true);
         pOkBtn->defaultControl(true);
     }
@@ -322,7 +322,7 @@ void MachGuiCtxOptions::update()
 {
     if (exitFromOptions_)
     {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
+        leaveOptions();
     }
     else
     {
@@ -330,76 +330,64 @@ void MachGuiCtxOptions::update()
     }
 }
 
-// virtual
-bool MachGuiCtxOptions::okayToSwitchContext()
+void MachGuiCtxOptions::applyOptions()
 {
-    return true;
+    const int oldScale = Config::uiScaleFactor.get();
+    writeToConfig();
+    SysRegistry::instance().reload();
+
+    const RenDisplay* pDisplay = W4dManager::instance().sceneManager()->pDevice()->display();
+    const RenDisplay::Mode& currentMode = pDisplay->currentMode();
+
+    std::optional<Gui::StringId> notice;
+    if (selectedResolution() != currentMode.size() || selectedWindowMode() != pDisplay->windowMode())
+        notice = IDS_MENUMESSAGE_RESOLUTION;
+    else if (oldScale != Config::uiScaleFactor.get())
+        notice = IDS_MENUMESSAGE_SCALE_FACTOR;
+
+    if (notice)
+    {
+        pStartupScreens_->displayOKMsgBox(
+            *notice,
+            {.onOk = [this] {
+                exitFromOptions_ = true;
+                return true;
+            }});
+    }
+    else
+    {
+        leaveOptions();
+    }
 }
 
-// virtual
-void MachGuiCtxOptions::buttonEvent(MachGui::ButtonEvent buttonEvent)
+void MachGuiCtxOptions::cancelOptions()
 {
-    if (buttonEvent == MachGui::ButtonEvent::DUMMY_OK)
-    {
-        int currentScaleFactorValue = Config::uiScaleFactor.get();
+    pCursorType_->setChecked(use2DMarker_);
+    pGrabMouse_->setChecked(grabCursor_);
+    pMusicVolume_->setValue(musicVolume_);
+    pSoundVolume_->setValue(soundVolume_);
+    vSyncModeDropDown_->setCurrentIndex(static_cast<int>(vsyncMode_));
+    setDisplaySettings(windowMode_, resolution_, refreshRate_);
+    pCameraAccelerationSlider_->setValue(zenithCameraAcceleration_);
 
-        writeToConfig();
+    Config::uiGroundCameraAcceleration.set(groundCameraAcceleration_);
 
-        SysRegistry::instance().reload();
+    leaveOptions();
+}
 
-        uint idsMessage;
+void MachGuiCtxOptions::leaveOptions()
+{
+    using enum MachGuiStartupScreens::Context;
 
-        bool bDisplayMessageBox = false;
-
-        const RenDisplay* pDisplay = W4dManager::instance().sceneManager()->pDevice()->display();
-        const RenDisplay::Mode& currentMode = pDisplay->currentMode();
-
-        int newScaleFactorValue = Config::uiScaleFactor.get();
-
-        // The display settings are applied when the game starts, so a change to any
-        // of them only takes effect after a restart.
-        if (selectedResolution() != currentMode.size() || selectedWindowMode() != pDisplay->windowMode())
-        {
-            idsMessage = IDS_MENUMESSAGE_RESOLUTION;
-            bDisplayMessageBox = true;
-        }
-
-        if (!bDisplayMessageBox && (currentScaleFactorValue != newScaleFactorValue))
-        {
-            idsMessage = IDS_MENUMESSAGE_SCALE_FACTOR;
-            bDisplayMessageBox = true;
-        }
-
-        if (bDisplayMessageBox)
-        {
-            // Inform user that changes will not take effect until the machine is rebooted
-            pStartupScreens_->displayOKMsgBox(
-                idsMessage,
-                {.onOk = [this] {
-                    exitFromOptions_ = true;
-                    return true;
-                }});
-        }
-        else
-        {
-            pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
-        }
-    }
-    else if (buttonEvent == MachGui::ButtonEvent::DUMMY_EXIT)
-    {
-        pCursorType_->setChecked(use2DMarker_);
-        pGrabMouse_->setChecked(grabCursor_);
-        pMusicVolume_->setValue(musicVolume_);
-        pSoundVolume_->setValue(soundVolume_);
-        vSyncModeDropDown_->setCurrentIndex(static_cast<int>(vsyncMode_));
-        setDisplaySettings(windowMode_, resolution_, refreshRate_);
-        pCameraAccelerationSlider_->setValue(zenithCameraAcceleration_);
-
-        // There is no explicit Ground camera control but it is possible to set different settings via config file
-        Config::uiGroundCameraAcceleration.set(groundCameraAcceleration_);
-
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::EXIT);
-    }
+    const MachGuiStartupScreens::Context destination =
+        pStartupScreens_->currentContext() == CTX_IGOPTIONS ? CTX_INGAMEOP : CTX_MAINMENU;
+#ifdef DEMO
+    constexpr bool animate{false};
+#else
+    constexpr bool animate{true};
+#endif
+    MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
+    pStartupScreens_->navigateTo(destination, animate);
 }
 
 void MachGuiCtxOptions::writeToConfig()
