@@ -10,7 +10,9 @@
 #include "machgui/SingleLineEditBox.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/ConnectionType.hpp"
+#include "machgui/Network/LobbyConnection.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
@@ -53,7 +55,7 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
         MachGui::Menu::menuLightTextOptions());
     pSingleLineEditBox_->maxChars(MAX_PLAYERNAME_LEN);
 
-    if (pStartupScreens_->startupData()->playerName() == "")
+    if (pStartupScreens_->lobbySetup()->playerName() == "")
     {
         GuiResourceString enterName(IDS_MENU_ENTERNAME);
         pSingleLineEditBox_->setText(enterName.asString());
@@ -61,7 +63,7 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
     }
     else
     {
-        pSingleLineEditBox_->setText(pStartupScreens_->startupData()->playerName());
+        pSingleLineEditBox_->setText(pStartupScreens_->lobbySetup()->playerName());
     }
 
     GuiManager::instance().charFocus(pSingleLineEditBox_);
@@ -78,9 +80,9 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
             pListBox, pListBox->width(), toDisplayString(type));
         pItem->setSelectedCallback([pStartupScreens, type] {
-            pStartupScreens->startupData()->setConnectionType(type);
+            MachGui::setLobbyConnectionType(type);
         });
-        if (type == pStartupScreens->startupData()->connectionType())
+        if (type == MachGui::lobbyConnectionType())
             pSelectedItem = pItem;
     }
 
@@ -130,7 +132,7 @@ bool MachGuiCtxMultiplayer::okayToSwitchContext()
 
             return false;
         }
-        else if (!pStartupScreens_->startupData()->connectionType().has_value()) // No connection type specified
+        else if (!MachGui::lobbyConnectionType().has_value()) // No connection type specified
         {
             pStartupScreens_->displayMsgBox(IDS_MENUMSG_CONNECTIONTYPE);
 
@@ -166,7 +168,7 @@ bool MachGuiCtxMultiplayer::okayToSwitchContext()
 
     if (playerName != "" && ! pSingleLineEditBox_->clearTextOnNextChar())
     {
-        pStartupScreens_->startupData()->playerName(playerName);
+        pStartupScreens_->lobbySetup()->playerName(playerName);
     }
 
     return true;

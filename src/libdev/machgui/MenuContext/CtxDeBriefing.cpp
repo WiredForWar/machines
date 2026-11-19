@@ -9,7 +9,7 @@
 #include "machgui/MenuContext/CtxDeBriefing.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/db/Database.hpp"
 #include "machgui/db/DbScenario.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machgui/ui/ScrollableText.hpp"
@@ -119,10 +119,10 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     switch (pStartupScreens_->inGameScreen().gameState())
     {
         case MachInGameScreen::WON:
-            winLoseText = pStartupScreens->startupData()->scenario()->textData().winText();
+            winLoseText = MachGuiDatabase::instance().currentScenario().textData().winText();
             break;
         case MachInGameScreen::LOST:
-            winLoseText = pStartupScreens->startupData()->scenario()->textData().loseText();
+            winLoseText = MachGuiDatabase::instance().currentScenario().textData().loseText();
             break;
             DEFAULT_ASSERT_BAD_CASE(pStartupScreens_->inGameScreen().gameState());
     }
@@ -130,7 +130,7 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     GuiResourceString taskHeading(IDS_TASKS);
     GuiResourceString taskCompleted(IDS_COMPLETEDTASK);
     GuiResourceString taskFailed(IDS_FAILEDTASK);
-    const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
+    const MachGuiDbTextData& textData = MachGuiDatabase::instance().currentScenario().textData();
 
     // Display task info, showing which tasks were completed
     for (int index = 0; index < textData.nTasks(); ++index)
@@ -164,9 +164,9 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     playDeBriefingVoicemail();
 
     // This might break the lobbying code - can't remember why I removed it - probably find out later :)
-    //   string ct = pStartupScreens->startupData()->connectionType();
+    //   string ct = pStartupScreens->lobbySetup()->connectionType();
     //   MachLogNetwork::instance().terminateAndReset();
-    //   pStartupScreens->startupData()->connectionType( ct );
+    //   pStartupScreens->lobbySetup()->connectionType( ct );
 
     TEST_INVARIANT;
 }
@@ -250,7 +250,7 @@ void MachGuiCtxDeBriefing::displayDeBriefImage()
             }
             else
             {
-                debriefPath = pStartupScreens_->startupData()->scenario()->debriefingPicture();
+                debriefPath = MachGuiDatabase::instance().currentScenario().debriefingPicture();
             }
             break;
         case MachInGameScreen::LOST:
@@ -260,7 +260,7 @@ void MachGuiCtxDeBriefing::displayDeBriefImage()
             }
             else
             {
-                debriefPath = pStartupScreens_->startupData()->scenario()->debriefingLosePicture();
+                debriefPath = MachGuiDatabase::instance().currentScenario().debriefingLosePicture();
             }
             break;
             DEFAULT_ASSERT_BAD_CASE(pStartupScreens_->inGameScreen().gameState());
@@ -298,7 +298,7 @@ void MachGuiCtxDeBriefing::playDeBriefingVoicemail()
 {
     stopPlayingDeBriefingVoicemail();
 
-    const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
+    const MachGuiDbTextData& textData = MachGuiDatabase::instance().currentScenario().textData();
 
     switch (pStartupScreens_->inGameScreen().gameState())
     {

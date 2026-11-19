@@ -13,7 +13,6 @@
 #include "machgui/SaveGames.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"
@@ -115,7 +114,7 @@ void MachGuiCtxSave::updateSaveGameList()
         pSaveGameList_,
         itemWidth,
         newSaveGameStr.asString());
-    pNewSaveGameName_->maxChars(MAX_SAVEGAMENAME_LEN);
+    pNewSaveGameName_->maxChars(25);
 
     // Add previously saved games into list box.
     uint numSavedGames = MachGuiDatabase::instance().nSavedGames();
@@ -283,7 +282,7 @@ bool MachGuiCtxSave::saveGame(const std::string& saveDisplayName)
     {
         // Store reference to save file in database file...
         MachGuiDbSavedGame* pNewSaveGame = new 
-            MachGuiDbSavedGame(saveDisplayName, savePathName.c_str(), pStartupScreens_->startupData()->scenario());
+            MachGuiDbSavedGame(saveDisplayName, savePathName.c_str(), &MachGuiDatabase::instance().currentScenario());
 
         if (MachGuiDatabase::instance().hasCurrentPlayer())
         {

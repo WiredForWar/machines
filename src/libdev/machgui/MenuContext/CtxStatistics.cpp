@@ -8,7 +8,7 @@
 #include "machgui/MenuContext/CtxStatistics.hpp"
 
 #include "machgui/GeneralStatistics.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/Statistics.hpp"
 #include "machgui/StatisticsDisplay.hpp"
@@ -202,7 +202,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     }
     else // Multi player mode
     {
-        const MachGuiStartupData::PlayerInfo* playerInfo = pStartupScreens->multiplayerSession().players().data();
+        const MachGui::MultiplayerSession::PlayerInfo* playerInfo = pStartupScreens->multiplayerSession().players().data();
         for (uint i = 0; i < 4; ++i)
         {
             std::string* name = nullptr;
@@ -231,8 +231,8 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
             if (!name)
                 continue;
 
-            if (playerInfo[i].status_ == MachGuiStartupData::PlayerInfo::HUMAN
-                || playerInfo[i].status_ == MachGuiStartupData::PlayerInfo::CONNECTION_LOST)
+            if (playerInfo[i].status_ == MachGui::MultiplayerSession::PlayerInfo::HUMAN
+                || playerInfo[i].status_ == MachGui::MultiplayerSession::PlayerInfo::CONNECTION_LOST)
             {
                 *name = playerInfo[i].playerName_;
             }

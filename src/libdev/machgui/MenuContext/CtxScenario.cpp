@@ -9,7 +9,6 @@
 
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
@@ -369,7 +368,7 @@ void MachGuiCtxScenario::updateSelectedScenario(MachGuiDbScenario& scenario)
 {
     PRE(MachGuiDatabase::instance().hasCurrentPlayer());
 
-    pStartupScreens_->startupData()->scenario(&scenario);
+    pStartupScreens_->selectCampaignScenario(scenario);
 
     MachGuiDatabase::instance().currentPlayer().lastSelectedScenario(&scenario);
 }

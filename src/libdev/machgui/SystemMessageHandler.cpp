@@ -29,7 +29,7 @@
 #include "machgui/internal/strings.hpp"
 #include "machgui/SystemMessageHandler.hpp"
 #include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/InGameChatMessages.hpp"
 
 class MachGuiSessionLostGameTerminatorEvent : public SimDiscreteEvent
@@ -111,7 +111,7 @@ bool MachGuiSystemMessageHandler::handleHostMessage()
         }
         MachGuiInGameChatMessages::instance().addMessage(Gui::formatResourceString(
             IDS_MULTI_ERROR_HOST_CONNECTION_LOST,
-            pStartupScreens_->startupData()->playerName()));
+            pStartupScreens_->lobbySetup()->playerName()));
         return true;
         //      return MachLogSystemMessageHandler::handleHostMessage();
     }

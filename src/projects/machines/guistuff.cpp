@@ -7,7 +7,7 @@
 #include "machgui/ConsoleCommands.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/MessageBroker.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
 #include "machgui/db/DbScenario.hpp"
@@ -57,7 +57,7 @@ void SDLApp::initialiseGui(StartedFromLobby startedFromLobby, IProgressReporter*
         // have to verify that the system really is in a lobbied state and doesn't just think it is.
         if (NetNetwork::instance().isLobbiedGame())
         {
-            pStartupScreens_->startupData()->playerName(NetNetwork::instance().localPlayerName());
+            pStartupScreens_->lobbySetup()->playerName(NetNetwork::instance().localPlayerName());
             if (MachLogNetwork::instance().isNodeLogicalHost())
             {
                 pStartupScreens_->multiplayerSession().hostGame(true);
@@ -67,14 +67,14 @@ void SDLApp::initialiseGui(StartedFromLobby startedFromLobby, IProgressReporter*
                 pStartupScreens_->multiplayerSession().hostGame(false);
                 // Send join message so that host can update availablePlayers list etc.
                 pStartupScreens_->messageBroker().sendJoinMessage(
-                    pStartupScreens_->startupData()->playerName(),
+                    pStartupScreens_->lobbySetup()->playerName(),
                     pStartupScreens_->multiplayerSession().uniqueMachineNumber());
             }
             // Initialise multiplayer settings ( assumes at least 1 planet and 1 scenario in Small map size ).
             MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(MachGuiDatabase::SMALL);
             MachGuiDbPlanet& planet = system.planet(0);
             MachGuiDbScenario& scenario = planet.scenario(0);
-            pStartupScreens_->startupData()->scenario(&scenario);
+            pStartupScreens_->lobbySetup()->scenario(&scenario);
             pStartupScreens_->switchContext(MachGuiStartupScreens::CTX_IMREADY);
         }
     }

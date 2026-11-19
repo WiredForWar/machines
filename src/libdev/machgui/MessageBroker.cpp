@@ -57,7 +57,7 @@ struct GameSettingsPacket
     bool fogOfWar_;
     MachLog::StartingResources startingResources_;
     MachLog::RandomStarts startingPosition_;
-    MultiplayerSession::VictoryCondition victoryCondition_;
+    MachGui::VictoryCondition victoryCondition_;
     int numPlayers_;
     MachPhys::Race playerRace_;
     MachLog::TechnologyLevel techLevel_;
@@ -187,21 +187,23 @@ void MachGuiMessageBroker::processUpdateGameSettingsMessage(MachGuiUpdateGameSet
     // Copy new information into game settings structure
     const GameSettingsPacket& packet = pMessage->gameSettings_;
     session_.receivedUpdateGameSettingsMessage({
+        {
+            packet.resources_,
+            packet.fogOfWar_,
+            packet.startingResources_,
+            packet.startingPosition_,
+            packet.victoryCondition_,
+            packet.techLevel_,
+            packet.superWeapons_,
+        },
         packet.mapSizeId_,
         packet.terrainTypeId_,
         packet.scenarioId_,
-        packet.resources_,
-        packet.fogOfWar_,
-        packet.startingResources_,
-        packet.startingPosition_,
-        packet.victoryCondition_,
         packet.numPlayers_,
         packet.playerRace_,
-        packet.techLevel_,
         packet.randomStartsSeed_,
         packet.broadcastAlliances_,
         packet.disableFirstPerson_,
-        packet.superWeapons_,
     });
 
     // Refresh any gui components...

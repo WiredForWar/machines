@@ -15,7 +15,7 @@
 #include "machgui/internal/SoundManager.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machgui/Cameras.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/Network/NetworkVariables.hpp"
 #include "machgui/AutoDeleteDisplayable.hpp"
 #include "machgui/PlayerColour.hpp"
@@ -39,6 +39,7 @@
 #include "machgui/ProgressIndicator.hpp"
 
 #include "machgui/GameLauncher.hpp"
+#include "machgui/GameSetupPreferences.hpp"
 #include "machgui/GameMenuContext.hpp"
 #include "machgui/MenuContext/Factory.hpp"
 
@@ -165,7 +166,8 @@ MachGuiStartupScreens::MachGuiStartupScreens(
 
     pReporter->report(75, 100); // 75% of gui stuff done
 
-    pStartupData_ = new MachGuiStartupData;
+    pLobbySetup_ = new MachGui::LobbySetup;
+    skirmishSetup_ = loadSkirmishDefaults();
     pDispositionNotifiable_ = new MachGuiDispositionChangeNotifiable(multiplayerSession(), gameType_);
 
     // Assign the database interface handler into machlog
@@ -225,7 +227,7 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
     MachGuiInGameChatMessages::instance().initialise(nullptr, nullptr);
     MachLogMessageBroker::install(nullptr);
     delete pMessageBroker_;
-    delete pStartupData_;
+    delete pLobbySetup_;
 }
 
 void MachGuiStartupScreens::loopCycle()
@@ -257,7 +259,7 @@ void MachGuiStartupScreens::loopCycle()
     // screens etc) if we do this here then the checkSwitchGuiRoot will work correctly wrt to loading screen stuff (I
     // hope!)
     if( MachLogNetwork::instance().isNetworkGame() /*and
-        not startupData()->terminalMultiPlayerGameProblem()*/ )
+        not lobbySetup()->terminalMultiPlayerGameProblem()*/ )
     {
         MachLogNetwork::instance().update();
     }
@@ -358,17 +360,29 @@ void MachGuiStartupScreens::checkSwitchGuiRoot()
         return;
     }
 
+    if (const auto* campaign = std::get_if<CampaignLaunch>(&request))
+    {
+        ProgressIndicator progress = prepareGameLaunch(true);
+        gameLauncher().startCampaign(progress, *campaign);
+        return;
+    }
+
+    if (const auto* skirmish = std::get_if<SkirmishLaunch>(&request))
+    {
+        ProgressIndicator progress = prepareGameLaunch(true);
+        gameLauncher().startSkirmish(progress, *skirmish);
+        return;
+    }
+
+    if (const auto* multiplayer = std::get_if<MultiplayerLaunch>(&request))
+    {
+        ProgressIndicator progress = prepareGameLaunch(true);
+        gameLauncher().startMultiplayer(progress, *multiplayer, multiplayerSession());
+        return;
+    }
+
     switch (std::get<RootChange>(request))
     {
-        case RootChange::Campaign:
-            switchGuiRootToGame();
-            break;
-        case RootChange::Skirmish:
-            switchGuiRootToSkirmishGame();
-            break;
-        case RootChange::Multiplayer:
-            switchGuiRootToMultiGame();
-            break;
         case RootChange::ResumeGame:
             releaseCachedMemory();
             pInGameScreen_->switchBackToInGame();
@@ -399,7 +413,7 @@ void MachGuiStartupScreens::checkSwitchGuiRoot()
 GameLauncher MachGuiStartupScreens::gameLauncher()
 {
     return GameLauncher(
-        *pSceneManager_, *pInGameScreen_, *pStartupData_, *pDispositionNotifiable_, *pMessageBroker_, pMenuCursor_,
+        *pSceneManager_, *pInGameScreen_, *pDispositionNotifiable_, *pMessageBroker_, pMenuCursor_,
         gameType_);
 }
 
@@ -413,21 +427,16 @@ ProgressIndicator MachGuiStartupScreens::prepareGameLaunch(bool showLoadingScree
     return progress;
 }
 
-void MachGuiStartupScreens::switchGuiRootToGame()
-{
-    PRE(gameType_ == NOGAME);
-
-    ProgressIndicator progress = prepareGameLaunch(true);
-    gameLauncher().startCampaign(progress);
-}
-
 void MachGuiStartupScreens::requestBarePlanet(const std::string& planetName, MachPhys::Race race)
 {
     PRE(gameType_ == NOGAME);
 
     switchContext(CTX_SKIRMISH_GAME);
     if (context_ == CTX_SKIRMISH_GAME)
-        pendingRootChange_ = BarePlanetRequest{ .name = planetName, .race = race };
+    {
+        MachGuiDatabase::instance().currentScenario(nullptr);
+        contextGame(BarePlanetRequest{ .name = planetName, .race = race });
+    }
 }
 
 void MachGuiStartupScreens::switchGuiRootToBarePlanet(const BarePlanetRequest& request)
@@ -435,24 +444,8 @@ void MachGuiStartupScreens::switchGuiRootToBarePlanet(const BarePlanetRequest& r
     PRE(gameType_ == NOGAME);
 
     ProgressIndicator progress = prepareGameLaunch(false);
+    activeBarePlanet_ = request;
     gameLauncher().startBarePlanet(progress, request.name, request.race);
-}
-
-void MachGuiStartupScreens::switchGuiRootToSkirmishGame()
-{
-    PRE(gameType_ == NOGAME);
-
-    ProgressIndicator progress = prepareGameLaunch(true);
-    gameLauncher().startSkirmish(progress);
-}
-
-void MachGuiStartupScreens::switchGuiRootToMultiGame()
-{
-    PRE(gameType_ == NOGAME);
-    HAL_STREAM("MachGuiStartupScreens::switchGuiRootToMultiGame\n");
-
-    ProgressIndicator progress = prepareGameLaunch(true);
-    gameLauncher().startMultiplayer(progress);
 }
 
 void MachGuiStartupScreens::buttonAction(ButtonEvent be)
@@ -650,13 +643,16 @@ void MachGuiStartupScreens::switchContext(Context newContext)
             }
             break;
         case CTX_GAME:
-            contextGame(RootChange::Campaign);
+            MachGuiDatabase::instance().currentScenario(pCampaignScenario_);
+            contextGame(CampaignLaunch{pCampaignScenario_});
             break;
         case CTX_MULTI_GAME:
-            contextGame(RootChange::Multiplayer);
+            MachGuiDatabase::instance().currentScenario(lobbySetup()->scenario());
+            contextGame(MultiplayerLaunch{lobbySetup()->scenario(), multiplayerSession().gameSettings()});
             break;
         case CTX_SKIRMISH_GAME:
-            contextGame(RootChange::Skirmish);
+            MachGuiDatabase::instance().currentScenario(skirmishSetup_.scenario);
+            contextGame(skirmishSetup_);
             break;
         case CTX_BACKTOGAME:
             contextGame(RootChange::ResumeGame);
@@ -1028,7 +1024,7 @@ void MachGuiStartupScreens::loopCycleInGame()
             case MachInGameScreen::LOST:
                 if (MachLogNetwork::instance().isNetworkGame())
                 {
-                    messageBroker().sendIveLostMessage(startupData()->playerName());
+                    messageBroker().sendIveLostMessage(lobbySetup()->playerName());
                 }
                 switchContext(CTX_DEFEATFLIC);
                 break;
@@ -1572,9 +1568,9 @@ void MachGuiStartupScreens::contextFinish()
     clearBothBuffers();
 }
 
-void MachGuiStartupScreens::contextGame(RootChange request)
+void MachGuiStartupScreens::contextGame(RootChangeRequest request)
 {
-    pendingRootChange_ = request;
+    pendingRootChange_ = std::move(request);
     cursorOn(false);
 
     // A game loaded straight from a planet has no scenario, and so no track of
@@ -1597,7 +1593,7 @@ void MachGuiStartupScreens::contextVictory()
     if (gameType() == CAMPAIGNGAME)
     {
         MachGuiDbPlayer& player = MachGuiDatabase::instance().currentPlayer();
-        MachGuiDbPlayerScenario& playerScenarioInfo = player.playerScenario(startupData()->scenario());
+        MachGuiDbPlayerScenario& playerScenarioInfo = player.playerScenario(&MachGuiDatabase::instance().currentScenario());
         MachLogRaces& races = MachLogRaces::instance();
         MachPhys::Race playerRace = races.playerRace();
         int score = MachLogRaces::instance().score(playerRace).grossScore();
@@ -1632,7 +1628,7 @@ void MachGuiStartupScreens::contextVictory()
     else if (gameType() == SKIRMISHGAME)
     {
         // Update the fact that this skirmish game has been played and won
-        startupData()->scenario()->hasBeenWon(true);
+        MachGuiDatabase::instance().currentScenario().hasBeenWon(true);
         MachGuiDatabase::instance().writeDatabase();
     }
 }
@@ -1647,7 +1643,7 @@ void MachGuiStartupScreens::contextDefeat()
     if (gameType() == CAMPAIGNGAME)
     {
         MachGuiDbPlayer& player = MachGuiDatabase::instance().currentPlayer();
-        MachGuiDbPlayerScenario& playerScenarioInfo = player.playerScenario(startupData()->scenario());
+        MachGuiDbPlayerScenario& playerScenarioInfo = player.playerScenario(&MachGuiDatabase::instance().currentScenario());
         MachLogRaces& races = MachLogRaces::instance();
         MachPhys::Race playerRace = races.playerRace();
         int score = MachLogRaces::instance().score(playerRace).grossScore();
@@ -1688,12 +1684,23 @@ MachGui::ButtonEvent MachGuiStartupScreens::lastButtonEvent() const
     return lastButtonEvent_;
 }
 
-MachGuiStartupData* MachGuiStartupScreens::startupData()
+void MachGuiStartupScreens::selectCampaignScenario(MachGuiDbScenario& scenario)
+{
+    pCampaignScenario_ = &scenario;
+    MachGuiDatabase::instance().currentScenario(&scenario);
+}
+
+void MachGuiStartupScreens::setSkirmishSetup(const MachGui::SkirmishLaunch& setup)
+{
+    skirmishSetup_ = setup;
+}
+
+MachGui::LobbySetup* MachGuiStartupScreens::lobbySetup()
 {
     NETWORK_STREAM("MachGuiStartupScreens::startupData " << static_cast<const void*>(this) << std::endl);
 
-    NETWORK_STREAM(" returning " << (void*)pStartupData_ << std::endl);
-    return pStartupData_;
+    NETWORK_STREAM(" returning " << (void*)pLobbySetup_ << std::endl);
+    return pLobbySetup_;
 }
 
 void MachGuiStartupScreens::desiredCdTrack(MachGuiStartupScreens::Music cdTrack)
@@ -1863,27 +1870,30 @@ void MachGuiStartupScreens::restartGame()
     PRE(gameType_ != NOGAME);
     PRE(gameType_ != MULTIGAME);
 
-    // Store because this gets reset in unloadGame()
-    GameType gt = gameType_;
+    const GameType type = gameType_;
+    const std::optional<BarePlanetRequest> barePlanet = activeBarePlanet_;
+
+    if (!barePlanet)
+    {
+        MachGuiDbScenario& scenario = MachGuiDatabase::instance().currentScenario();
+        if (type == CAMPAIGNGAME)
+            pCampaignScenario_ = &scenario;
+        else
+            skirmishSetup_.scenario = &scenario;
+    }
 
     unloadGame();
 
-    // Ensure current scenario set
-    MachGuiDatabase::instance().currentScenario(startupData()->scenario());
-
-    if (gt == CAMPAIGNGAME)
-    {
-        switchContext(CTX_GAME);
-    }
+    if (barePlanet)
+        requestBarePlanet(barePlanet->name, barePlanet->race);
     else
-    {
-        switchContext(CTX_SKIRMISH_GAME);
-    }
+        switchContext(type == CAMPAIGNGAME ? CTX_GAME : CTX_SKIRMISH_GAME);
 }
 
 void MachGuiStartupScreens::unloadGame()
 {
     gameLauncher().unloadGame();
+    activeBarePlanet_.reset();
 }
 void MachGuiStartupScreens::loadSavedGame(MachGuiDbSavedGame* pSavedGame)
 {
@@ -2023,7 +2033,7 @@ bool MachGuiStartupScreens::msgBoxIsBeingDisplayed() const
 
 MachGui::MultiplayerSession& MachGuiStartupScreens::multiplayerSession()
 {
-    return pStartupData_->multiplayerSession();
+    return pLobbySetup_->multiplayerSession();
 }
 
 void MachGuiStartupScreens::initializeMultiplayerSession()
@@ -2083,8 +2093,8 @@ void MachGuiStartupScreens::initializeMultiplayerSession()
             Config::netPlayerName.set(name);
             displayMsgBox(IDS_MENUMSG_NAMECHANGE, GuiStrings{name, previousName});
         },
-        .settingsReceived = [this] { pStartupData_->resolveLobbyScenario(); },
-        .prepareSettings = [this] { pStartupData_->prepareLobbySettings(); },
+        .settingsReceived = [this] { pLobbySetup_->resolveLobbyScenario(); },
+        .prepareSettings = [this] { pLobbySetup_->prepareLobbySettings(); },
         .canReceiveStart = [this] { return context_ != CTX_MULTI_GAME; },
         .lobbyChat = [](const std::string& message) {
             MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");

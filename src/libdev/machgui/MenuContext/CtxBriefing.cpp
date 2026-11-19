@@ -11,7 +11,6 @@
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/ui/ScrollableText.hpp"
 #include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
 #include "machgui/db/DbTextData.hpp"
 #include "machgui/db/DbScenario.hpp"
 #include "machgui/db/DbPlayerScenario.hpp"
@@ -108,7 +107,7 @@ void MachGuiCtxBriefing::displayObjectives()
     MachGuiDbPlayerScenario* pPlayerScenario = nullptr;
 
     if (MachGuiDatabase::instance().currentPlayer().hasPlayed(
-            *pStartupScreens_->startupData()->scenario(),
+            MachGuiDatabase::instance().currentScenario(),
             &pPlayerScenario))
     {
         pHintsBtn_->setEnabled(true);
@@ -130,7 +129,7 @@ void MachGuiCtxBriefing::displayObjectives()
 
     std::string objectiveAndTaskText;
     // Display of objective info.
-    const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
+    const MachGuiDbTextData& textData = MachGuiDatabase::instance().currentScenario().textData();
     if (textData.nObjectives())
     {
         objectiveAndTaskText = textData.objectiveText(0);
@@ -194,7 +193,7 @@ void MachGuiCtxBriefing::displayHints()
         GuiManager::instance().setFocus(pObjectiveBtn_);
     }
 
-    const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
+    const MachGuiDbTextData& textData = MachGuiDatabase::instance().currentScenario().textData();
     pTextInfo_->setText(textData.hintText());
 }
 
@@ -236,7 +235,7 @@ void MachGuiCtxBriefing::displayBriefingImage()
         pBriefImage_ = nullptr;
     }
     pStartupScreens_->clearAllSmackerAnimations();
-    const std::string& briefPath = pStartupScreens_->startupData()->scenario()->briefingPicture();
+    const std::string& briefPath = MachGuiDatabase::instance().currentScenario().briefingPicture();
     SysPathName briefPicture(briefPath);
     WAYNE_STREAM("MachGuiCtxScenario::updateSelectedScenario brief filename: " << briefPicture << std::endl);
 
@@ -274,7 +273,7 @@ void MachGuiCtxBriefing::playBriefingVoicemail()
 {
     stopPlayingBriefingVoicemail();
 
-    const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
+    const MachGuiDbTextData& textData = MachGuiDatabase::instance().currentScenario().textData();
     if (textData.nObjectives())
     {
         if (textData.hasobjectiveVoicemail(0))

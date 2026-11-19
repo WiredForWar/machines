@@ -11,7 +11,7 @@
 
 #include "base/Diag.hpp"
 #include "machgui/ChatWindow.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/SingleLineEditBox.hpp"
@@ -256,10 +256,10 @@ MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
     NetNetwork::instance().setDeterministicPingDropoutAllowed(true);
 
     int actualPlayers = 0;
-    for (int i = 0; i < pStartupScreens->startupData()->gameSettings()->numPlayers_; ++i)
+    for (int i = 0; i < session().gameSettings().numPlayers_; ++i)
     {
-        MachGuiStartupData::PlayerInfo::Status status = session().players()[i].status_;
-        if (status == MachGuiStartupData::PlayerInfo::HUMAN || status == MachGuiStartupData::PlayerInfo::COMPUTER)
+        MachGui::MultiplayerSession::PlayerInfo::Status status = session().players()[i].status_;
+        if (status == MachGui::MultiplayerSession::PlayerInfo::HUMAN || status == MachGui::MultiplayerSession::PlayerInfo::COMPUTER)
             actualPlayers++;
     }
 
@@ -305,7 +305,7 @@ bool MachGuiCtxImReady::doHandleKeyEvent(const GuiKeyEvent& e)
         if (!pSingleLineEditBox_->text().empty() && ! pSingleLineEditBox_->clearTextOnNextChar())
         {
             // Add players name onto chat message
-            std::string chatMessage(startupData().playerName());
+            std::string chatMessage(lobbySetup().playerName());
             chatMessage += " : ";
             chatMessage += pSingleLineEditBox_->text();
 
@@ -372,7 +372,7 @@ void MachGuiCtxImReady::update()
         {
             // Connection succeeded — send join message so host updates player list
             pStartupScreens_->messageBroker().sendJoinMessage(
-                pStartupScreens_->startupData()->playerName(),
+                pStartupScreens_->lobbySetup()->playerName(),
                 session().uniqueMachineNumber());
         }
         else
@@ -410,7 +410,7 @@ void MachGuiCtxImReady::update()
             if ( not session().isHost() and not NetNetwork::instance().imStuffed() and
         pHasCDTransmissionTimer_->time() > timeGap )
             {
-                pStartupScreens_->messageBroker().sendHasMachinesCDMessage( startupData().playerName(),
+                pStartupScreens_->messageBroker().sendHasMachinesCDMessage( lobbySetup().playerName(),
                                                                             MachGui::machinesCDIsAvailable( 1 ) or
         MachGui::machinesCDIsAvailable( 2 ) ); pHasCDTransmissionTimer_->time( 0 );
             }
@@ -423,18 +423,18 @@ void MachGuiCtxImReady::update()
         //  if( NetNetwork::instance().isLobbiedGame() )
                 {
                     NETWORK_STREAM("MachGuiCtxImReady::MachGuiCtxImReady numPlayers_ " <<
-        startupData().gameSettings()->numPlayers_ << std::endl ); for( int i = 0; i < 4; ++i )
+        session().gameSettings().numPlayers_ << std::endl ); for( int i = 0; i < 4; ++i )
                     {
-                        MachGuiStartupData::PlayerInfo::Status status = session().players()[i].status_;
+                        MachGui::MultiplayerSession::PlayerInfo::Status status = session().players()[i].status_;
                         NETWORK_STREAM( session().players()[i].getDisplayName() << " " << (int)status << std::endl
         );
                     }
                     int actualPlayers = 0;
-                    for( int i = 0; i < startupData().gameSettings()->numPlayers_; ++i )
+                    for( int i = 0; i < session().gameSettings().numPlayers_; ++i )
                     {
-                        MachGuiStartupData::PlayerInfo::Status status = session().players()[i].status_;
-                        if( status == MachGuiStartupData::PlayerInfo::HUMAN or
-                            status == MachGuiStartupData::PlayerInfo::COMPUTER )
+                        MachGui::MultiplayerSession::PlayerInfo::Status status = session().players()[i].status_;
+                        if( status == MachGui::MultiplayerSession::PlayerInfo::HUMAN or
+                            status == MachGui::MultiplayerSession::PlayerInfo::COMPUTER )
                                 actualPlayers++;
                     }
                     if( actualPlayers == 0 and pCreationTimer_->time() > 45 )
@@ -551,7 +551,7 @@ void MachGuiCtxImReady::updateStartAndReadyButtons()
         }
         else
         {
-            bool ready = session().isReady(startupData().playerName());
+            bool ready = session().isReady(lobbySetup().playerName());
             pImReadyButton_->setReady(ready);
             pImReadyButton_->setEnabled(true);
         }
@@ -572,8 +572,8 @@ void MachGuiCtxImReady::buttonEvent(MachGui::ButtonEvent buttonEvent)
         ASSERT(! session().isHost(), "Host shouldn't be able to press I'm Ready button");
 
         pStartupScreens_->messageBroker().sendImReadyMessage(
-            startupData().playerName(),
-            ! session().isReady(startupData().playerName()));
+            lobbySetup().playerName(),
+            ! session().isReady(lobbySetup().playerName()));
     }
     else if (buttonEvent == MachGui::ButtonEvent::START)
     {
@@ -603,7 +603,7 @@ void MachGuiCtxImReady::buttonEvent(MachGui::ButtonEvent buttonEvent)
         if (!pSingleLineEditBox_->text().empty() && ! pSingleLineEditBox_->clearTextOnNextChar())
         {
             // Add players name onto chat message
-            std::string chatMessage(startupData().playerName());
+            std::string chatMessage(lobbySetup().playerName());
             chatMessage += " : ";
             chatMessage += pSingleLineEditBox_->text();
 
@@ -670,9 +670,9 @@ bool MachGuiCtxImReady::okayToSwitchContext()
         // Store connection type because terminateAndReset sets it to "".
         //
         // Hal 3/2/99. Commented out because it causes a crash. Unneccessary anyway?
-        // string ct = startupData().connectionType();
+        // string ct = lobbySetup().connectionType();
         // MachLogNetwork::instance().terminateAndReset();
-        // startupData().connectionType( ct );
+        // lobbySetup().connectionType( ct );
         MachLogNetwork::instance().resetSession();
 
         // Initialise all data in player info slots.
@@ -691,7 +691,7 @@ void MachGuiCtxImReady::sendCancelMessage()
     }
     else
     {
-        pStartupScreens_->messageBroker().sendClientCancelMessage(startupData().playerName());
+        pStartupScreens_->messageBroker().sendClientCancelMessage(lobbySetup().playerName());
     }
     // Sleep to make sure that message gets sent
     for (int i = 0; i < 10; ++i)
@@ -708,12 +708,12 @@ MachGui::MultiplayerSession& MachGuiCtxImReady::session()
     return pStartupScreens_->multiplayerSession();
 }
 
-MachGuiStartupData& MachGuiCtxImReady::startupData()
+MachGui::LobbySetup& MachGuiCtxImReady::lobbySetup()
 {
     PRE(pStartupScreens_);
-    PRE(pStartupScreens_->startupData());
+    PRE(pStartupScreens_->lobbySetup());
 
-    return *pStartupScreens_->startupData();
+    return *pStartupScreens_->lobbySetup();
 }
 
 void MachGuiCtxImReady::updateGameSettings()
@@ -756,7 +756,7 @@ void MachGuiCtxImReady::updateGameSettings()
 
     using namespace MachGui::Menu;
     const auto& rules = session().gameSettings();
-    const MachGuiDbScenario& scenario = *startupData().scenario();
+    const MachGuiDbScenario& scenario = *lobbySetup().scenario();
     addSetting(IDS_MENU_FOGOFWAR, settingText(rules.fogOfWar_, OnOff));
     addSetting(IDS_MENU_RESOURCES, settingText(rules.resources_, Resources));
     addSetting(IDS_MENU_STARTINGRESOURCES, settingText(rules.startingResources_, StartingResources));

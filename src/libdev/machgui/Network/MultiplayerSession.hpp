@@ -1,9 +1,7 @@
 #pragma once
 
+#include "machgui/GameSetup.hpp"
 #include "machgui/Network/MessageLimits.hpp"
-
-#include "machlog/World/MachLog.hpp"
-#include "machphys/machphys.hpp"
 
 #include <array>
 #include <functional>
@@ -18,21 +16,7 @@ namespace MachGui
 class MultiplayerSession
 {
 public:
-    enum VictoryCondition : uint8
-    {
-        VC_DEFAULT,
-        VC_TOTALANNIHILATION,
-        VC_DESTROYPOD,
-        VC_TIMED5,
-        VC_TIMED10,
-        VC_TIMED15,
-        VC_TIMED30,
-        VC_TIMED45,
-        VC_TIMED60,
-        VC_TIMED90,
-        VC_TIMED120,
-        VC_TIMED180
-    };
+    using enum VictoryCondition;
 
     struct PlayerInfo
     {
@@ -54,24 +38,7 @@ public:
         bool hasMachinesCD_{};
     };
 
-    struct GameSettings
-    {
-        uint mapSizeId_;
-        uint terrainTypeId_;
-        uint scenarioId_;
-        MachLog::ResourcesAvailable resources_;
-        bool fogOfWar_;
-        MachLog::StartingResources startingResources_;
-        MachLog::RandomStarts startingPosition_;
-        VictoryCondition victoryCondition_;
-        int numPlayers_;
-        MachPhys::Race playerRace_;
-        MachLog::TechnologyLevel techLevel_;
-        uint32_t randomStartsSeed_;
-        bool broadcastAlliances_;
-        bool disableFirstPerson_;
-        bool superWeapons_{};
-    };
+    using GameSettings = MultiplayerSettings;
 
     using Roster = std::array<PlayerInfo, 4>;
 

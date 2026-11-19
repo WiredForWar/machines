@@ -4,7 +4,6 @@
 #include "machgui/InGameScreen.hpp"
 #include "machgui/LoadSaveGameExtras.hpp"
 #include "machgui/SaveGames.hpp"
-#include "machgui/StartupData.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"
@@ -1263,7 +1262,7 @@ void saveGameCommand(MachGuiStartupScreens* pStartup, const Request& request, Co
 
     const std::string& saveName = std::get<std::string>(request.arguments[0].value);
 
-    if (!pStartup->startupData()->scenario())
+    if (!MachGuiDatabase::instance().hasCurrentScenario())
     {
         console.reportError("Cannot save: this game has no scenario catalogue entry.");
         return;
@@ -1289,7 +1288,7 @@ void saveGameCommand(MachGuiStartupScreens* pStartup, const Request& request, Co
 
     if (success)
     {
-        MachGuiDbScenario* pScenario = pStartup->startupData()->scenario();
+        MachGuiDbScenario* pScenario = &MachGuiDatabase::instance().currentScenario();
         auto* pNewSave = new MachGuiDbSavedGame(saveName, savePathName.c_str(), pScenario);
 
         if (MachGuiDatabase::instance().hasCurrentPlayer())

@@ -12,6 +12,7 @@
 #ifndef _MACHINES_STARTUP_HPP
 #define _MACHINES_STARTUP_HPP
 
+#include "machgui/GameSetup.hpp"
 #include "machgui/GameType.hpp"
 #include "machgui/MenuContext/ButtonEvent.hpp"
 #include "machgui/MenuContext/MenuScreen.hpp"
@@ -41,7 +42,7 @@ class MachInGameScreen;
 class W4dRoot;
 class GuiKeyEvent;
 class AniSmacker;
-class MachGuiStartupData;
+
 class MachGuiMessageBroker;
 class MachGuiAutoDeleteDisplayable;
 class MachGuiDbSavedGame;
@@ -53,6 +54,7 @@ namespace MachGui
 {
 
 class GameLauncher;
+class LobbySetup;
 class MultiplayerSession;
 class GameMenuContext;
 class ProgressIndicator;
@@ -107,7 +109,9 @@ public:
     void desiredCdTrack(Music);
 
     // Holdall for data setup by startup screens.
-    MachGuiStartupData* startupData();
+    MachGui::LobbySetup* lobbySetup();
+    void selectCampaignScenario(MachGuiDbScenario& scenario);
+    void setSkirmishSetup(const MachGui::SkirmishLaunch& setup);
     MachGui::MultiplayerSession& multiplayerSession();
 
     using Context = MachGui::MenuScreen;
@@ -256,9 +260,6 @@ protected:
     void checkContextTimeout();
 
     void checkSwitchGuiRoot();
-    void switchGuiRootToGame();
-    void switchGuiRootToMultiGame();
-    void switchGuiRootToSkirmishGame();
 
     void updateSound(const MexTransform3d& transf);
 
@@ -323,9 +324,6 @@ private:
     enum class RootChange
     {
         Menus,
-        Campaign,
-        Skirmish,
-        Multiplayer,
         ResumeGame,
     };
 
@@ -335,12 +333,14 @@ private:
         MachPhys::Race race{};
     };
 
-    using RootChangeRequest = std::variant<std::monostate, RootChange, BarePlanetRequest>;
+    using RootChangeRequest = std::variant<
+        std::monostate, RootChange, BarePlanetRequest, MachGui::CampaignLaunch, MachGui::SkirmishLaunch,
+        MachGui::MultiplayerLaunch>;
 
     MachGui::GameLauncher gameLauncher();
     MachGui::ProgressIndicator prepareGameLaunch(bool showLoadingScreen);
 
-    void contextGame(RootChange request);
+    void contextGame(RootChangeRequest request);
     void switchGuiRootToBarePlanet(const BarePlanetRequest& request);
     void contextVictory();
     void contextDefeat();
@@ -389,7 +389,10 @@ private:
     MessageBoxActions messageBoxActions_{};
     GameType gameType_;
     std::unique_ptr<MachGui::GameMenuContext> pCurrContext_{};
-    MachGuiStartupData* pStartupData_;
+    MachGui::LobbySetup* pLobbySetup_;
+    MachGuiDbScenario* pCampaignScenario_{};
+    MachGui::SkirmishLaunch skirmishSetup_{};
+    std::optional<BarePlanetRequest> activeBarePlanet_{};
     MachGuiMessageBroker* pMessageBroker_;
     MachGuiAutoDeleteDisplayable* pMustContainMouse_; // A gui displayable that is present only if the mouse if inside
                                                       // it's boundary ( generally drop-down list boxes )
