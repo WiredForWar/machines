@@ -13,12 +13,24 @@
 #define _MACHGUI_CTXINGAM_HPP
 
 #include "machgui/GameMenuContext.hpp"
+#include "machgui/GameType.hpp"
+#include "machgui/MenuContext/GameActions.hpp"
+
+namespace MachGui
+{
+class DialogHost;
+}
 
 class MachGuiCtxInGameOptions : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxInGameOptions(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxInGameOptions(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs,
+        MachGui::GameType gameType,
+        MachGui::GameMenuActions gameActions);
     ~MachGuiCtxInGameOptions() override;
 
     void CLASS_INVARIANT;
@@ -34,6 +46,9 @@ private:
 
     MachGuiCtxInGameOptions(const MachGuiCtxInGameOptions&) = delete;
     MachGuiCtxInGameOptions& operator=(const MachGuiCtxInGameOptions&) = delete;
+    MachGui::DialogHost& dialogs_;
+    MachGui::GameType gameType_;
+    MachGui::GameMenuActions gameActions_;
 };
 
 #endif

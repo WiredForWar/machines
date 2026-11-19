@@ -23,11 +23,20 @@ class MachGuiDbScenario;
 class GuiContainer;
 class MachGuiDropDownListBoxCreator;
 
+namespace MachGui
+{
+class PopupHost;
+}
+
 class MachGuiCtxSkirmish : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxSkirmish(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::PopupHost& popups,
+        std::function<void(const MachGui::SkirmishLaunch&)> applySetup);
     ~MachGuiCtxSkirmish() override;
 
     void CLASS_INVARIANT;
@@ -60,6 +69,8 @@ private:
     MachGuiSingleSelectionListBox* pTerrainTypeList_;
     MachGuiSingleSelectionListBox* pScenarioList_;
     MachGuiDropDownListBoxCreator* pNumPlayersSelector_{};
+    MachGui::PopupHost& popups_;
+    std::function<void(const MachGui::SkirmishLaunch&)> applySetup_;
 };
 
 #endif

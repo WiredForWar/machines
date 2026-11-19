@@ -14,11 +14,19 @@
 
 #include "machgui/GameMenuContext.hpp"
 
+namespace MachGui
+{
+class MenuAnimations;
+}
+
 class MachGuiCtxHotKeys : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxHotKeys(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxHotKeys(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::MenuAnimations& media);
     ~MachGuiCtxHotKeys() override;
 
     void CLASS_INVARIANT;
@@ -32,6 +40,7 @@ private:
     MachGuiCtxHotKeys& operator=(const MachGuiCtxHotKeys&) = delete;
 
     void readHotkeyData(const std::string& hotKeyDataFileName, std::string& hotkeyString, uint& linesInString);
+    MachGui::MenuAnimations& media_;
 };
 
 #endif

@@ -7,10 +7,13 @@
 //
 
 #include "machgui/MenuContext/CtxBriefing.hpp"
+
+#include "machgui/ui/MenuAnimations.hpp"
+#include "gui/ResourceString.hpp"
+#include "gui/Root.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/ui/ScrollableText.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/DbTextData.hpp"
 #include "machgui/db/DbScenario.hpp"
 #include "machgui/db/DbPlayerScenario.hpp"
@@ -32,29 +35,33 @@
 #include "gui/Manager.hpp"
 #include <algorithm>
 
-MachGuiCtxBriefing::MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sk", pStartupScreens)
+MachGuiCtxBriefing::MachGuiCtxBriefing(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::MenuAnimations& media)
+    : MachGui::GameMenuContext("sk", pMenuRoot, navigation)
     , pBriefImage_(nullptr)
+    , media_(media)
 {
-    const MachGui::MenuScreen cancelScreen = pStartupScreens->currentContext() == MachGui::CTX_IGBRIEFING
+    const MachGui::MenuScreen cancelScreen = currentMenu() == MachGui::CTX_IGBRIEFING
         ? MachGui::CTX_INGAMEOP : MachGui::CTX_SCENARIO;
     pOkBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(131, 363, 301, 401) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         [this] { startGame(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(132, 416, 301, 453) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         open(cancelScreen));
     pHintsBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(357, 363, 526, 401) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_HINTS,
         [this] { displayHints(); });
     pObjectiveBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(356, 416, 526, 453) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OBJECTIVES,
         [this] { displayObjectives(); });
@@ -63,7 +70,7 @@ MachGuiCtxBriefing::MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens)
     setKeyActions([this] { startGame(); }, open(cancelScreen));
 
     pTextInfo_ = MachGuiScrollableText::createWithScrollBar(
-        pStartupScreens, Gui::Box(23, 21, 305, 336), { .gap = 1 });
+        pMenuRoot, Gui::Box(23, 21, 305, 336), { .gap = 1 });
 
     displayObjectives();
     displayBriefingImage();
@@ -137,7 +144,7 @@ void MachGuiCtxBriefing::displayObjectives()
     GuiResourceString taskHeading(IDS_TASKS);
     GuiResourceString taskCompleted(IDS_COMPLETEDTASK);
 
-    if (pStartupScreens_->currentContext() == MachGuiStartupScreens::CTX_BRIEFING)
+    if (currentMenu() == MachGui::CTX_BRIEFING)
     {
         // Display task info before game has started
         for (int index = 0; index < textData.nTasks(); ++index)
@@ -205,7 +212,7 @@ void MachGuiCtxBriefing::startGame()
 #else
     constexpr auto startScreen = MachGui::CTX_ENTRYFLIC;
 #endif
-    navigate(pStartupScreens_->currentContext() == MachGui::CTX_IGBRIEFING ? MachGui::CTX_BACKTOGAME : startScreen, false);
+    navigate(currentMenu() == MachGui::CTX_IGBRIEFING ? MachGui::CTX_BACKTOGAME : startScreen, false);
 }
 
 void MachGuiCtxBriefing::displayBriefingImage()
@@ -215,7 +222,7 @@ void MachGuiCtxBriefing::displayBriefingImage()
         delete pBriefImage_;
         pBriefImage_ = nullptr;
     }
-    pStartupScreens_->clearAllSmackerAnimations();
+    media_.clear();
     const std::string& briefPath = MachGuiDatabase::instance().currentScenario().briefingPicture();
     SysPathName briefPicture(briefPath);
     WAYNE_STREAM("MachGuiCtxScenario::updateSelectedScenario brief filename: " << briefPicture << std::endl);
@@ -237,13 +244,13 @@ void MachGuiCtxBriefing::displayBriefingImage()
                 animationCoord.x() + topLeft.second,
                 animationCoord.y() + topLeft.first);
             pSmackerAnimation->setScaleFactor(MachGui::menuScaleFactor());
-            pStartupScreens_->addSmackerAnimation(pSmackerAnimation);
+            media_.add(pSmackerAnimation);
         }
         else if (briefPicture.extension() == "bmp")
         {
             // File is a bitmap
             pBriefImage_ = new GuiImage(
-                pStartupScreens_,
+                pMenuRoot_,
                 animationCoord,
                 MachGui::getScaledImage(briefPath, MachGui::menuScaleFactor()));
         }

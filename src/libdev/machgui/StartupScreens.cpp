@@ -216,7 +216,7 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
     delete pInGameScreen_;
     delete pPlayingSmacker_;
 
-    clearAllSmackerAnimations();
+    menuAnimations_.clear();
 
     releaseCachedMemory();
     delete pMenuCursor_;
@@ -570,7 +570,7 @@ void MachGuiStartupScreens::switchContext(Context newContext)
 
     // Stop playing any animation
     stopPlayingAnimation();
-    clearAllSmackerAnimations();
+    menuAnimations_.clear();
 
     MachLogNetwork& network = MachLogNetwork::instance();
     console_->setCheatsEnabled(!network.isNetworkGame());
@@ -579,6 +579,11 @@ void MachGuiStartupScreens::switchContext(Context newContext)
     context_ = newContext;
 
     pCurrContext_ = MachGui::makeMenuContext(*this, context_);
+    if (pCurrContext_)
+    {
+        cursorOn(true);
+        desiredCdTrack(MENU_MUSIC);
+    }
 
     switch (context_)
     {
@@ -788,7 +793,7 @@ void MachGuiStartupScreens::loopCycleStartupScreens()
 
         pSceneManager_->pDevice()->start2D();
         displayGui();
-        playSmackerAnimations();
+        menuAnimations_.play();
         pSceneManager_->pDevice()->end2D();
 
         if (pendingScreenShot_)
@@ -1652,34 +1657,9 @@ MachGui::PopupHost& MachGuiStartupScreens::popups()
     return popups_;
 }
 
-void MachGuiStartupScreens::addSmackerAnimation(AniSmacker* animation)
+MenuAnimations& MachGuiStartupScreens::menuAnimations()
 {
-    PRE(animation != nullptr);
-    smackerAnims_.push_back(animation);
-}
-
-void MachGuiStartupScreens::clearAllSmackerAnimations()
-{
-    for (SmackerAnims::iterator i = smackerAnims_.begin(); i != smackerAnims_.end(); ++i)
-    {
-        delete *i;
-    }
-
-    smackerAnims_.erase(smackerAnims_.begin(), smackerAnims_.end());
-}
-
-void MachGuiStartupScreens::playSmackerAnimations()
-{
-    // Cycle through list of smacker files setup by a particular context
-    // and play next frame of animation ( looping if necessary ).
-    for (SmackerAnims::iterator i = smackerAnims_.begin(); i != smackerAnims_.end(); ++i)
-    {
-        AniSmacker* pCurrentAnimation = *i;
-        // loop animation
-        pCurrentAnimation->playNextFrame(RenDevice::current());
-        if (pCurrentAnimation->isFinished())
-            pCurrentAnimation->rewind();
-    }
+    return menuAnimations_;
 }
 
 // static

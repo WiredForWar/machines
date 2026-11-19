@@ -30,11 +30,26 @@ namespace MachGui
 class LobbySetup;
 }
 
+class MachGuiMessageBroker;
+namespace MachGui
+{
+class DialogHost;
+class PopupHost;
+}
+
 class MachGuiCtxImReady : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxImReady(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::LobbySetup& lobby,
+        MachGuiMessageBroker& broker,
+        MachGui::DialogHost& dialogs,
+        MachGui::PopupHost& popups,
+        Action finishLobby,
+        std::function<bool()> hostLost);
     ~MachGuiCtxImReady() override;
 
     bool doHandleKeyEvent(const GuiKeyEvent&) override;
@@ -56,8 +71,6 @@ protected:
 
     MachGui::LobbySetup& lobbySetup();
     MachGui::MultiplayerSession& session();
-    // PRE( pStartupScreens_ );
-    // PRE( pStartupScreens_->lobbySetup() );
 
 private:
     void cancelLobby();
@@ -86,6 +99,12 @@ private:
     bool cancelInProgress_{};
     bool joinCompleted_{};
     bool joinFailed_{};
+    MachGui::LobbySetup& lobby_;
+    MachGuiMessageBroker& broker_;
+    MachGui::DialogHost& dialogs_;
+    MachGui::PopupHost& popups_;
+    Action finishLobby_;
+    std::function<bool()> hostLost_;
 };
 
 #endif

@@ -7,6 +7,10 @@
 
 #include "machgui/MenuContext/CtxJoin.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "machgui/ui/PopupHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/EditBoxListBoxItem.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/Network/IPXNetworkMode.hpp"
@@ -17,7 +21,6 @@
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/Network/LobbySetup.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
 #include "machgui/db/DbScenario.hpp"
@@ -39,26 +42,33 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 
-MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sc", pStartupScreens)
+MachGuiCtxJoin::MachGuiCtxJoin(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs,
+    MachGui::PopupHost& popups,
+    MachGui::LobbySetup& lobby)
+    : MachGui::GameMenuContext("sc", pMenuRoot, navigation)
+    , dialogs_(dialogs)
+    , lobby_(lobby)
 {
     pJoinBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(414, 51, 605, 93) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_JOIN,
         [this] { joinGame(); });
     pCreateBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(414, 157, 605, 200) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CREATE,
         [this] { createGame(); });
     pShowGamesBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(414, 251, 605, 293) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SHOWGAMES,
         [this] { showGames(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(414, 348, 605, 390) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         open(MachGui::CTX_MULTIPLAYER));
@@ -69,7 +79,7 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
 
     using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
     pGamesList_ = MachGui::Menu::addTitledSelectionList(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(48, 56, 262, 300),
         IDS_MENULB_GAMES,
         { .scrollBar = ScrollBar::BESIDE_PANEL, .headingPadding = 1 });
@@ -80,7 +90,7 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
     });
 
     // Clear join game info.
-    pStartupScreens->lobbySetup()->resetData();
+    lobby_.resetData();
     addNewGameListItem();
 
     MachLogNetwork::instance().resetSession();
@@ -90,19 +100,19 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
     switch (protocol)
     {
         case NetNetwork::NetworkProtocol::UDP:
-            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pStartupScreens, pStartupScreens->dialogs());
+            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pMenuRoot, dialogs_);
             break;
         case NetNetwork::NetworkProtocol::IPX:
-            pNetworkProtocol_ = new MachGuiIPXNetworkMode(pStartupScreens, pStartupScreens->dialogs());
+            pNetworkProtocol_ = new MachGuiIPXNetworkMode(pMenuRoot, dialogs_);
             break;
         case NetNetwork::NetworkProtocol::TCPIP:
-            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pStartupScreens, pStartupScreens->dialogs());
+            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pMenuRoot, dialogs_);
             break;
         case NetNetwork::NetworkProtocol::MODEM:
-            pNetworkProtocol_ = new MachGuiModemNetworkMode(pStartupScreens, pStartupScreens->dialogs(), pStartupScreens->popups());
+            pNetworkProtocol_ = new MachGuiModemNetworkMode(pMenuRoot, dialogs_, popups);
             break;
         case NetNetwork::NetworkProtocol::SERIAL:
-            pNetworkProtocol_ = new MachGuiSerialNetworkMode(pStartupScreens, pStartupScreens->dialogs(), pStartupScreens->popups());
+            pNetworkProtocol_ = new MachGuiSerialNetworkMode(pMenuRoot, dialogs_, popups);
             break;
         default:
             ASSERT(false, "Network protocol not currently supported by GUI");
@@ -115,7 +125,7 @@ MachGuiCtxJoin::~MachGuiCtxJoin()
 {
     TEST_INVARIANT;
 
-    GuiManager::instance().charFocus(pStartupScreens_);
+    GuiManager::instance().charFocus(pMenuRoot_);
 }
 
 void MachGuiCtxJoin::CLASS_INVARIANT
@@ -179,7 +189,7 @@ void MachGuiCtxJoin::addNewGameListItem()
 
 void MachGuiCtxJoin::onNewGameNameTextChanged()
 {
-    pStartupScreens_->lobbySetup()->newGameName(pNewGameName_->inputText());
+    lobby_.newGameName(pNewGameName_->inputText());
 }
 
 void MachGuiCtxJoin::onGamesListSelectionChanged()
@@ -192,7 +202,7 @@ void MachGuiCtxJoin::onGamesListSelectionChanged()
     {
         if (editingGameName_)
         {
-            pStartupScreens_->lobbySetup()->newGameName(pNewGameName_->inputText());
+            lobby_.newGameName(pNewGameName_->inputText());
 
             changeFocus();
             editingGameName_ = false;
@@ -240,17 +250,17 @@ void MachGuiCtxJoin::prepareLobby()
     MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(MachGuiDatabase::SMALL);
     MachGuiDbPlanet& planet = system.planet(0);
     MachGuiDbScenario& scenario = planet.scenario(0);
-    pStartupScreens_->lobbySetup()->scenario(&scenario);
-    pStartupScreens_->multiplayerSession().setPlayerCapacity(scenario.maxPlayers(), true);
+    lobby_.scenario(&scenario);
+    lobby_.multiplayerSession().setPlayerCapacity(scenario.maxPlayers(), true);
 }
 
 void MachGuiCtxJoin::createGame()
 {
     prepareLobby();
-    MachGui::LobbySetup& lobby = *pStartupScreens_->lobbySetup();
+    MachGui::LobbySetup& lobby = lobby_;
     if (lobby.newGameName().empty())
     {
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERGAMENAME);
+        dialogs_.notice(IDS_MENUMSG_ENTERGAMENAME);
         return;
     }
     if (!validNetworkSettings(true))
@@ -259,13 +269,13 @@ void MachGuiCtxJoin::createGame()
     MachLogNetwork::instance().hostSession(lobby.newGameName(), lobby.playerName());
     if (NetNetwork::currentStatus() != NetNetwork::NETNET_OK)
     {
-        pStartupScreens_->dialogs().notice(MachGui::convertNetworkError(NetNetwork::currentStatus()));
+        dialogs_.notice(MachGui::convertNetworkError(NetNetwork::currentStatus()));
         NetNetwork::instance().resetStatus();
         return;
     }
 
     lobby.resetData();
-    pStartupScreens_->multiplayerSession().hostGame(true);
+    lobby_.multiplayerSession().hostGame(true);
     navigate(MachGui::CTX_IMREADY);
 }
 
@@ -275,14 +285,14 @@ void MachGuiCtxJoin::joinGame()
     const std::string ipAddress = NetNetwork::instance().IPAddress();
     if (ipAddress.empty())
     {
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTGAMETOJOIN);
+        dialogs_.notice(IDS_MENUMSG_SELECTGAMETOJOIN);
         return;
     }
 
-    MachGui::LobbySetup& lobby = *pStartupScreens_->lobbySetup();
+    MachGui::LobbySetup& lobby = lobby_;
     MachLogNetwork::instance().beginJoinSession(ipAddress, lobby.playerName());
     lobby.resetData();
-    pStartupScreens_->multiplayerSession().hostGame(false);
+    lobby_.multiplayerSession().hostGame(false);
     navigate(MachGui::CTX_IMREADY);
 }
 

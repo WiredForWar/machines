@@ -18,7 +18,9 @@ class MachGuiCtxSinglePlayer : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxSinglePlayer(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxSinglePlayer(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation);
     ~MachGuiCtxSinglePlayer() override;
 
     void CLASS_INVARIANT;

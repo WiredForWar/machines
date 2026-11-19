@@ -22,11 +22,19 @@ class MachGuiScrollableText;
 class MachGuiMenuButton;
 class GuiImage;
 
+namespace MachGui
+{
+class MenuAnimations;
+}
+
 class MachGuiCtxBriefing : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxBriefing(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::MenuAnimations& media);
     ~MachGuiCtxBriefing() override;
 
     void CLASS_INVARIANT;
@@ -59,6 +67,7 @@ private:
     GuiImage* pBriefImage_;
     // The channel the briefing mail is playing on, while one is playing
     std::optional<SndSampleHandle> briefVoicemail_;
+    MachGui::MenuAnimations& media_;
 };
 
 #endif

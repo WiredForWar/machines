@@ -21,11 +21,20 @@ class MachGuiDbScenario;
 class MachGuiScrollableText;
 class GuiImage;
 
+namespace MachGui
+{
+class MenuAnimations;
+}
+
 class MachGuiCtxScenario : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxScenario(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::MenuAnimations& media,
+        std::function<void(MachGuiDbScenario&)> selectScenario);
     ~MachGuiCtxScenario() override;
 
     void CLASS_INVARIANT;
@@ -56,6 +65,8 @@ private:
     MachGuiScrollableText* pTextInfo_;
     GuiImage* pImage_{};
     MachGuiDbScenario* pDefaultScenario_;
+    MachGui::MenuAnimations& media_;
+    std::function<void(MachGuiDbScenario&)> selectScenario_;
 };
 
 #endif

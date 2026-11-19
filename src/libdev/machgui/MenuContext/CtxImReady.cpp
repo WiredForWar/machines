@@ -7,12 +7,15 @@
 
 #include "machgui/MenuContext/CtxImReady.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "machgui/ui/PopupHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/MenuContext/GameRuleChoices.hpp"
 
 #include "base/Diag.hpp"
 #include "machgui/ChatWindow.hpp"
 #include "machgui/Network/LobbySetup.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/SingleLineEditBox.hpp"
 #include "machgui/db/DbScenario.hpp"
@@ -170,45 +173,59 @@ public:
 #define SETTINGS_MINY 110
 #define SETTINGS_MAXY 270
 
-MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sd", pStartupScreens)
+MachGuiCtxImReady::MachGuiCtxImReady(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::LobbySetup& lobby,
+    MachGuiMessageBroker& broker,
+    MachGui::DialogHost& dialogs,
+    MachGui::PopupHost& popups,
+    Action finishLobby,
+    std::function<bool()> hostLost)
+    : MachGui::GameMenuContext("sd", pMenuRoot, navigation)
     , pCreationTimer_(new DevTimer())
     , pHasCDTransmissionTimer_(new DevTimer())
+    , lobby_(lobby)
+    , broker_(broker)
+    , dialogs_(dialogs)
+    , popups_(popups)
+    , finishLobby_(std::move(finishLobby))
+    , hostLost_(std::move(hostLost))
 {
     NETWORK_STREAM("MachGuiCtxImReady::MachGuiCtxImReady this " << static_cast<const void*>(this) << "\n");
     NETWORK_INDENT(2);
 
     // Regular menu buttons...
     new MachGuiChatButton(
-        pStartupScreens, Gui::Box(336, 345, 346, 373) * MachGui::menuScaleFactor(),
+        pMenuRoot, Gui::Box(336, 345, 346, 373) * MachGui::menuScaleFactor(),
         [this] { sendChat(); });
 
     MachGuiMenuButton* pCancelBtn;
     if (! NetNetwork::instance().isLobbiedGame())
         pCancelBtn = new MachGuiMenuButton(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(379, 416, 574, 458) * MachGui::menuScaleFactor(),
             IDS_MENUBTN_CANCEL,
             [this] { cancelLobby(); });
     else
         pCancelBtn = new MachGuiMenuButton(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(379, 416, 574, 458) * MachGui::menuScaleFactor(),
             IDS_MENUBTN_EXIT_TO_ZONE,
             [this] { cancelLobby(); });
 
     pSettingsButton_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(395, 40, 591, 82) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SETTINGS,
         open(MachGui::CTX_SETTINGS));
     pImReadyButton_ = new MachGuiImReadyButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(47, 399, 243, 442) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_IMREADY,
         [this] { toggleReady(); });
     pStartButton_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(380, 348, 576, 392) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_START,
         [this] { startGame(); });
@@ -216,12 +233,12 @@ MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
     setKeyActions({}, [this] { cancelLobby(); });
 
     // Chat window...
-    pChatWindow_ = new MachGuiChatWindow(pStartupScreens, pStartupScreens->dialogs(), Gui::Box(31, 113, 345, 322) * MachGui::menuScaleFactor());
+    pChatWindow_ = new MachGuiChatWindow(pMenuRoot, dialogs_, Gui::Box(31, 113, 345, 322) * MachGui::menuScaleFactor());
 
     GuiBmpFont font(Gui::getFont(MachGui::Menu::smallFontLight()));
 
     pSingleLineEditBox_ = new MachGuiSingleLineEditBox(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             Gui::Coord(37, 353) * MachGui::menuScaleFactor(),
             Gui::Size(293 * MachGui::menuScaleFactor(), font.height())),
@@ -233,7 +250,7 @@ MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
     GuiManager::instance().charFocus(pSingleLineEditBox_);
 
     pPlayerList_ = new GuiSimpleScrollableList(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(76, 35, 316, 99) * MachGui::menuScaleFactor(),
         1000 * MachGui::menuScaleFactor(),
         MachGuiPlayerListItem::reqHeight(),
@@ -242,7 +259,7 @@ MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
     createPlayerList();
 
     pReadOnlySettings_ = new GuiContainer(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(SETTINGS_MINX, SETTINGS_MINY, SETTINGS_MAXX, SETTINGS_MAXY) * MachGui::menuScaleFactor());
 
     updateGameSettings();
@@ -279,7 +296,7 @@ MachGuiCtxImReady::~MachGuiCtxImReady()
     TEST_INVARIANT;
 
     lobbyObserver_.reset();
-    GuiManager::instance().charFocus(pStartupScreens_);
+    GuiManager::instance().charFocus(pMenuRoot_);
     NETWORK_INDENT(-2);
     NETWORK_STREAM("MachGuiCtxImReady:: ~MachGuiCtxImReady DONE this " << static_cast<const void*>(this) << "\n");
 }
@@ -322,7 +339,7 @@ void MachGuiCtxImReady::sendChat()
         // Send message (if host hasn't terminated or another problem hasn't occured )
         if (! session().terminalMultiPlayerGameProblem())
         {
-            pStartupScreens_->messageBroker().sendChatMessage(chatMessage);
+            broker_.sendChatMessage(chatMessage);
         }
 
         // I won't get notified of my own chat message therefore I must put it
@@ -375,8 +392,8 @@ void MachGuiCtxImReady::update()
         if (NetNetwork::currentStatus() == NetNetwork::NETNET_OK)
         {
             // Connection succeeded — send join message so host updates player list
-            pStartupScreens_->messageBroker().sendJoinMessage(
-                pStartupScreens_->lobbySetup()->playerName(),
+            broker_.sendJoinMessage(
+                lobby_.playerName(),
                 session().uniqueMachineNumber());
         }
         else
@@ -393,11 +410,11 @@ void MachGuiCtxImReady::update()
                 GuiStrings strs;
                 strs.push_back(versionNumberToString(NetNetwork::instance().remoteVersionNumber()));
                 strs.push_back(versionNumberToString(machinesVersionNumber()));
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_NETVERSIONMISMATCH, strs);
+                dialogs_.notice(IDS_MENUMSG_NETVERSIONMISMATCH, strs);
             }
             else
             {
-                pStartupScreens_->dialogs().notice(MachGui::convertNetworkError(failStatus));
+                dialogs_.notice(MachGui::convertNetworkError(failStatus));
             }
             return;
         }
@@ -414,7 +431,7 @@ void MachGuiCtxImReady::update()
             if ( not session().isHost() and not NetNetwork::instance().imStuffed() and
         pHasCDTransmissionTimer_->time() > timeGap )
             {
-                pStartupScreens_->messageBroker().sendHasMachinesCDMessage( lobbySetup().playerName(),
+                broker_.sendHasMachinesCDMessage( lobbySetup().playerName(),
                                                                             MachGui::machinesCDIsAvailable( 1 ) or
         MachGui::machinesCDIsAvailable( 2 ) ); pHasCDTransmissionTimer_->time( 0 );
             }
@@ -465,7 +482,7 @@ void MachGuiCtxImReady::createPlayerList()
         double pingValue = 0;
 
         pPlayerListItem_[loop] = new MachGuiPlayerListItem(
-            { session(), pStartupScreens_->messageBroker(), pStartupScreens_->popups(), pStartupScreens_->dialogs() },
+            { session(), broker_, popups_, dialogs_ },
             pPlayerList_,
             240 * MachGui::menuScaleFactor(),
             MachGui::lobbyPlayerDisplayName(players[loop]),
@@ -573,7 +590,7 @@ void MachGuiCtxImReady::toggleReady()
 {
     ASSERT(! session().isHost(), "Host shouldn't be able to press I'm Ready button");
 
-    pStartupScreens_->messageBroker().sendImReadyMessage(
+    broker_.sendImReadyMessage(
         lobbySetup().playerName(),
         ! session().isReady(lobbySetup().playerName()));
 }
@@ -596,7 +613,7 @@ void MachGuiCtxImReady::startGame()
     {
         SysWindowsAPI::peekMessage();
         SysWindowsAPI::sleep(500);
-        pStartupScreens_->messageBroker().sendStartMessage();
+        broker_.sendStartMessage();
     }
     navigate(MachGui::CTX_MULTI_GAME, false);
 }
@@ -614,9 +631,9 @@ void MachGuiCtxImReady::cancelLobby()
     if (MachLogNetwork::instance().isNetworkGame())
     {
         // if we got into this screen via a lobby session then we need to terminate correctly at this point.
-        if (NetNetwork::instance().isLobbiedGame() && ! pStartupScreens_->ignoreHostLostSystemMessage())
+        if (NetNetwork::instance().isLobbiedGame() && ! hostLost_())
         {
-            pStartupScreens_->dialogs().confirm(
+            dialogs_.confirm(
                 IDS_MENUMSG_QUIT,
                 {.onOk = [this] {
                     sendCancelMessage();
@@ -636,7 +653,7 @@ void MachGuiCtxImReady::cancelLobby()
         if (NetNetwork::instance().isLobbiedGame())
         {
             MachLogGameSession::instance().end();
-            pStartupScreens_->contextFinishFromLobby();
+            finishLobby_();
             return;
         }
     }
@@ -653,11 +670,11 @@ void MachGuiCtxImReady::sendCancelMessage()
 {
     if (session().isHost())
     {
-        pStartupScreens_->messageBroker().sendHostCancelMessage();
+        broker_.sendHostCancelMessage();
     }
     else
     {
-        pStartupScreens_->messageBroker().sendClientCancelMessage(lobbySetup().playerName());
+        broker_.sendClientCancelMessage(lobbySetup().playerName());
     }
     // Sleep to make sure that message gets sent
     for (int i = 0; i < 10; ++i)
@@ -671,15 +688,12 @@ void MachGuiCtxImReady::sendCancelMessage()
 
 MachGui::MultiplayerSession& MachGuiCtxImReady::session()
 {
-    return pStartupScreens_->multiplayerSession();
+    return lobby_.multiplayerSession();
 }
 
 MachGui::LobbySetup& MachGuiCtxImReady::lobbySetup()
 {
-    PRE(pStartupScreens_);
-    PRE(pStartupScreens_->lobbySetup());
-
-    return *pStartupScreens_->lobbySetup();
+    return lobby_;
 }
 
 void MachGuiCtxImReady::updateGameSettings()

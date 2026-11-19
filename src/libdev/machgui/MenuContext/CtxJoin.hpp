@@ -20,11 +20,23 @@ class MachGuiNetworkProtocolMode;
 class MachGuiMenuButton;
 class NetSessionInfo;
 
+namespace MachGui
+{
+class DialogHost;
+class PopupHost;
+class LobbySetup;
+}
+
 class MachGuiCtxJoin : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxJoin(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs,
+        MachGui::PopupHost& popups,
+        MachGui::LobbySetup& lobby);
     ~MachGuiCtxJoin() override;
 
 
@@ -63,6 +75,8 @@ private:
     MachGuiMenuButton* pJoinBtn_;
     MachGuiMenuButton* pCreateBtn_;
     MachGuiMenuButton* pShowGamesBtn_;
+    MachGui::DialogHost& dialogs_;
+    MachGui::LobbySetup& lobby_;
 };
 
 #endif

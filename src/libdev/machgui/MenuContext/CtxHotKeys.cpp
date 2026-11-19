@@ -7,8 +7,10 @@
 
 #include "machgui/MenuContext/CtxHotKeys.hpp"
 
+#include "machgui/ui/MenuAnimations.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/InputRegistry.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "machgui/ui/MenuButton.hpp"
@@ -29,8 +31,12 @@
 #include <fstream>
 #include <memory>
 
-MachGuiCtxHotKeys::MachGuiCtxHotKeys(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("so", pStartupScreens)
+MachGuiCtxHotKeys::MachGuiCtxHotKeys(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::MenuAnimations& media)
+    : MachGui::GameMenuContext("so", pMenuRoot, navigation)
+    , media_(media)
 {
     const int scale = MachGui::menuScaleFactor();
     const int panelHeight = (338 - 15) * scale;
@@ -54,7 +60,7 @@ MachGuiCtxHotKeys::MachGuiCtxHotKeys(MachGuiStartupScreens* pStartupScreens)
     {
         Column& column = columns[i];
         column.pPanel = new GuiContainer(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(Gui::Coord(128 * scale + static_cast<int>(i) * (panelWidth + 2 * scale), 15 * scale), Gui::Size(panelWidth, panelHeight)));
         column.pGrid = std::make_unique<GuiGridLayout>();
         column.pGrid->setColumnMinimumWidth(0, actionWidth);
@@ -204,18 +210,18 @@ MachGuiCtxHotKeys::MachGuiCtxHotKeys(MachGuiStartupScreens* pStartupScreens)
                 MachGui::menuScaleFactor() * 430 + topLeft.second,
                 MachGui::menuScaleFactor() * 199 + topLeft.first);
             pSmackerAnimation->setScaleFactor(MachGui::menuScaleFactor());
-            pStartupScreens_->addSmackerAnimation(pSmackerAnimation);
+            media_.add(pSmackerAnimation);
         }
     }
 
     MachGuiMenuButton* pContinueBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(351, 420, 553, 464) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CONTINUE,
         open(MachGui::CTX_INGAMEOP));
     setKeyActions(open(MachGui::CTX_INGAMEOP), open(MachGui::CTX_INGAMEOP));
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(42, 353, 224, 464) * MachGui::menuScaleFactor(),
         IDS_MENU_HOTKEYS,
         MachGui::Menu::font(),

@@ -7,9 +7,12 @@
 
 #include "machgui/MenuContext/CtxStatistics.hpp"
 
+#include "machgui/Network/MultiplayerSession.hpp"
+#include "machgui/ui/MenuAnimations.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/GeneralStatistics.hpp"
 #include "machgui/Network/LobbySetup.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/Statistics.hpp"
 #include "machgui/StatisticsDisplay.hpp"
 #include "machgui/db/Database.hpp"
@@ -39,16 +42,20 @@
 
 #include <memory>
 
-MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sq", pStartupScreens, LoadAnimations::No)
+MachGuiCtxStatistics::MachGuiCtxStatistics(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::MenuAnimations& media,
+    const MachGui::MultiplayerSession& session)
+    : MachGui::GameMenuContext("sq", pMenuRoot, navigation, LoadAnimations::No)
     , delayBarsGrowth_(2)
 {
     using enum MachGui::MenuScreen;
-    const MachGui::MenuScreen screen = pStartupScreens->currentContext();
+    const MachGui::MenuScreen screen = currentMenu();
     const MachGui::MenuScreen debriefScreen = screen == CTX_CASTATISTICS ? CTX_CADEBRIEFING
         : screen == CTX_SKSTATISTICS ? CTX_SKDEBRIEFING : CTX_MPDEBRIEFING;
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(425, 406, 576, 439) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         open(debriefScreen));
@@ -56,9 +63,6 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     setKeyActions(open(debriefScreen), open(debriefScreen));
 
     changeBackdrop("gui/menu/sq.bmp");
-
-    pStartupScreens->cursorOn(true);
-    pStartupScreens->desiredCdTrack(MachGuiStartupScreens::MENU_MUSIC);
 
     SysPathName statAnim("flics/gui/statist.smk");
 
@@ -70,7 +74,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
         AniSmacker* pSmackerAnimation
             = new AniSmackerRegular(statAnim, animationCoord.x() + topLeft.second, animationCoord.y() + topLeft.first);
         pSmackerAnimation->setScaleFactor(MachGui::menuScaleFactor());
-        pStartupScreens->addSmackerAnimation(pSmackerAnimation);
+        media.add(pSmackerAnimation);
     }
 
     // Heading texts
@@ -78,7 +82,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     GuiResourceString generalHeading(IDS_MENU_STSGENERAL);
 
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             Gui::Coord(196, 41) * MachGui::menuScaleFactor(),
             font.horizontalAdvance(generalHeading.asString()),
@@ -90,7 +94,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     GuiResourceString BARHeading(IDS_MENU_STSBAR);
 
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             Gui::Coord(196, 132) * MachGui::menuScaleFactor(),
             font.horizontalAdvance(BARHeading.asString()),
@@ -102,7 +106,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     GuiResourceString killsHeading(IDS_MENU_STSKILLS);
 
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             Gui::Coord(196, 232) * MachGui::menuScaleFactor(),
             font.horizontalAdvance(killsHeading.asString()),
@@ -116,7 +120,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     GuiResourceString statsHeading(IDS_MENU_STATISTICS);
 
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             Gui::Coord(53, 31) * MachGui::menuScaleFactor(),
             largeFont.horizontalAdvance(statsHeading.asString(), MachGui::Menu::menuLightTextOptions()),
@@ -134,17 +138,17 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     const MachLogScore& yellowScore = MachLogRaces::instance().score(MachPhys::YELLOW);
 
     // Determine type of game
-    const MachGuiStartupScreens::Context context = pStartupScreens->currentContext();
+    const MachGui::MenuScreen context = currentMenu();
     std::string redName, blueName, greenName, yellowName;
     redName = blueName = greenName = yellowName = GuiResourceString(IDS_MENU_STSNA).asString();
 
     MachPhys::Race playerRace;
     std::string playerName;
 
-    if ((context == MachGuiStartupScreens::CTX_CASTATISTICS) || (context == MachGuiStartupScreens::CTX_SKSTATISTICS))
+    if ((context == MachGui::CTX_CASTATISTICS) || (context == MachGui::CTX_SKSTATISTICS))
     {
         playerRace = MachLogRaces::instance().playerRace();
-        if (context == MachGuiStartupScreens::CTX_CASTATISTICS)
+        if (context == MachGui::CTX_CASTATISTICS)
         {
             playerName = MachGuiDatabase::instance().currentPlayer().name();
         }
@@ -206,7 +210,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     }
     else // Multi player mode
     {
-        const MachGui::MultiplayerSession::PlayerInfo* playerInfo = pStartupScreens->multiplayerSession().players().data();
+        const MachGui::MultiplayerSession::PlayerInfo* playerInfo = session.players().data();
         for (uint i = 0; i < 4; ++i)
         {
             std::string* name = nullptr;
@@ -249,7 +253,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     }
     const auto scale = MachGui::menuScaleFactor();
     constexpr int firstRowY = 50;
-    auto* pTable = new GuiContainer(pStartupScreens, Gui::Box(196, firstRowY, 577, 399) * scale);
+    auto* pTable = new GuiContainer(pMenuRoot, Gui::Box(196, firstRowY, 577, 399) * scale);
     auto pGrid = std::make_unique<GuiGridLayout>();
 
     // A tile spans its interior and both borders. Its neighbors use the same
@@ -401,7 +405,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     pTable->setLayout(std::move(pGrid));
 
     // Overall Scores
-    MachGuiPlayerScore* names3 = new MachGuiPlayerScore(pStartupScreens, Gui::Coord(53, firstRowY) * scale);
+    MachGuiPlayerScore* names3 = new MachGuiPlayerScore(pMenuRoot, Gui::Coord(53, firstRowY) * scale);
     names3->names(redName, blueName, greenName, yellowName);
     statistics_.push_back(names3);
     names3->setStatistics(

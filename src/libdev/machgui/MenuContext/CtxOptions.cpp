@@ -7,9 +7,12 @@
 
 #include "machgui/MenuContext/CtxOptions.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "machgui/ui/PopupHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/InputLayout.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/VSyncMode.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/SoundManager.hpp"
@@ -64,8 +67,13 @@ constexpr int AllScaleFactorValues[] = {
 
 } // namespace
 
-MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sf", pStartupScreens)
+MachGuiCtxOptions::MachGuiCtxOptions(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs,
+    MachGui::PopupHost& popups)
+    : MachGui::GameMenuContext("sf", pMenuRoot, navigation)
+    , dialogs_(dialogs)
 {
     // Get the display, required for things like gamma correction, display drivers etc
     RenDisplay* pDisplay_ = W4dManager::instance().sceneManager()->pDevice()->display();
@@ -90,12 +98,12 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
         const Gui::Coord cancelTopLeft = Gui::Coord(337, 377) * menuScaleFactor;
 
         MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(okTopLeft, buttonSize),
             IDS_MENUBTN_OK,
             [this] { applyOptions(); });
         MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(cancelTopLeft, buttonSize),
             IDS_MENUBTN_CANCEL,
             [this] { cancelOptions(); });
@@ -112,7 +120,7 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
         COLUMN_COUNT,
     };
 
-    auto* pArea = new GuiContainer(pStartupScreens, optionsArea);
+    auto* pArea = new GuiContainer(pMenuRoot, optionsArea);
     auto pGrid = std::make_unique<GuiGridLayout>(spacing, spacing);
 
     pGrid->setColumnStretch(CHECK_BOX_COLUMN, 1);
@@ -178,7 +186,7 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
     {
         addControlLabel(label);
 
-        auto* dropDown = new MachGuiDropDownListBoxCreator(pArea, pStartupScreens->popups(), controlWidth, false, true);
+        auto* dropDown = new MachGuiDropDownListBoxCreator(pArea, popups, controlWidth, false, true);
         pGrid->add(dropDown, controlRow, CONTROL_COLUMN);
         ++controlRow;
         return dropDown;
@@ -347,7 +355,7 @@ void MachGuiCtxOptions::applyOptions()
 
     if (notice)
     {
-        pStartupScreens_->dialogs().notice(
+        dialogs_.notice(
             *notice,
             {.onOk = [this] {
                 exitFromOptions_ = true;
@@ -377,17 +385,17 @@ void MachGuiCtxOptions::cancelOptions()
 
 void MachGuiCtxOptions::leaveOptions()
 {
-    using enum MachGuiStartupScreens::Context;
+    using enum MachGui::MenuScreen;
 
-    const MachGuiStartupScreens::Context destination =
-        pStartupScreens_->currentContext() == CTX_IGOPTIONS ? CTX_INGAMEOP : CTX_MAINMENU;
+    const MachGui::MenuScreen destination =
+        currentMenu() == CTX_IGOPTIONS ? CTX_INGAMEOP : CTX_MAINMENU;
 #ifdef DEMO
     constexpr bool animate{false};
 #else
     constexpr bool animate{true};
 #endif
     MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
-    pStartupScreens_->navigateTo(destination, animate);
+    navigate(destination, animate);
 }
 
 void MachGuiCtxOptions::writeToConfig()

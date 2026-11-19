@@ -7,18 +7,24 @@
 
 #include "machgui/MenuContext/CtxMainMenu.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/gui.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/Animation.hpp"
 #include "machgui/internal/strings.hpp"
 #include "gui/Font.hpp"
 #include "system/PathName.hpp"
 
-MachGuiCtxMainMenu::MachGuiCtxMainMenu(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sa", pStartupScreens)
+MachGuiCtxMainMenu::MachGuiCtxMainMenu(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs)
+    : MachGui::GameMenuContext("sa", pMenuRoot, navigation)
+    , dialogs_(dialogs)
 {
     // Access all menu fonts to make sure they are loaded ready for other context to use. This will
     // stop annoying pauses as other context access and use fonts for the first time.
@@ -28,49 +34,49 @@ MachGuiCtxMainMenu::MachGuiCtxMainMenu(MachGuiStartupScreens* pStartupScreens)
 
 #ifdef DEMO
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 40, 527, 75) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CAMPAIGN,
         open(MachGui::CTX_SCENARIO));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 130, 527, 165) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_MULTIPLAYER,
         open(MachGui::CTX_MULTIPLAYER));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 217, 527, 252) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SKIRMISH,
         open(MachGui::CTX_SKIRMISH));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 297, 527, 332) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OPTIONS,
         open(MachGui::CTX_OPTIONS));
     MachGuiMenuButton* pExitBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(117, 410, 275, 445) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_EXIT,
         [this] { confirmQuit(); });
 
 #else
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 40, 527, 75) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SINGLEPLAYER,
         open(MachGui::CTX_SINGLEPLAYER));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 130, 527, 165) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_MULTIPLAYER,
         open(MachGui::CTX_MULTIPLAYER));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 217, 527, 252) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OPTIONS,
         open(MachGui::CTX_OPTIONS));
     MachGuiMenuButton* pExitBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(368, 297, 527, 332) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_EXIT,
         [this] { confirmQuit(); });
@@ -82,7 +88,7 @@ MachGuiCtxMainMenu::MachGuiCtxMainMenu(MachGuiStartupScreens* pStartupScreens)
     setKeyActions({}, [this] { confirmQuit(); });
 
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(97, 32, 243, 122) * MachGui::menuScaleFactor(),
         IDS_MENU_MAINMENU,
         MachGui::Menu::font(),
@@ -129,7 +135,7 @@ void MachGuiCtxMainMenu::update()
 // virtual
 void MachGuiCtxMainMenu::confirmQuit()
 {
-    pStartupScreens_->dialogs().confirm(
+    dialogs_.confirm(
         IDS_MENUMSG_QUIT,
         {.onOk = [this] {
             quit_ = true;

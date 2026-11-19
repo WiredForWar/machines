@@ -7,13 +7,15 @@
 
 #include "machgui/MenuContext/CtxSkirmish.hpp"
 
+#include "machgui/ui/PopupHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/MenuContext/GameRuleChoices.hpp"
 
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/GameSetupPreferences.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
 #include "machgui/db/DbScenario.hpp"
@@ -66,9 +68,15 @@ std::string markedName(const std::string& name, bool completed)
 
 } // namespace
 
-MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sn", pStartupScreens)
+MachGuiCtxSkirmish::MachGuiCtxSkirmish(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::PopupHost& popups,
+    std::function<void(const MachGui::SkirmishLaunch&)> applySetup)
+    : MachGui::GameMenuContext("sn", pMenuRoot, navigation)
     , draft_(MachGui::loadSkirmishDefaults())
+    , popups_(popups)
+    , applySetup_(std::move(applySetup))
 {
 #ifdef DEMO
     constexpr MachGui::MenuScreen cancelScreen = MachGui::CTX_MAINMENU;
@@ -77,12 +85,12 @@ MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
 #endif
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(302, 420, 444, 451) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         [this] { navigate(MachGui::CTX_SKIRMISH_GAME, false); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(472, 420, 607, 451) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         open(cancelScreen));
@@ -93,13 +101,13 @@ MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
 
     // Scenario description
     pScenarioDesc_ = MachGuiScrollableText::createWithScrollBar(
-        pStartupScreens, Gui::Box(353, 288, 576, 385), { .bottomInset = 1 });
+        pMenuRoot, Gui::Box(353, 288, 576, 385), { .bottomInset = 1 });
 
     using MachGui::Menu::addTitledSelectionList;
-    pMapSizeList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 15, 266, 84), IDS_MENULB_MAPSIZE);
-    pTerrainTypeList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 127, 266, 280), IDS_MENULB_TERRAINTYPE);
-    pScenarioList_ = addTitledSelectionList(pStartupScreens, Gui::Box(61, 305, 266, 457), IDS_MENULB_SCENARIO);
-    auto* pSettings = MachGui::Menu::addTitledPanel(pStartupScreens, Gui::Box(369, 19, 601, 205), IDS_MENULB_SETTINGS);
+    pMapSizeList_ = addTitledSelectionList(pMenuRoot, Gui::Box(61, 15, 266, 84), IDS_MENULB_MAPSIZE);
+    pTerrainTypeList_ = addTitledSelectionList(pMenuRoot, Gui::Box(61, 127, 266, 280), IDS_MENULB_TERRAINTYPE);
+    pScenarioList_ = addTitledSelectionList(pMenuRoot, Gui::Box(61, 305, 266, 457), IDS_MENULB_SCENARIO);
+    auto* pSettings = MachGui::Menu::addTitledPanel(pMenuRoot, Gui::Box(369, 19, 601, 205), IDS_MENULB_SETTINGS);
 
     initSettings(*pSettings);
     updateMapSizeList();
@@ -224,7 +232,7 @@ void MachGuiCtxSkirmish::updateSelectedScenario(MachGuiDbScenario& scenario)
 void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
 {
     std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
-        std::make_unique<MachGui::Menu::SettingsLayout>(settings, pStartupScreens_->popups());
+        std::make_unique<MachGui::Menu::SettingsLayout>(settings, popups_);
 
     using namespace MachGui::Menu;
     pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.rules.fogOfWar_);
@@ -237,7 +245,7 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
     pGrid->addSetting(IDS_MENU_PLAYERCOLOUR, PlayerColours, draft_.playerRace);
 
     pNumPlayersSelector_ = new MachGuiDropDownListBoxCreator(
-        &settings, pStartupScreens_->popups(), pGrid->columnWidth(), true);
+        &settings, popups_, pGrid->columnWidth(), true);
     pNumPlayersSelector_->setPopupWhiteFont(false);
     pNumPlayersSelector_->setActivatedCallback([this] {
         const int index = pNumPlayersSelector_->currentIndex();
@@ -256,7 +264,7 @@ void MachGuiCtxSkirmish::leavingMenu()
 {
     draft_.numPlayers = pNumPlayersSelector_->currentIndex() + 2;
     MachGui::saveSkirmishDefaults(draft_);
-    pStartupScreens_->setSkirmishSetup(draft_);
+    applySetup_(draft_);
 }
 
 void MachGuiCtxSkirmish::updateMaxPlayersList(MachGuiDbScenario& scenario)

@@ -13,6 +13,8 @@
 #define _MACHGUI_CTXDEBRF_HPP
 
 #include "machgui/GameMenuContext.hpp"
+#include "machgui/GameType.hpp"
+#include "machgui/MenuContext/GameActions.hpp"
 
 #include "sound/Mixer.hpp"
 
@@ -20,11 +22,24 @@
 
 class GuiImage;
 
+class MachInGameScreen;
+namespace MachGui
+{
+class MenuAnimations;
+}
+
 class MachGuiCtxDeBriefing : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxDeBriefing(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::MenuAnimations& media,
+        MachInGameScreen& gameView,
+        MachGui::GameType gameType,
+        MachGui::GameMenuActions gameActions,
+        Action finishLobby);
     ~MachGuiCtxDeBriefing() override;
 
     void CLASS_INVARIANT;
@@ -52,6 +67,11 @@ private:
     GuiImage* pDebriefImage_;
     // The channel the debriefing mail is playing on, while one is playing
     std::optional<SndSampleHandle> debriefVoicemail_;
+    MachGui::MenuAnimations& media_;
+    MachInGameScreen& gameView_;
+    MachGui::GameType gameType_;
+    MachGui::GameMenuActions gameActions_;
+    Action finishLobby_;
 };
 
 #endif

@@ -7,11 +7,13 @@
 
 #include "machgui/MenuContext/CtxCampaign.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/EditBoxListBoxItem.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/Network/MessageLimits.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/DbPlayerScenario.hpp"
@@ -41,31 +43,35 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sm", pStartupScreens)
+MachGuiCtxCampaign::MachGuiCtxCampaign(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs)
+    : MachGui::GameMenuContext("sm", pMenuRoot, navigation)
     , pSelectedPlayer_(nullptr)
+    , dialogs_(dialogs)
 {
     const int CURRENTSTATUS_MINX = 378 * MachGui::menuScaleFactor();
     const int CURRENTSTATUS_MINY = 225 * MachGui::menuScaleFactor();
     const int CURRENTSTATUS_MAXX = 532 * MachGui::menuScaleFactor();
 
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(83, 408, 255, 445) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         [this] { continueToScenario(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(327, 408, 497, 445) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         [this] { cancel(); });
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(376, 40, 546, 77) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_NEW,
         [this] { createPlayer(); });
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(376, 134, 546, 172) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_DELETE,
         [this] { confirmDelete(); });
@@ -77,7 +83,7 @@ MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
     // Display current status heading
     const auto& font = MachGui::Menu::font();
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             CURRENTSTATUS_MINX,
             CURRENTSTATUS_MINY,
@@ -89,7 +95,7 @@ MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
         Gui::AlignLeft);
 
     pPlayersList_ = MachGui::Menu::addTitledSelectionList(
-        pStartupScreens, Gui::Box(84, 93, 237, 378), IDS_MENULB_PLAYERS);
+        pMenuRoot, Gui::Box(84, 93, 237, 378), IDS_MENULB_PLAYERS);
     updatePlayersList();
 
     TEST_INVARIANT;
@@ -180,7 +186,7 @@ bool MachGuiCtxCampaign::selectPlayer()
         }
         else
         {
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
+            dialogs_.notice(IDS_MENUMSG_ENTERPLAYERNAME);
             return false;
         }
     }
@@ -188,7 +194,7 @@ bool MachGuiCtxCampaign::selectPlayer()
     {
         if (! pSelectedPlayer_)
         {
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
+            dialogs_.notice(IDS_MENUMSG_ENTERPLAYERNAME);
             return false;
         }
     }
@@ -210,7 +216,7 @@ void MachGuiCtxCampaign::cancel()
 void MachGuiCtxCampaign::createPlayer()
 {
     pNewPlayerName_->selectThisItem();
-    pStartupScreens_->dialogs().notice(IDS_MENUMSG_NEWPLAYERNAME);
+    dialogs_.notice(IDS_MENUMSG_NEWPLAYERNAME);
 }
 
 void MachGuiCtxCampaign::confirmDelete()
@@ -220,7 +226,7 @@ void MachGuiCtxCampaign::confirmDelete()
         // Confirm deletion. Display players name in delete msg.
         GuiStrings strings;
         strings.push_back(pSelectedPlayer_->name());
-        pStartupScreens_->dialogs().confirm(
+        dialogs_.confirm(
             IDS_MENUMSG_DELETEPLAYER,
             {.onOk = [this] {
                 deletePlayer();
@@ -278,7 +284,7 @@ void MachGuiCtxCampaign::displayCurrentStatus()
 {
     delete pStatusPanel_;
     pStatusPanel_ = nullptr;
-    pStartupScreens_->changed();
+    pMenuRoot_->changed();
 
     // Only display information if a player has been selected
     if (pSelectedPlayer_)
@@ -318,7 +324,7 @@ void MachGuiCtxCampaign::displayCurrentStatus()
 
         const int scale = MachGui::menuScaleFactor();
         pStatusPanel_ = new GuiContainer(
-            pStartupScreens_, Gui::Box(378, 260, 532, 376) * scale);
+            pMenuRoot_, Gui::Box(378, 260, 532, 376) * scale);
         const int fontHeight = Gui::getFont(MachGui::Menu::smallFontLight()).height();
 
         std::unique_ptr<GuiGridLayout> pRows = std::make_unique<GuiGridLayout>();

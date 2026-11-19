@@ -7,8 +7,11 @@
 
 #include "network/Network.hpp"
 #include "machgui/MenuContext/CtxDeBriefing.hpp"
+
+#include "machgui/ui/MenuAnimations.hpp"
+#include "gui/ResourceString.hpp"
+#include "gui/Root.hpp"
 #include "machgui/ui/MenuButton.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbScenario.hpp"
 #include "machgui/InGameScreen.hpp"
@@ -66,13 +69,25 @@ const std::string& defeatPicture(MachPhys::Race race)
 }
 }
 
-MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sj", pStartupScreens)
+MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::MenuAnimations& media,
+    MachInGameScreen& gameView,
+    MachGui::GameType gameType,
+    MachGui::GameMenuActions gameActions,
+    Action finishLobby)
+    : MachGui::GameMenuContext("sj", pMenuRoot, navigation)
     , pDebriefImage_(nullptr)
+    , media_(media)
+    , gameView_(gameView)
+    , gameType_(gameType)
+    , gameActions_(std::move(gameActions))
+    , finishLobby_(std::move(finishLobby))
 {
     // Create menu buttons. Order of creation denotes TAB order.
     MachGuiMenuButton* pStatisticsButton = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(87, 206, 279, 248) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_STATS,
         [this] { showStatistics(); });
@@ -80,22 +95,22 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     // display back to lobby on button for zone games.
     if (! NetNetwork::instance().isLobbiedGame())
         pContinueButton = new MachGuiMenuButton(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(87, 310, 279, 353) * MachGui::menuScaleFactor(),
             IDS_MENUBTN_CONTINUE,
             [this] { leaveDebriefing(); });
     else
         pContinueButton = new MachGuiMenuButton(
-            pStartupScreens,
+            pMenuRoot,
             Gui::Box(87, 310, 279, 353) * MachGui::menuScaleFactor(),
             IDS_MENUBTN_BACK_TO_ZONE,
             [this] { leaveDebriefing(); });
 
     MachGuiMenuButton* pRestartButton = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(87, 100, 279, 142) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_RESTART,
-        [this] { stopPlayingDeBriefingVoicemail(); pStartupScreens_->restartGame(); });
+        [this] { stopPlayingDeBriefingVoicemail(); gameActions_.restart(); });
 
     setKeyActions([this] { leaveDebriefing(); });
 
@@ -104,17 +119,17 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     GuiManager::instance().setFocus(pContinueButton);
 #endif
 
-    if (pStartupScreens->currentContext() == MachGuiStartupScreens::CTX_MPDEBRIEFING)
+    if (currentMenu() == MachGui::CTX_MPDEBRIEFING)
         pRestartButton->setEnabled(false);
 
     displayDeBriefImage();
 
     MachGuiScrollableText* pTextInfo = MachGuiScrollableText::createWithScrollBar(
-        pStartupScreens, Gui::Box(359, 265, 558, 426), { .gap = 1, .bottomInset = 1 });
+        pMenuRoot, Gui::Box(359, 265, 558, 426), { .gap = 1, .bottomInset = 1 });
 
     std::string winLoseText;
     // Display win/lose text...
-    switch (pStartupScreens_->inGameScreen().gameState())
+    switch (gameView_.gameState())
     {
         case MachInGameScreen::WON:
             winLoseText = MachGuiDatabase::instance().currentScenario().textData().winText();
@@ -122,7 +137,7 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
         case MachInGameScreen::LOST:
             winLoseText = MachGuiDatabase::instance().currentScenario().textData().loseText();
             break;
-            DEFAULT_ASSERT_BAD_CASE(pStartupScreens_->inGameScreen().gameState());
+            DEFAULT_ASSERT_BAD_CASE(gameView_.gameState());
     }
 
     GuiResourceString taskHeading(IDS_TASKS);
@@ -162,9 +177,9 @@ MachGuiCtxDeBriefing::MachGuiCtxDeBriefing(MachGuiStartupScreens* pStartupScreen
     playDeBriefingVoicemail();
 
     // This might break the lobbying code - can't remember why I removed it - probably find out later :)
-    //   string ct = pStartupScreens->lobbySetup()->connectionType();
+    //   string ct = lobby_.connectionType();
     //   MachLogNetwork::instance().terminateAndReset();
-    //   pStartupScreens->lobbySetup()->connectionType( ct );
+    //   lobby_.connectionType( ct );
 
     TEST_INVARIANT;
 }
@@ -202,7 +217,7 @@ void MachGuiCtxDeBriefing::showStatistics()
     using enum MachGui::MenuScreen;
     stopPlayingDeBriefingVoicemail();
 
-    switch (pStartupScreens_->currentContext())
+    switch (currentMenu())
     {
         case CTX_CADEBRIEFING: navigate(CTX_CASTATISTICS); break;
         case CTX_SKDEBRIEFING: navigate(CTX_SKSTATISTICS); break;
@@ -215,14 +230,14 @@ void MachGuiCtxDeBriefing::showStatistics()
 void MachGuiCtxDeBriefing::leaveDebriefing()
 {
     using enum MachGui::MenuScreen;
-    const MachGui::MenuScreen screen = pStartupScreens_->currentContext();
+    const MachGui::MenuScreen screen = currentMenu();
     stopPlayingDeBriefingVoicemail();
-    pStartupScreens_->unloadGame();
+    gameActions_.unload();
 
     if (NetNetwork::instance().isLobbiedGame())
     {
         MachLogGameSession::instance().end();
-        pStartupScreens_->contextFinishFromLobby();
+        finishLobby_();
         return;
     }
 
@@ -242,14 +257,14 @@ void MachGuiCtxDeBriefing::displayDeBriefImage()
         delete pDebriefImage_;
         pDebriefImage_ = nullptr;
     }
-    pStartupScreens_->clearAllSmackerAnimations();
+    media_.clear();
     std::string debriefPath;
 
     // get either win or lose debrief picture
-    switch (pStartupScreens_->inGameScreen().gameState())
+    switch (gameView_.gameState())
     {
         case MachInGameScreen::WON:
-            if (pStartupScreens_->gameType() != MachGuiStartupScreens::CAMPAIGNGAME)
+            if (gameType_ != MachGui::CAMPAIGNGAME)
             {
                 debriefPath = CtxDeBriefingImpl::victoryPicture(MachLogRaces::instance().playerRace());
             }
@@ -259,7 +274,7 @@ void MachGuiCtxDeBriefing::displayDeBriefImage()
             }
             break;
         case MachInGameScreen::LOST:
-            if (pStartupScreens_->gameType() != MachGuiStartupScreens::CAMPAIGNGAME)
+            if (gameType_ != MachGui::CAMPAIGNGAME)
             {
                 debriefPath = CtxDeBriefingImpl::defeatPicture(MachLogRaces::instance().playerRace());
             }
@@ -268,7 +283,7 @@ void MachGuiCtxDeBriefing::displayDeBriefImage()
                 debriefPath = MachGuiDatabase::instance().currentScenario().debriefingLosePicture();
             }
             break;
-            DEFAULT_ASSERT_BAD_CASE(pStartupScreens_->inGameScreen().gameState());
+            DEFAULT_ASSERT_BAD_CASE(gameView_.gameState());
     }
 
     SysPathName debriefPicture(debriefPath);
@@ -286,13 +301,13 @@ void MachGuiCtxDeBriefing::displayDeBriefImage()
                 animationCoord.x() + topLeft.second,
                 animationCoord.y() + topLeft.first);
             pSmackerAnimation->setScaleFactor(MachGui::menuScaleFactor());
-            pStartupScreens_->addSmackerAnimation(pSmackerAnimation);
+            media_.add(pSmackerAnimation);
         }
         else if (debriefPicture.extension() == "bmp")
         {
             // File is a bitmap
             pDebriefImage_ = new GuiImage(
-                pStartupScreens_,
+                pMenuRoot_,
                 animationCoord,
                 MachGui::getScaledImage(debriefPath, MachGui::menuScaleFactor()));
         }
@@ -305,7 +320,7 @@ void MachGuiCtxDeBriefing::playDeBriefingVoicemail()
 
     const MachGuiDbTextData& textData = MachGuiDatabase::instance().currentScenario().textData();
 
-    switch (pStartupScreens_->inGameScreen().gameState())
+    switch (gameView_.gameState())
     {
         case MachInGameScreen::WON:
             if (textData.hasWinVoicemail())
@@ -325,7 +340,7 @@ void MachGuiCtxDeBriefing::playDeBriefingVoicemail()
                 debriefVoicemail_ = SndMixer::instance().playSample(voicemailParameters);
             }
             break;
-            DEFAULT_ASSERT_BAD_CASE(pStartupScreens_->inGameScreen().gameState());
+            DEFAULT_ASSERT_BAD_CASE(gameView_.gameState());
     }
 }
 
