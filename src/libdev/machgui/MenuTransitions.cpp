@@ -118,10 +118,6 @@ std::span<const ButtonRule> buttonRules()
     else
     {
         static constexpr ButtonRule csi[] = {
-            { CTX_SINGLEPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, true },
-            { CTX_SINGLEPLAYER, ButtonEvent::CAMPAIGN, CTX_CAMPAIGN, true },
-            { CTX_SINGLEPLAYER, ButtonEvent::SKIRMISH, CTX_SKIRMISH, true },
-            { CTX_SINGLEPLAYER, ButtonEvent::LOADGAME, CTX_LOAD, true },
             { CTX_MULTIPLAYER, ButtonEvent::JOIN, CTX_JOIN, true },
             { CTX_MULTIPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, true },
             { CTX_JOIN, ButtonEvent::EXIT, CTX_MULTIPLAYER, true },
@@ -310,7 +306,6 @@ std::span<const KeyRule> keyRules()
             { CTX_OPTIONS, Device::KeyCode::ESCAPE, CTX_MAINMENU, true, ButtonEvent::EXIT },
             { CTX_IGOPTIONS, Device::KeyCode::ENTER, CTX_INGAMEOP, true, ButtonEvent::OK },
             { CTX_IGOPTIONS, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_SINGLEPLAYER, Device::KeyCode::ESCAPE, CTX_MAINMENU, true, ButtonEvent::EXIT },
             { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, true, ButtonEvent::EXIT },
             { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, true, ButtonEvent::EXIT },
             { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, true, ButtonEvent::OK },
