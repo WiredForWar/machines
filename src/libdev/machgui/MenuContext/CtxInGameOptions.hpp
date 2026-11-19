@@ -25,11 +25,11 @@ public:
 
     void update() override;
 
-    bool okayToSwitchContext() override;
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
 private:
+    void leaveGame();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxInGameOptions& t);
 
     MachGuiCtxInGameOptions(const MachGuiCtxInGameOptions&) = delete;

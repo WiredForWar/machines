@@ -25,52 +25,50 @@ MachGuiCtxInGameOptions::MachGuiCtxInGameOptions(MachGuiStartupScreens* pStartup
     // Setup all the buttons on this screen.
     MachGuiMenuButton* pContinueBtn = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(90, 72, 281, 115) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CONTINUE,
-        MachGui::ButtonEvent::CONTINUE);
+        open(MachGui::CTX_BACKTOGAME, false));
     MachGuiMenuButton* pBriefingBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(90, 178, 281, 222) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_BRIEFING,
-        MachGui::ButtonEvent::BRIEFING);
+        open(MachGui::CTX_IGBRIEFING));
     MachGuiMenuButton* pRestartBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(90, 282, 281, 326) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_RESTART,
-        MachGui::ButtonEvent::RESTART);
+        [this] { pStartupScreens_->restartGame(); });
     MachGuiMenuButton* pHotkeysBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(90, 377, 281, 420) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_HOTKEYS,
-        MachGui::ButtonEvent::HOTKEYS);
+        open(MachGui::CTX_HOTKEYS));
     MachGuiMenuButton* pOptionsBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(344, 72, 536, 114) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OPTIONS,
-        MachGui::ButtonEvent::OPTIONS);
+        open(MachGui::CTX_IGOPTIONS));
     MachGuiMenuButton* pSaveBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(344, 178, 536, 221) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SAVEGAME,
-        MachGui::ButtonEvent::SAVEGAME);
+        open(MachGui::CTX_SAVE));
     MachGuiMenuButton* pLoadBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(344, 282, 536, 325) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_LOADGAME,
-        MachGui::ButtonEvent::LOADGAME);
+        open(MachGui::CTX_IGLOAD));
     MachGuiMenuButton* pExitBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(344, 377, 536, 419) * MachGui::menuScaleFactor(),
         NetNetwork::instance().isLobbiedGame() ? IDS_MENUBTN_EXIT_TO_ZONE : IDS_MENUBTN_EXITGAME,
-        MachGui::ButtonEvent::EXIT);
+        [this] { leaveGame(); });
+
+#ifdef DEMO
+    setKeyActions(open(MachGui::CTX_BACKTOGAME, false), [this] { leaveGame(); });
+#else
+    setKeyActions(open(MachGui::CTX_BACKTOGAME, false));
+#endif
 
     // Setup nav overrides
     pContinueBtn->setRightNavControl(pOptionsBtn);
@@ -160,41 +158,40 @@ void MachGuiCtxInGameOptions::update()
 }
 
 // virtual
-bool MachGuiCtxInGameOptions::okayToSwitchContext()
+void MachGuiCtxInGameOptions::leaveGame()
 {
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::EXIT)
+    const MachGui::GameType type = pStartupScreens_->gameType();
+    if (NetNetwork::instance().isLobbiedGame())
     {
-        if (NetNetwork::instance().isLobbiedGame())
-        {
-            pStartupScreens_->dialogs().confirm(
-                IDS_MENUMSG_QUIT,
-                {.onOk = [this] {
-                    pStartupScreens_->unloadGame();
-                    W4dSoundManager::instance().unloadAll();
-                    MachLogGameSession::instance().end();
-                    return true;
-                }},
-                true);
-            return false;
-        }
-
-        pStartupScreens_->unloadGame();
-        W4dSoundManager::instance().unloadAll();
-        // if we got into this screen via a lobby session then we need to terminate correctly at this point.
+        pStartupScreens_->dialogs().confirm(
+            IDS_MENUMSG_QUIT,
+            {.onOk = [this] {
+                pStartupScreens_->unloadGame();
+                W4dSoundManager::instance().unloadAll();
+                MachLogGameSession::instance().end();
+                return true;
+            }},
+            true);
+        return;
     }
 
-    return true;
-}
+    pStartupScreens_->unloadGame();
+    W4dSoundManager::instance().unloadAll();
+    // if we got into this screen via a lobby session then we need to terminate correctly at this point.
 
-// virtual
-void MachGuiCtxInGameOptions::buttonEvent(MachGui::ButtonEvent be)
-{
-    PRE(pStartupScreens_->gameType() != MachGuiStartupScreens::NOGAME);
-    PRE(pStartupScreens_->gameType() != MachGuiStartupScreens::MULTIGAME);
-
-    if (be == MachGui::ButtonEvent::RESTART)
+    switch (type)
     {
-        pStartupScreens_->restartGame();
+        case MachGui::CAMPAIGNGAME:
+            navigate(MachGui::CTX_SCENARIO);
+            break;
+        case MachGui::SKIRMISHGAME:
+            navigate(MachGui::CTX_SKIRMISH);
+            break;
+        case MachGui::MULTIGAME:
+            navigate(MachGui::CTX_JOIN);
+            break;
+        case MachGui::NOGAME:
+            break;
     }
 }
 

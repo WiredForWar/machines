@@ -31,15 +31,16 @@ public:
 
     void update() override;
 
-    bool okayToSwitchContext() override;
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
 protected:
     void playDeBriefingVoicemail();
     void stopPlayingDeBriefingVoicemail();
 
 private:
+    void showStatistics();
+    void leaveDebriefing();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxDeBriefing& t);
 
     MachGuiCtxDeBriefing(const MachGuiCtxDeBriefing&) = delete;
