@@ -7,6 +7,7 @@
 
 #include "machgui/StartupScreenContext.hpp"
 
+#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/menus_helper.hpp"
 

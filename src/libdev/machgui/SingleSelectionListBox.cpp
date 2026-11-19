@@ -7,7 +7,6 @@
 
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "gui/GuiPainter.hpp"
 #include <algorithm>
 

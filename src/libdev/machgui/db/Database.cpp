@@ -20,7 +20,7 @@
 #include "machgui/db/DbPlayerScenario.hpp"
 #include "machgui/db/DbSavedGame.hpp"
 #include "machgui/SaveGames.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/MusicTrack.hpp"
 
 #include <algorithm>
 
@@ -471,7 +471,7 @@ void MachGuiDatabase::parseScenario(UtlLineTokeniser& parser, MachGuiDbPlanet* p
     bool hadAfter = false;
     bool campaignContext = context == CAMPAIGNS;
     uint maxPlayers = 4;
-    uint musicTrack = MachGuiStartupScreens::DEFAULT_INGAME_MUSIC;
+    uint musicTrack = MachGui::DEFAULT_INGAME_MUSIC;
 
     while (! hadAfter && index + 1 < nTokens)
     {

@@ -10,6 +10,7 @@
 #include "base/Diag.hpp"
 #include "machgui/ChatWindow.hpp"
 #include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/SingleLineEditBox.hpp"
 #include "machgui/db/DbScenario.hpp"

@@ -1,12 +1,16 @@
 #pragma once
 
-#include "machgui/StartupScreens.hpp"
+#include "machgui/MenuContext/MenuScreen.hpp"
 
 #include <memory>
+
+class MachGuiStartupScreens;
 
 namespace MachGui
 {
 
-std::unique_ptr<GameMenuContext> makeMenuContext(MachGuiStartupScreens& screens, MachGuiStartupScreens::Context context);
+class GameMenuContext;
+
+std::unique_ptr<GameMenuContext> makeMenuContext(MachGuiStartupScreens& screens, MenuScreen context);
 
 } // namespace MachGui

@@ -1,5 +1,6 @@
 #include "GameMenuContext.hpp"
 
+#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "system/PathName.hpp"
 

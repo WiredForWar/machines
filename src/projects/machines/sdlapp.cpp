@@ -43,6 +43,7 @@
 #include "machines/errorhnd.hpp"
 #include "machines/leaktrak.hpp"
 #include "render/Colour.hpp"
+#include "machgui/StartupScreens.hpp"
 #include "machgui/MenuContext/CtxOptions.hpp"
 #include "machgui/ProgressIndicator.hpp"
 #include "machgui/VSyncMode.hpp"
