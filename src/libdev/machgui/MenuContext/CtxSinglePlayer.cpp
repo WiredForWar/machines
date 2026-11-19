@@ -17,30 +17,28 @@
 MachGuiCtxSinglePlayer::MachGuiCtxSinglePlayer(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("si", pStartupScreens)
 {
+    using enum MachGuiStartupScreens::Context;
+
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(401, 62, 588, 105) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CAMPAIGN,
-        MachGui::ButtonEvent::CAMPAIGN);
+        [pStartupScreens] { pStartupScreens->navigateTo(CTX_CAMPAIGN, true); });
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(401, 169, 588, 211) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SKIRMISH,
-        MachGui::ButtonEvent::SKIRMISH);
+        [pStartupScreens] { pStartupScreens->navigateTo(CTX_SKIRMISH, true); });
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(401, 272, 588, 314) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_LOADGAME,
-        MachGui::ButtonEvent::LOADGAME);
+        [pStartupScreens] { pStartupScreens->navigateTo(CTX_LOAD, true); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(401, 370, 588, 412) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        [pStartupScreens] { pStartupScreens->navigateTo(CTX_MAINMENU, true); });
     new MachGuiMenuText(
         pStartupScreens,
         Gui::Box(82, 292, 262, 399) * MachGui::menuScaleFactor(),
