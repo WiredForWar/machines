@@ -568,110 +568,59 @@ void MachWorldViewWindow::updateActorsSelectedViaRubberBand(
 {
     PRE(inclMachines || inclConstructions);
 
-    if (! highlightOnly)
-    {
-        // Unselect all currently selected item if keepSelection is not true
-        if (! keepSelection)
-        {
-            pInGameScreen_->deselectAll();
-        }
-    }
+    if (!highlightOnly && !keepSelection)
+        pInGameScreen_->deselectAll();
 
     unhighlightActorsSelectedViaRubberBand();
-    W4dBoundingBoxSelector::Entities entitiesInRubberBand = getActorsInRectangle(startRubberBand_, endRubberBand_);
-
+    const auto entities = getActorsInRectangle(startRubberBand_, endRubberBand_);
     MachLogRaces& races = MachLogRaces::instance();
-    MachPhys::Race playerRace = races.playerRace();
+    const auto playerRace = races.playerRace();
 
-    // Actors which are going to be selected into the corral
-    MachInGameScreen::Actors selectMachines_;
-    MachInGameScreen::Actors selectCanAttackMachines_;
-    MachInGameScreen::Actors selectConstructions_;
-    MachInGameScreen::Actors selectCanAttackConstructions_;
-    selectMachines_.reserve(20);
-    selectConstructions_.reserve(10);
-    selectCanAttackMachines_.reserve(20);
-    selectCanAttackConstructions_.reserve(10);
+    MachInGameScreen::Actors armedMachines;
+    MachInGameScreen::Actors otherMachines;
+    MachInGameScreen::Actors armedConstructions;
+    MachInGameScreen::Actors otherConstructions;
 
-    for (W4dBoundingBoxSelector::Entities::iterator iter = entitiesInRubberBand.begin();
-         iter != entitiesInRubberBand.end();
-         ++iter)
+    for (const W4dEntity* pEntity : entities)
     {
-        W4dEntity* pEntity = *iter;
-        if (races.actorExists(pEntity->id()))
-        {
-            MachActor& actor = races.actor(pEntity->id());
+        if (!races.actorExists(pEntity->id()))
+            continue;
 
-            // Only select actors belonging to player
-            if (actor.race() == playerRace && actor.selectableType() == MachLog::FULLY_SELECTABLE
-                && ((inclMachines && actor.objectIsMachine()) || (inclConstructions && actor.objectIsConstruction())))
-            {
-                if (highlightOnly) // Just highlight the actors for now because the rubber-banding hasn't finished
-                {
-                    if (!pInGameScreen_->isSelected(actor))
-                    {
-                        actor.selectionState(MachLog::HIGHLIGHTED);
-                        selectedEntities_.push_back(pEntity->id());
-                    }
-                }
-                else // Select actors into corral
-                {
-                    if (!pInGameScreen_->isSelected(actor))
-                    {
-                        if (actor.objectIsMachine())
-                        {
-                            if (actor.objectIsCanAttack())
-                            {
-                                selectCanAttackMachines_.push_back(&actor);
-                            }
-                            else
-                            {
-                                selectMachines_.push_back(&actor);
-                            }
-                        }
-                        else
-                        {
-                            if (actor.objectIsCanAttack())
-                            {
-                                selectCanAttackConstructions_.push_back(&actor);
-                            }
-                            else
-                            {
-                                selectConstructions_.push_back(&actor);
-                            }
-                        }
-                    }
-                }
-            }
+        MachActor& actor = races.actor(pEntity->id());
+        if (actor.race() != playerRace || actor.selectableType() != MachLog::FULLY_SELECTABLE
+            || !((inclMachines && actor.objectIsMachine()) || (inclConstructions && actor.objectIsConstruction()))
+            || pInGameScreen_->isSelected(actor))
+        {
+            continue;
+        }
+
+        if (highlightOnly)
+        {
+            actor.selectionState(MachLog::HIGHLIGHTED);
+            selectedEntities_.push_back(pEntity->id());
+        }
+        else if (actor.objectIsMachine())
+        {
+            (actor.objectIsCanAttack() ? armedMachines : otherMachines).push_back(&actor);
+        }
+        else
+        {
+            (actor.objectIsCanAttack() ? armedConstructions : otherConstructions).push_back(&actor);
         }
     }
 
-    if (! highlightOnly)
-    {
-        selectedEntities_.erase(selectedEntities_.begin(), selectedEntities_.end());
+    if (highlightOnly)
+        return;
 
-        // Put actors into corral.
-        // Can attack machines at front of corral
-        if (selectCanAttackMachines_.size() != 0)
-        {
-            pInGameScreen_->select(selectCanAttackMachines_);
-        }
-        // Civilian Machines
-        if (selectMachines_.size() != 0)
-        {
-            pInGameScreen_->select(selectMachines_);
-        }
-        // Missile emplacements and other can attack constructions
-        if (selectCanAttackConstructions_.size() != 0)
-        {
-            pInGameScreen_->select(selectCanAttackConstructions_);
-        }
-        // Constructions at end of corral.
-        if (selectConstructions_.size() != 0)
-        {
-            pInGameScreen_->select(selectConstructions_);
-        }
-    }
+    selectedEntities_.clear();
+
+    // Keep machines ahead of constructions and armed units first within each group.
+    armedMachines.reserve(
+        armedMachines.size() + otherMachines.size() + armedConstructions.size() + otherConstructions.size());
+    for (const auto* pGroup : { &otherMachines, &armedConstructions, &otherConstructions })
+        armedMachines.insert(armedMachines.end(), pGroup->begin(), pGroup->end());
+    if (!armedMachines.empty())
+        pInGameScreen_->select(armedMachines);
 }
 
 // virtual
