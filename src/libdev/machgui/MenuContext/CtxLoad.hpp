@@ -33,10 +33,6 @@ public:
 
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void deleteSavedGame();
-
-    void autoLoadGame();
-
 protected:
     void updateSaveGameList();
 
@@ -46,10 +42,11 @@ private:
     MachGuiCtxLoad(const MachGuiCtxLoad&) = delete;
     MachGuiCtxLoad& operator=(const MachGuiCtxLoad&) = delete;
 
+    void deleteSavedGame();
+
     // Data members...
     MachGuiSingleSelectionListBox* pSaveGameList_;
     MachGuiDbSavedGame* pSelectedSaveGame_;
-    bool autoLoadGame_{};
     MachGuiMenuButton* pDeleteBtn_;
     MachGuiMenuButton* pOkBtn_;
 };

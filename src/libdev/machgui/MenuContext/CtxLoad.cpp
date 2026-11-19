@@ -7,7 +7,6 @@
 
 #include "machgui/MenuContext/CtxLoad.hpp"
 
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/StartupScreens.hpp"
@@ -25,28 +24,6 @@
 #include "system/PathName.hpp"
 
 #include <stdio.h>
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiLoadGameDeleteMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiLoadGameDeleteMessageBoxResponder(MachGuiCtxLoad* pLoadCtx)
-        : pLoadCtx_(pLoadCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pLoadCtx_->deleteSavedGame();
-        return true;
-    }
-
-private:
-    MachGuiCtxLoad* pLoadCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
 
 MachGuiCtxLoad::MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sg", pStartupScreens)
@@ -108,14 +85,7 @@ std::ostream& operator<<(std::ostream& o, const MachGuiCtxLoad& t)
 // virtual
 void MachGuiCtxLoad::update()
 {
-    if (autoLoadGame_)
-    {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
-    }
-    else
-    {
-        animations_.update();
-    }
+    animations_.update();
 }
 
 void MachGuiCtxLoad::updateSaveGameList()
@@ -167,28 +137,6 @@ bool MachGuiCtxLoad::okayToSwitchContext()
     return true;
 }
 
-///////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiLoadMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiLoadMessageBoxResponder(MachGuiCtxLoad* pLoadCtx)
-        : pLoadCtx_(pLoadCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pLoadCtx_->autoLoadGame();
-        return true;
-    }
-
-private:
-    MachGuiCtxLoad* pLoadCtx_;
-};
-
-///////////////////////////////////////////////////////////////////////////////////////////
-
 // virtual
 void MachGuiCtxLoad::buttonEvent(MachGui::ButtonEvent be)
 {
@@ -208,7 +156,10 @@ void MachGuiCtxLoad::buttonEvent(MachGui::ButtonEvent be)
             {
                 pStartupScreens_->displayMsgBox(
                     IDS_MENUMSG_DELETESAVEDGAME,
-                    new MachGuiLoadGameDeleteMessageBoxResponder(this));
+                    {.onOk = [this] {
+                        deleteSavedGame();
+                        return true;
+                    }});
             }
         }
     }
@@ -233,11 +184,6 @@ void MachGuiCtxLoad::deleteSavedGame()
     MachGuiDatabase::instance().removeSavedGame(pSelectedSaveGame_);
     MachGuiDatabase::instance().writeDatabase();
     updateSaveGameList();
-}
-
-void MachGuiCtxLoad::autoLoadGame()
-{
-    autoLoadGame_ = true;
 }
 
 /* End CTXLOAD.CPP **************************************************/
