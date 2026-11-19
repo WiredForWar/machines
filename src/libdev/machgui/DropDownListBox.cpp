@@ -6,25 +6,18 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/DropDownListBox.hpp"
-#include "machgui/gui.hpp"
+
 #include "machgui/StartupScreens.hpp"
+#include "machgui/gui.hpp"
 #include "machgui/ui/MenuStyle.hpp"
-#include "gui/GuiPainter.hpp"
+
 #include "gui/Font.hpp"
+#include "gui/GuiPainter.hpp"
 #include "gui/Manager.hpp"
+
 #include "device/Time.hpp"
 
-MachGuiDropDownListBoxItem::MachGuiDropDownListBoxItem(
-    MachGuiStartupScreens* pStartupScreens,
-    MachGuiDropDownListBox* pListBox,
-    size_t width,
-    const std::string& text)
-    : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, text)
-    , pListBox_(pListBox)
-    , whiteFont_(false)
-{
-    changed();
-}
+#include <utility>
 
 MachGuiDropDownListBoxItem::MachGuiDropDownListBoxItem(
     MachGuiStartupScreens* pStartupScreens,
@@ -116,29 +109,6 @@ MachGuiDropDownListBox::MachGuiDropDownListBox(
     size_t verticalSpacing,
     size_t scrollInc,
     size_t itemWidth,
-    const ctl_vector<std::string>& itemText)
-    : GuiSingleSelectionListBox(pParent, box, horizontalSpacing, verticalSpacing, scrollInc)
-    , MachGuiAutoDeleteDisplayable(pParent)
-    , itemText_(itemText)
-    , itemWidth_(itemWidth)
-    , whiteFont_(false)
-{
-    setLayer(GuiDisplayable::LAYER2);
-
-    timeInterval_ = 0.10 / itemText_.size();
-
-    nextItem_ = 0;
-
-    timeStart_ = DevTime::instance().time();
-}
-
-MachGuiDropDownListBox::MachGuiDropDownListBox(
-    MachGuiStartupScreens* pParent,
-    const Gui::Box& box,
-    size_t horizontalSpacing,
-    size_t verticalSpacing,
-    size_t scrollInc,
-    size_t itemWidth,
     const ctl_vector<std::string>& itemText,
     bool whiteFont)
     : GuiSingleSelectionListBox(pParent, box, horizontalSpacing, verticalSpacing, scrollInc)
@@ -158,19 +128,31 @@ MachGuiDropDownListBox::MachGuiDropDownListBox(
 
 MachGuiDropDownListBox::~MachGuiDropDownListBox()
 {
+    if (auto callback = closedCallback_)
+        callback();
 }
 
-// virtual
-void MachGuiDropDownListBox::itemSelected(const std::string& /*itemText*/)
+void MachGuiDropDownListBox::setSelectedCallback(ChoiceCallback callback)
 {
-    // You are forced to derive from this class and supply an implementation for this function.
-    // This base class function should be called from the derived class!
+    selectedCallback_ = std::move(callback);
+}
 
+void MachGuiDropDownListBox::setClosedCallback(CloseCallback callback)
+{
+    closedCallback_ = std::move(callback);
+}
+
+void MachGuiDropDownListBox::itemSelected(const std::string& text)
+{
     // Out of sight at once, but destroyed by the startup screens once the call
     // that selected the item has returned: the item doing the selecting is a
     // child of this box and is still on the stack.
     setVisible(false);
     startupScreens().closeAutoDeleteGuiElement();
+
+    // The caller may change screens, destroying both the popup and the selected row.
+    if (auto callback = selectedCallback_)
+        callback(std::string(text));
 }
 
 // virtual
@@ -193,7 +175,6 @@ void MachGuiDropDownListBox::update()
     {
         if (nextItem_ < itemText_.size())
         {
-            // new MachGuiDropDownListBoxItem( &startupScreens(), this, itemWidth_, itemText_[nextItem_], whiteFont_ );
             createListBoxItem(&startupScreens(), this, itemWidth_, itemText_[nextItem_], whiteFont_);
 
             childAdded();

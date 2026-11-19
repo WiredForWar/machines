@@ -18,6 +18,8 @@
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/AutoDeleteDisplayable.hpp"
 
+#include <functional>
+
 class MachGuiDropDownListBoxItem;
 
 class MachGuiDropDownListBox
@@ -25,14 +27,8 @@ class MachGuiDropDownListBox
     , public MachGuiAutoDeleteDisplayable
 {
 public:
-    MachGuiDropDownListBox(
-        MachGuiStartupScreens* pParent,
-        const Gui::Box& box,
-        size_t horizontalSpacing,
-        size_t verticalSpacing,
-        size_t scrollInc,
-        size_t itemWidth,
-        const ctl_vector<std::string>& itemText);
+    using ChoiceCallback = std::function<void(const std::string&)>;
+    using CloseCallback = std::function<void()>;
 
     MachGuiDropDownListBox(
         MachGuiStartupScreens* pParent,
@@ -42,17 +38,18 @@ public:
         size_t scrollInc,
         size_t itemWidth,
         const ctl_vector<std::string>& itemText,
-        bool whiteFont);
+        bool whiteFont = false);
 
     ~MachGuiDropDownListBox() override;
 
     bool containsMousePointer() override;
     void update() override;
+    void setSelectedCallback(ChoiceCallback callback);
+    void setClosedCallback(CloseCallback callback);
 
 protected:
     void doDisplay() override;
-
-    virtual void itemSelected(const std::string& text) = 0;
+    virtual void itemSelected(const std::string& text);
 
     virtual MachGuiDropDownListBoxItem* createListBoxItem(
         MachGuiStartupScreens* pStartupScreens,
@@ -60,9 +57,9 @@ protected:
         size_t width,
         const std::string& text,
         bool whiteFont);
-    friend class MachGuiDropDownListBoxItem;
 
 private:
+    friend class MachGuiDropDownListBoxItem;
     friend std::ostream& operator<<(std::ostream& o, const MachGuiDropDownListBox& t);
     void CLASS_INVARIANT;
 
@@ -73,17 +70,13 @@ private:
     double timeStart_;
     size_t nextItem_;
     bool whiteFont_;
+    ChoiceCallback selectedCallback_{};
+    CloseCallback closedCallback_{};
 };
 
 class MachGuiDropDownListBoxItem : public MachGuiSingleSelectionListBoxItem
 {
 public:
-    MachGuiDropDownListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiDropDownListBox* pListBox,
-        size_t width,
-        const std::string& text);
-
     MachGuiDropDownListBoxItem(
         MachGuiStartupScreens* pStartupScreens,
         MachGuiDropDownListBox* pListBox,
