@@ -7,19 +7,23 @@
 
 #include "machgui/PlayerColour.hpp"
 
-#include "base/Diag.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/gui.hpp"
-#include "machgui/StartupData.hpp"
-#include "machgui/MessageBroker.hpp"
 #include "machgui/DropDownListBox.hpp"
 #include "machgui/DropDownPlacement.hpp"
+#include "machgui/MessageBroker.hpp"
+#include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
+#include "machgui/gui.hpp"
+#include "machgui/menus_helper.hpp"
 #include "machgui/ui/MenuStyle.hpp"
-#include "gui/ScrollableList.hpp"
+
+#include "gui/Event.hpp"
 #include "gui/Font.hpp"
 #include "gui/GuiPainter.hpp"
-#include "gui/Event.hpp"
-#include "machgui/menus_helper.hpp"
+#include "gui/ScrollableList.hpp"
+
+#include "base/Diag.hpp"
+
+#include <algorithm>
 
 // virtual
 void MachGuiColourList::doDisplay()
@@ -304,11 +308,6 @@ GuiBmpFont MachGuiPlayerListItem::getHighlightFont()
     GuiBmpFont bmpFont = Gui::getFont(MachGui::Menu::smallFontDark());
 
     return bmpFont;
-}
-
-void MachGuiPlayerListItem::dropDownListDisplayed(MachGuiDropDownListBox* pList)
-{
-    pDropDownList_ = pList;
 }
 
 // virtual
@@ -709,106 +708,49 @@ void MachGuiPlayerColour::refresh()
     changed();
 }
 
-class MachGuiPlayerSelectionListBox : public MachGuiDropDownListBox
+namespace
 {
-public:
-    MachGuiPlayerSelectionListBox(
-        MachGuiStartupScreens* pParent,
-        const Gui::Box& box,
-        size_t horizontalSpacing,
-        size_t verticalSpacing,
-        size_t scrollInc,
-        size_t itemWidth,
-        const ctl_vector<std::string>& itemText,
-        MachGuiPlayerListItem* pCreator,
-        size_t playerIndex)
-        : MachGuiDropDownListBox(pParent, box, horizontalSpacing, verticalSpacing, scrollInc, itemWidth, itemText)
-        , pCreator_(pCreator)
-        , playerIndex_(playerIndex)
+
+void selectPlayerForSlot(MachGuiStartupData& data, std::size_t slot, const std::string& text)
+{
+    auto* pPlayers = data.players();
+    const bool isPlayersName = strcasecmp(text.c_str(), MachGui::openText().c_str()) != 0
+        && strcasecmp(text.c_str(), MachGui::closedText().c_str()) != 0
+        && strcasecmp(text.c_str(), MachGui::computerText().c_str()) != 0
+        && strcasecmp(text.c_str(), MachGui::unavailableText().c_str()) != 0;
+
+    MachPhys::Race playersRace = MachPhys::NORACE;
+    if (isPlayersName)
     {
-        setLayer(GuiDisplayable::LAYER5);
-    }
-
-    ~MachGuiPlayerSelectionListBox() override { pCreator_->dropDownListDisplayed(nullptr); }
-
-    void itemSelected(const std::string& text) override
-    {
-        DEBUG_STREAM(DIAG_NEIL, "MachGuiPlayerSelectionListBox::itemSelected " << text << std::endl);
-
-        MachGuiStartupData::PlayerInfo* pPlayers = startupScreens().startupData()->players();
-
-        // Remove text from player slots ( as long as it ain't "open", "closed", "unavailable" or "computer" )
-        bool isPlayersName = strcasecmp(text.c_str(), MachGui::openText().c_str()) != 0
-            && strcasecmp(text.c_str(), MachGui::closedText().c_str()) != 0
-            && strcasecmp(text.c_str(), MachGui::computerText().c_str()) != 0
-            && strcasecmp(text.c_str(), MachGui::unavailableText().c_str()) != 0;
-
-        MachPhys::Race playersRace = MachPhys::NORACE;
-
-        if (isPlayersName)
+        for (int index = 0; index < 4; ++index)
         {
-            for (int loop = 0; loop < 4; ++loop)
+            if (strcasecmp(pPlayers[index].playerName_, text.c_str()) == 0)
             {
-                if (strcasecmp(pPlayers[loop].playerName_, text.c_str()) == 0)
-                {
-                    // Store race that player selected, this will be reassigned when the player is moved to
-                    // a new slot
-                    playersRace = pPlayers[loop].race_;
-
-                    // Copy player info from slot we are about to wipe over
-                    pPlayers[loop].setPlayerName(pPlayers[playerIndex_].getDisplayName());
-                    pPlayers[loop].race_ = pPlayers[playerIndex_].race_;
-                    break;
-                }
+                playersRace = pPlayers[index].race_;
+                pPlayers[index].setPlayerName(pPlayers[slot].getDisplayName());
+                pPlayers[index].race_ = pPlayers[slot].race_;
+                break;
             }
-        }
-
-        bool isNameAvailable = true;
-
-        // Find out if playersName is still available. Player may have left the multiplayer CtxReady screen
-        // whilst the drop-down list has been on screen.
-        if (isPlayersName)
-        {
-            auto iter = find(
-                startupScreens().startupData()->availablePlayers().begin(),
-                startupScreens().startupData()->availablePlayers().end(),
-                text);
-            if (iter == startupScreens().startupData()->availablePlayers().end())
-            {
-                isNameAvailable = false;
-            }
-        }
-
-        if (isNameAvailable)
-        {
-            // Add text into player slot
-            pPlayers[playerIndex_].setPlayerName(text);
-
-            // Reassign players chosen race
-            if (startupScreens().startupData()->isRaceAvailable(playersRace))
-            {
-                pPlayers[playerIndex_].race_ = playersRace;
-            }
-
-            startupScreens().startupData()->sendUpdatePlayersMessage();
-
-            MachGuiDropDownListBox::itemSelected(text);
-        }
-        else
-        {
-            // Add open text into player slot
-            pPlayers[playerIndex_].setPlayerName(MachGui::openText());
-
-            startupScreens().startupData()->sendUpdatePlayersMessage();
-
-            MachGuiDropDownListBox::itemSelected(MachGui::openText());
         }
     }
 
-private:
-    MachGuiPlayerListItem* pCreator_;
-    size_t playerIndex_;
-};
+    // The chosen player may have left since the popup opened.
+    const auto& availablePlayers = data.availablePlayers();
+    if (!isPlayersName || std::find(availablePlayers.begin(), availablePlayers.end(), text) != availablePlayers.end())
+    {
+        pPlayers[slot].setPlayerName(text);
+        if (data.isRaceAvailable(playersRace))
+            pPlayers[slot].race_ = playersRace;
+    }
+    else
+    {
+        pPlayers[slot].setPlayerName(MachGui::openText());
+    }
+
+    data.sendUpdatePlayersMessage();
+}
+
+} // namespace
 
 bool MachGuiPlayerListItem::canDisplayDropDownList() const
 {
@@ -890,18 +832,15 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
         if (placement.visibleItems == 0)
             return;
 
-        MachGuiDropDownListBox* pDropDownList = new MachGuiPlayerSelectionListBox(
-            pStartupScreens_,
-            placement.box,
-            1000,
-            itemSpacing,
-            1,
-            dropDownWidth,
-            strings,
-            this,
-            playerInfo_.index_);
-
-        dropDownListDisplayed(pDropDownList);
+        auto* pPopup = new MachGuiDropDownListBox(
+            pStartupScreens_, placement.box, 1000, itemSpacing, 1, dropDownWidth, strings);
+        pPopup->setLayer(GuiDisplayable::LAYER5);
+        pPopup->setSelectedCallback(
+            [pData = pStartupScreens_->startupData(), slot = playerInfo_.index_](const std::string& text) {
+                selectPlayerForSlot(*pData, slot, text);
+            });
+        pPopup->setClosedCallback([this] { pDropDownList_ = nullptr; });
+        pDropDownList_ = pPopup;
     }
 }
 
