@@ -15,6 +15,8 @@
 #include "gui/GuiPainter.hpp"
 #include "gui/Event.hpp"
 
+#include <utility>
+
 MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     GuiDisplayable* pParent,
     MachGuiStartupScreens* pStartupScreens,
@@ -35,6 +37,7 @@ MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     : GuiDisplayable(pParent, Gui::Box(relCoord, width, reqHeight(border)))
     , pStartupScreens_(pStartupScreens)
     , whiteFont_(whiteFont)
+    , popupWhiteFont_(whiteFont)
     , border_(border)
 {
     setAcceptsFocus(true);
@@ -73,17 +76,22 @@ std::string MachGuiDropDownListBoxCreator::currentText() const
 
 void MachGuiDropDownListBoxCreator::setCurrentText(const std::string& newText)
 {
-    int foundIndex = -1;
+    setCurrentIndex(findTextIndex(newText));
+}
+
+int MachGuiDropDownListBoxCreator::findTextIndex(const std::string& text) const
+{
     for (size_t i = 0; i < strings_.size(); ++i)
     {
-        if (strings_.at(i) == newText)
-        {
-            foundIndex = static_cast<int>(i);
-            break;
-        }
+        if (strings_.at(i) == text)
+            return static_cast<int>(i);
     }
+    return -1;
+}
 
-    setCurrentIndex(foundIndex);
+void MachGuiDropDownListBoxCreator::activateText(const std::string& text)
+{
+    setCurrentIndex(findTextIndex(text), true);
 }
 
 int MachGuiDropDownListBoxCreator::currentIndex() const
@@ -93,16 +101,24 @@ int MachGuiDropDownListBoxCreator::currentIndex() const
 
 void MachGuiDropDownListBoxCreator::setCurrentIndex(int index)
 {
-    if (currentIndex_ == index)
-        return;
+    setCurrentIndex(index, false);
+}
 
-    currentIndex_ = index;
-    changed();
+void MachGuiDropDownListBoxCreator::setCurrentIndex(int index, bool activated)
+{
+    const bool indexChanged = currentIndex_ != index;
+    if (indexChanged)
+    {
+        currentIndex_ = index;
+        changed();
+    }
 
-    // Keep a copy: the callback can destroy this object.
-    Callback callback = currentIndexChangedCallback_;
-    if (callback)
-        callback();
+    if (notifyOnActivation_ ? activated : indexChanged)
+    {
+        // Keep a copy: the callback can destroy this object.
+        if (auto callback = selectionCallback_)
+            callback();
+    }
 }
 
 void MachGuiDropDownListBoxCreator::setAvailText(const GuiStrings& availText)
@@ -288,8 +304,7 @@ void MachGuiDropDownListBoxCreator::doDisplay()
     }
 }
 
-// virtual
-MachGuiDropDownList* MachGuiDropDownListBoxCreator::createDropDownList(
+MachGuiDropDownListBox* MachGuiDropDownListBoxCreator::createDropDownList(
     MachGuiStartupScreens* pParent,
     const Gui::Box& box,
     size_t horizontalSpacing,
@@ -297,18 +312,12 @@ MachGuiDropDownList* MachGuiDropDownListBoxCreator::createDropDownList(
     size_t scrollInc,
     size_t itemWidth,
     const ctl_vector<std::string>& itemText,
-    MachGuiDropDownListBoxCreator* listBoxCreator)
+    MachGuiDropDownListBoxCreator*)
 {
-    return new MachGuiDropDownList(
-        pParent,
-        box,
-        horizontalSpacing,
-        verticalSpacing,
-        scrollInc,
-        itemWidth,
-        itemText,
-        listBoxCreator,
-        whiteFont_);
+    auto* pPopup = new MachGuiDropDownListBox(
+        pParent, box, horizontalSpacing, verticalSpacing, scrollInc, itemWidth, itemText, popupWhiteFont_);
+    pPopup->setSelectedCallback([this](const std::string& text) { activateText(text); });
+    return pPopup;
 }
 
 // static
@@ -419,7 +428,7 @@ bool MachGuiDropDownListBoxCreator::doHandleNavigationKey(NavKey navKey, GuiDisp
         // Select the new item
         if (previousItem != "")
         {
-            setCurrentText(previousItem);
+            activateText(previousItem);
             retValue = true;
         }
     }
@@ -441,11 +450,11 @@ bool MachGuiDropDownListBoxCreator::doHandleNavigationKey(NavKey navKey, GuiDisp
         {
             if (i != strings_.end())
             {
-                setCurrentText(*i);
+                activateText(*i);
             }
             else
             {
-                setCurrentText(strings_.front());
+                activateText(strings_.front());
             }
 
             retValue = true;
@@ -465,7 +474,19 @@ void MachGuiDropDownListBoxCreator::hasFocus(bool newValue)
 
 void MachGuiDropDownListBoxCreator::setCurrentIndexChangedCallback(Callback callback)
 {
-    currentIndexChangedCallback_ = callback;
+    selectionCallback_ = std::move(callback);
+    notifyOnActivation_ = false;
+}
+
+void MachGuiDropDownListBoxCreator::setActivatedCallback(Callback callback)
+{
+    selectionCallback_ = std::move(callback);
+    notifyOnActivation_ = true;
+}
+
+void MachGuiDropDownListBoxCreator::setPopupWhiteFont(bool whiteFont)
+{
+    popupWhiteFont_ = whiteFont;
 }
 
 /* End DROPDWNC.CPP *************************************************/
