@@ -59,7 +59,7 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     pOKBtn->defaultControl(true);
 
     // Disable OK button if we are not the host
-    if (! pStartupScreens_->startupData()->isHost())
+    if (! pStartupScreens_->multiplayerSession().isHost())
     {
         pOKBtn->setEnabled(false);
         GuiManager::instance().setFocus(pCancelBtn);
@@ -217,7 +217,7 @@ bool MachGuiCtxSettings::okayToSwitchContext()
 {
     if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::OK)
     {
-        ASSERT(pStartupScreens_->startupData()->isHost(), "Only host should be able to change multiplayer settings");
+        ASSERT(pStartupScreens_->multiplayerSession().isHost(), "Only host should be able to change multiplayer settings");
 
         // Set scenario and settings before we send a message to all the players.
         pStartupScreens_->startupData()->scenario(pSelectedScenario_);
@@ -232,26 +232,10 @@ bool MachGuiCtxSettings::okayToSwitchContext()
         pStartupScreens_->startupData()->broadcastAlliances(pAlliancesSelector_->currentText());
         pStartupScreens_->startupData()->disableFirstPerson(pDisableFirstPersonSelector_->currentText());
 
-        // Based on the maximum number of players allowed in this multiplayer game update the
-        // player slots to "open" or "unavailable".
-        for (int loop = 0; loop < 4; ++loop)
-        {
-            if (loop < pSelectedScenario_->maxPlayers())
-            {
-                if (pStartupScreens_->startupData()->players()[loop].status_
-                    == MachGuiStartupData::PlayerInfo::UNAVAILABLE)
-                {
-                    pStartupScreens_->startupData()->players()[loop].setPlayerName(MachGui::openText());
-                }
-            }
-            else
-            {
-                pStartupScreens_->startupData()->players()[loop].setPlayerName(MachGui::unavailableText());
-            }
-        }
-        // Updates clients
-        pStartupScreens_->startupData()->sendUpdatePlayersMessage();
-        pStartupScreens_->startupData()->sendUpdateGameSettingsMessage();
+        MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
+        session.setPlayerCapacity(pSelectedScenario_->maxPlayers(), false);
+        session.sendUpdatePlayersMessage();
+        session.sendUpdateGameSettingsMessage();
     }
 
     return true;

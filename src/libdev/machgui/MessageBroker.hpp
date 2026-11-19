@@ -30,7 +30,10 @@ struct MachGuiHasMachinesCDMessage;
 struct MachGuiIveLostMessage;
 struct MachGuiNameChangeMessage;
 
-class MachGuiStartupData;
+namespace MachGui
+{
+class MultiplayerSession;
+}
 
 class MachGuiMessageBroker : public MachLogMessageBroker
 // Canonical form revoked
@@ -58,7 +61,7 @@ public:
         MT_NAMECHANGEMESSAGE
     };
 
-    MachGuiMessageBroker(MachGuiStartupData*);
+    explicit MachGuiMessageBroker(MachGui::MultiplayerSession& session);
     ~MachGuiMessageBroker() override;
 
     void processMessage(NetMessage*) override;
@@ -121,7 +124,7 @@ private:
     bool operator==(const MachGuiMessageBroker&) = delete;
 
     // Data members
-    MachGuiStartupData* pStartupData_;
+    MachGui::MultiplayerSession& session_;
 };
 
 #endif

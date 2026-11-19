@@ -13,6 +13,7 @@
 #define _MACHGUI_CTXREADY_HPP
 
 #include "machgui/GameMenuContext.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
 
 class MachGuiChatWindow;
 class MachGuiSingleLineEditBox;
@@ -51,6 +52,7 @@ protected:
     bool okayToSwitchContext() override;
 
     MachGuiStartupData& startupData();
+    MachGui::MultiplayerSession& session();
     // PRE( pStartupScreens_ );
     // PRE( pStartupScreens_->startupData() );
 
@@ -72,6 +74,7 @@ private:
     GuiContainer* pReadOnlySettings_{};
     DevTimer* pCreationTimer_;
     DevTimer* pHasCDTransmissionTimer_;
+    std::shared_ptr<const MachGui::MultiplayerSession::LobbyObserver> lobbyObserver_{};
     bool joinCompleted_{};
     bool joinFailed_{};
 };

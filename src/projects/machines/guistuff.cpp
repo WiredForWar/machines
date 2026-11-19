@@ -60,15 +60,15 @@ void SDLApp::initialiseGui(StartedFromLobby startedFromLobby, IProgressReporter*
             pStartupScreens_->startupData()->playerName(NetNetwork::instance().localPlayerName());
             if (MachLogNetwork::instance().isNodeLogicalHost())
             {
-                pStartupScreens_->startupData()->hostGame(true);
+                pStartupScreens_->multiplayerSession().hostGame(true);
             }
             else
             {
-                pStartupScreens_->startupData()->hostGame(false);
+                pStartupScreens_->multiplayerSession().hostGame(false);
                 // Send join message so that host can update availablePlayers list etc.
                 pStartupScreens_->messageBroker().sendJoinMessage(
                     pStartupScreens_->startupData()->playerName(),
-                    pStartupScreens_->startupData()->uniqueMachineNumber());
+                    pStartupScreens_->multiplayerSession().uniqueMachineNumber());
             }
             // Initialise multiplayer settings ( assumes at least 1 planet and 1 scenario in Small map size ).
             MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(MachGuiDatabase::SMALL);

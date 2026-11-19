@@ -79,6 +79,7 @@ append_test(ScreenshotsTests gui/ScreenshotsTests.cpp)
 #~:machgui
 append_test(DropDownPlacementTests machgui/DropDownPlacementTests.cpp)
 append_test(MenuTransitionsTests machgui/MenuTransitionsTests.cpp)
+append_test(MultiplayerSessionTests machgui/MultiplayerSessionTests.cpp)
 append_test(MouseLookTests machgui/MouseLookTests.cpp)
 append_test(ScaleFactorTests machgui/ScaleFactorTests.cpp)
 #~:machphys

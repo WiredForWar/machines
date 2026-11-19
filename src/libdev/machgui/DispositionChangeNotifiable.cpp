@@ -8,15 +8,16 @@
 #include "gui/ResourceString.hpp"
 #include "gui/Font.hpp"
 #include "machgui/DispositionChangeNotifiable.hpp"
-#include "machgui/StartupScreens.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
 #include "machgui/InGameChatMessages.hpp"
 #include "machlog/Controllers/Controller.hpp"
 #include "machlog/Races.hpp"
 #include "machgui/internal/strings.hpp"
 
-MachGuiDispositionChangeNotifiable::MachGuiDispositionChangeNotifiable(MachGuiStartupScreens* pStartupScreens)
-    : pStartupScreens_(pStartupScreens)
+MachGuiDispositionChangeNotifiable::MachGuiDispositionChangeNotifiable(
+    const MachGui::MultiplayerSession& session, const MachGui::GameType& gameType)
+    : session_(session)
+    , gameType_(gameType)
 {
 
     TEST_INVARIANT;
@@ -69,14 +70,14 @@ void MachGuiDispositionChangeNotifiable::notifyDispositionChangeToAlly(
 
 void MachGuiDispositionChangeNotifiable::doDisplay(Gui::StringId id, MachPhys::Race race1, MachPhys::Race race2)
 {
-    if (pStartupScreens_->gameType() == MachGuiStartupScreens::MULTIGAME)
+    if (gameType_ == MachGui::MULTIGAME)
     {
         MachPhys::Race pcsRace = MachLogRaces::instance().playerRace();
 
         bool bothRacesAreAI = MachLogRaces::instance().controller(race1).type() == MachLogController::AI_CONTROLLER
             && MachLogRaces::instance().controller(race2).type() == MachLogController::AI_CONTROLLER;
 
-        if (pStartupScreens_->startupData()->broadcastAlliances() || pcsRace == race1 || pcsRace == race2)
+        if (session_.gameSettings().broadcastAlliances_ || pcsRace == race1 || pcsRace == race2)
         {
             if (! bothRacesAreAI) // Never show computer to computer alliances
             {
@@ -89,7 +90,7 @@ void MachGuiDispositionChangeNotifiable::doDisplay(Gui::StringId id, MachPhys::R
 
 std::string MachGuiDispositionChangeNotifiable::getDisplayName(MachPhys::Race race)
 {
-    MachGuiStartupData::PlayerInfo* playerInfo = pStartupScreens_->startupData()->players();
+    const MachGui::MultiplayerSession::Roster& playerInfo = session_.players();
     std::string name;
     // find a match with race
     switch (race)
@@ -115,8 +116,8 @@ std::string MachGuiDispositionChangeNotifiable::getDisplayName(MachPhys::Race ra
     for (int i = 0; i < 4; ++i)
         if (playerInfo[i].race_ == race)
         {
-            if (playerInfo[i].status_ == MachGuiStartupData::PlayerInfo::HUMAN
-                || playerInfo[i].status_ == MachGuiStartupData::PlayerInfo::CONNECTION_LOST)
+            if (playerInfo[i].status_ == MachGui::MultiplayerSession::PlayerInfo::HUMAN
+                || playerInfo[i].status_ == MachGui::MultiplayerSession::PlayerInfo::CONNECTION_LOST)
             {
                 name += playerInfo[i].playerName_;
             }

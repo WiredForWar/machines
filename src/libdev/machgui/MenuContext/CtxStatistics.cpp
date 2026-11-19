@@ -202,7 +202,7 @@ MachGuiCtxStatistics::MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreen
     }
     else // Multi player mode
     {
-        const MachGuiStartupData::PlayerInfo* playerInfo = pStartupScreens->startupData()->players();
+        const MachGuiStartupData::PlayerInfo* playerInfo = pStartupScreens->multiplayerSession().players().data();
         for (uint i = 0; i < 4; ++i)
         {
             std::string* name = nullptr;

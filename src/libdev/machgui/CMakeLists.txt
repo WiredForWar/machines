@@ -166,8 +166,11 @@ set(MACHGUI_SOURCES
     Network/IPXNetworkMode.hpp
     Network/InternetNetworkMode.cpp
     Network/InternetNetworkMode.hpp
+    Network/MessageLimits.hpp
     Network/ModemNetworkMode.cpp
     Network/ModemNetworkMode.hpp
+    Network/MultiplayerSession.cpp
+    Network/MultiplayerSession.hpp
     Network/NetworkProtocolMode.cpp
     Network/NetworkProtocolMode.hpp
     Network/NetworkVariables.cpp

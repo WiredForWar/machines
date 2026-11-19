@@ -52,7 +52,7 @@ MachGuiColourSelector::MachGuiColourSelector(
     , pPlayerInfo_(pPlayerInfo)
 {
     // Check to see if the colour is available ( i.e. hasn't been taken by another player ).
-    if (! pStartupScreens->startupData()->isRaceAvailable(race) && race != pPlayerInfo->race_)
+    if (! pStartupScreens->multiplayerSession().isRaceAvailable(race) && race != pPlayerInfo->race_)
     {
         race_ = MachPhys::NORACE;
     }
@@ -202,15 +202,15 @@ void MachGuiColourSelector::doHandleMouseClickEvent(const GuiMouseEvent& rel)
 {
     if (rel.leftButton() == Gui::RELEASED)
     {
-        if (pStartupScreens_->startupData()->isHost())
+        if (pStartupScreens_->multiplayerSession().isHost())
         {
             // Host doesn't need to request a race change, it just does
-            pStartupScreens_->startupData()->receivedRaceChangeRequest(
+            pStartupScreens_->multiplayerSession().receivedRaceChangeRequest(
                 pPlayerInfo_->name_,
                 pPlayerInfo_->index_,
                 race_);
         }
-        else if (! pStartupScreens_->startupData()->terminalMultiPlayerGameProblem())
+        else if (! pStartupScreens_->multiplayerSession().terminalMultiPlayerGameProblem())
         {
             // Clients need to ask for a race change, if the host agrees then it will update the race
             pStartupScreens_->messageBroker().sendRaceChangeRequest(pPlayerInfo_->name_, pPlayerInfo_->index_, race_);
@@ -488,7 +488,7 @@ void MachGuiPlayerListItem::doHandleMouseExitEvent(const GuiMouseEvent& /*rel*/)
 
 bool MachGuiPlayerListItem::canInteract() const
 {
-    if (pStartupScreens_->startupData()->isHost()
+    if (pStartupScreens_->multiplayerSession().isHost()
         || (pStartupScreens_->startupData()->playerName() == playerInfo_.name_ && ! playerInfo_.ready_))
     {
         return true;
@@ -711,57 +711,34 @@ void MachGuiPlayerColour::refresh()
 namespace
 {
 
-void selectPlayerForSlot(MachGuiStartupData& data, std::size_t slot, const std::string& text)
+void selectPlayerForSlot(MachGui::MultiplayerSession& session, std::size_t slot, const std::string& text)
 {
-    auto* pPlayers = data.players();
-    const bool isPlayersName = strcasecmp(text.c_str(), MachGui::openText().c_str()) != 0
-        && strcasecmp(text.c_str(), MachGui::closedText().c_str()) != 0
-        && strcasecmp(text.c_str(), MachGui::computerText().c_str()) != 0
-        && strcasecmp(text.c_str(), MachGui::unavailableText().c_str()) != 0;
+    using PlayerInfo = MachGui::MultiplayerSession::PlayerInfo;
+    PlayerInfo::Status status = PlayerInfo::HUMAN;
+    if (strcasecmp(text.c_str(), MachGui::openText().c_str()) == 0)
+        status = PlayerInfo::OPEN;
+    else if (strcasecmp(text.c_str(), MachGui::closedText().c_str()) == 0)
+        status = PlayerInfo::CLOSED;
+    else if (strcasecmp(text.c_str(), MachGui::computerText().c_str()) == 0)
+        status = PlayerInfo::COMPUTER;
+    else if (strcasecmp(text.c_str(), MachGui::unavailableText().c_str()) == 0)
+        status = PlayerInfo::UNAVAILABLE;
 
-    MachPhys::Race playersRace = MachPhys::NORACE;
-    if (isPlayersName)
-    {
-        for (int index = 0; index < 4; ++index)
-        {
-            if (strcasecmp(pPlayers[index].playerName_, text.c_str()) == 0)
-            {
-                playersRace = pPlayers[index].race_;
-                pPlayers[index].setPlayerName(pPlayers[slot].getDisplayName());
-                pPlayers[index].race_ = pPlayers[slot].race_;
-                break;
-            }
-        }
-    }
-
-    // The chosen player may have left since the popup opened.
-    const auto& availablePlayers = data.availablePlayers();
-    if (!isPlayersName || std::find(availablePlayers.begin(), availablePlayers.end(), text) != availablePlayers.end())
-    {
-        pPlayers[slot].setPlayerName(text);
-        if (data.isRaceAvailable(playersRace))
-            pPlayers[slot].race_ = playersRace;
-    }
-    else
-    {
-        pPlayers[slot].setPlayerName(MachGui::openText());
-    }
-
-    data.sendUpdatePlayersMessage();
+    session.selectSlot(slot, status, text);
 }
 
 } // namespace
 
 bool MachGuiPlayerListItem::canDisplayDropDownList() const
 {
-    MachGuiStartupData* pData = pStartupScreens_->startupData();
+    MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
 
     // Must be host...
-    if (! pData->isHost())
+    if (! session.isHost())
         return false;
 
     // Even host cannot remove his name from the player list
-    if (strcasecmp(playerInfo_.name_.c_str(), pData->playerName().c_str()) == 0)
+    if (strcasecmp(playerInfo_.name_.c_str(), session.playerName().c_str()) == 0)
         return false;
 
     // Host cannot interact with "unavailable" slots ( multiplayer scenario may only have
@@ -807,7 +784,7 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
         }
 
         // Add all available players names into drop down list
-        ctl_vector<std::string>& availPlayers = pStartupScreens_->startupData()->availablePlayers();
+        const std::vector<std::string>& availPlayers = pStartupScreens_->multiplayerSession().availablePlayers();
 
         for (auto iter = availPlayers.begin(); iter != availPlayers.end(); ++iter)
         {
@@ -836,8 +813,8 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
             pStartupScreens_, placement.box, 1000, itemSpacing, 1, dropDownWidth, strings);
         pPopup->setLayer(GuiDisplayable::LAYER5);
         pPopup->setSelectedCallback(
-            [pData = pStartupScreens_->startupData(), slot = playerInfo_.index_](const std::string& text) {
-                selectPlayerForSlot(*pData, slot, text);
+            [&session = pStartupScreens_->multiplayerSession(), slot = playerInfo_.index_](const std::string& text) {
+                selectPlayerForSlot(session, slot, text);
             });
         pPopup->setClosedCallback([this] { pDropDownList_ = nullptr; });
         pDropDownList_ = pPopup;

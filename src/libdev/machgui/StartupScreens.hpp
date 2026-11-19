@@ -53,6 +53,7 @@ namespace MachGui
 {
 
 class GameLauncher;
+class MultiplayerSession;
 class GameMenuContext;
 class ProgressIndicator;
 
@@ -107,6 +108,7 @@ public:
 
     // Holdall for data setup by startup screens.
     MachGuiStartupData* startupData();
+    MachGui::MultiplayerSession& multiplayerSession();
 
     using Context = MachGui::MenuScreen;
     using enum Context;
@@ -312,6 +314,7 @@ private:
 
     friend std::ostream& operator<<(std::ostream& o, const MachGuiStartupScreens& t);
 
+    void initializeMultiplayerSession();
     void prepareMessageBox();
     void handleMessageBoxResponse(bool accepted);
 

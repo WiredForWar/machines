@@ -127,40 +127,11 @@ bool MachGuiSystemMessageHandler::handleDestroyPlayerMessage(const std::string& 
     if (respondAsInGame())
     {
         NETWORK_STREAM("MachGuiStartupScreens::CTX_MULTI_GAME\n");
-        MachPhys::Race r = MachPhys::N_RACES;
-        bool foundPlayer = false;
-        for (int i = 0; i < 4; ++i)
+        if (const auto race = pStartupScreens_->multiplayerSession().disconnectPlayer(name))
         {
-            const std::string& playerName = pStartupScreens_->startupData()->players()[i].getDisplayName();
-            NETWORK_STREAM("Checking against " << playerName << std::endl);
-            if (playerName == name
-                && pStartupScreens_->startupData()->players()[i].status_ == MachGuiStartupData::PlayerInfo::HUMAN)
-            {
-                foundPlayer = true;
-                NETWORK_STREAM("found a match with.\n");
-
-                if (pStartupScreens_->startupData()->players()[i].host_)
-                {
-                    pStartupScreens_->startupData()->players()[i].host_ = false;
-                    //                  //determine which player is next in list of races to become the host.
-                    //                  int lowest = 4;
-                    //                  for( int j = 3; j >= 0; --j )
-                    //                      if( pStartupScreens_->startupData()->players()[i].status_ ==
-                    //                      MachGuiStartupData::PlayerInfo::HUMAN and i != j )
-                    //                          lowest = j;
-                    //                  if( lowest == (int)pStartupScreens_->startupData()->gameSettings()->playerRace_
-                    //                  )
-                    //                      MachLogNetwork::instance().isNodeLogicalHost( true );
-                    //                  GuiResourceString errorString( IDS_MULTI_ERROR_HOST_CONNECTION_LOST,
-                    //                  pStartupScreens_->startupData()->players()[i].getDisplayName() );
-                }
-
-                r = pStartupScreens_->startupData()->players()[i].race_;
-                pStartupScreens_->startupData()->players()[i].status_ = MachGuiStartupData::PlayerInfo::CONNECTION_LOST;
-                MachGuiInGameChatMessages::instance().addMessage(
-                    Gui::formatResourceString(IDS_MULTI_ERROR_PLAYER_CONNECTION_LOST, name));
-                logicalHandleDestroyPlayerMessage(r);
-            }
+            MachGuiInGameChatMessages::instance().addMessage(
+                Gui::formatResourceString(IDS_MULTI_ERROR_PLAYER_CONNECTION_LOST, name));
+            logicalHandleDestroyPlayerMessage(*race);
         }
         return true;
     }

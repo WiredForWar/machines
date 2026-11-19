@@ -16,6 +16,7 @@
 #include "machgui/InGameScreen.hpp"
 #include "machgui/Cameras.hpp"
 #include "machgui/StartupData.hpp"
+#include "machgui/Network/NetworkVariables.hpp"
 #include "machgui/AutoDeleteDisplayable.hpp"
 #include "machgui/PlayerColour.hpp"
 #include "machgui/MessageBox.hpp"
@@ -39,7 +40,6 @@
 
 #include "machgui/GameLauncher.hpp"
 #include "machgui/GameMenuContext.hpp"
-#include "machgui/MenuContext/CtxImReady.hpp"
 #include "machgui/MenuContext/Factory.hpp"
 
 #include "machgui/internal/strings.hpp"
@@ -135,7 +135,6 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     pMsgBox_ = nullptr;
     gameType_ = NOGAME;
     pCharFocus_ = nullptr;
-    pDispositionNotifiable_ = new MachGuiDispositionChangeNotifiable(this);
     ignoreHostLostSystemMessage_ = false;
     cdCheckTime_ = 0.0;
 
@@ -166,7 +165,8 @@ MachGuiStartupScreens::MachGuiStartupScreens(
 
     pReporter->report(75, 100); // 75% of gui stuff done
 
-    pStartupData_ = new MachGuiStartupData(this);
+    pStartupData_ = new MachGuiStartupData;
+    pDispositionNotifiable_ = new MachGuiDispositionChangeNotifiable(multiplayerSession(), gameType_);
 
     // Assign the database interface handler into machlog
     MachLogRaces::instance().databaseHandler(&MachGuiDatabase::instance().handler());
@@ -177,11 +177,12 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     // pointer wrt to _DELETEs. Other handlers may be reassigned safely.
     NetNetwork::instance().systemMessageHandler(new MachGuiSystemMessageHandler(this));
     // Set up network message broker ( routes network messages to the appropriate code ).
-    pMessageBroker_ = new MachGuiMessageBroker(pStartupData_);
+    pMessageBroker_ = new MachGuiMessageBroker(multiplayerSession());
+    initializeMultiplayerSession();
     MachLogMessageBroker::install(pMessageBroker_);
     SysRegistry::instance().setStringValue("", "version", "1.0");
 
-    MachGuiInGameChatMessages::instance().initialise(pMessageBroker_, this);
+    MachGuiInGameChatMessages::instance().initialise(pMessageBroker_, &multiplayerSession());
 
     pReporter->report(100, 100); // 100% of gui stuff done
     if (getenv("CB_DISABLE_NETWORK_TO"))
@@ -214,7 +215,6 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
 
     delete pInGameScreen_;
     delete pPlayingSmacker_;
-    delete pStartupData_;
 
     clearAllSmackerAnimations();
 
@@ -222,8 +222,10 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
     delete pMenuCursor_;
     MachGui::releaseInGameBmpMemory();
 
+    MachGuiInGameChatMessages::instance().initialise(nullptr, nullptr);
     MachLogMessageBroker::install(nullptr);
     delete pMessageBroker_;
+    delete pStartupData_;
 }
 
 void MachGuiStartupScreens::loopCycle()
@@ -1991,44 +1993,17 @@ bool MachGuiStartupScreens::handleDestroyPlayerMessage(const std::string& name)
     {
         case CTX_IMREADY:
         case CTX_SETTINGS:
-            NETWORK_STREAM(" am I host? " << pStartupData_->isHost() << std::endl);
-            // if I'm the host then update player list and send around to everybody else.
-            // otherwise this message will be handled by the host as so I don't have to do anything (unless host
-            // dropped)
-            if (pStartupData_->isHost())
+            if (multiplayerSession().isHost())
             {
-                for (int i = 0; i < 4; ++i)
-                    if (pStartupData_->players()[i].getDisplayName() == name)
-                        pStartupData_->players()[i].reset();
-                // TBD: get rid of this cast (it is safe but a bit crap).
-                if (context_ == CTX_IMREADY)
-                    static_cast<MachGuiCtxImReady*>(pCurrContext_.get())->createPlayerList();
-                pStartupData_->sendUpdatePlayersMessage();
-
+                multiplayerSession().removeLobbyPlayer(name);
                 MachGuiChatWindow::addText(
                     Gui::formatResourceString(IDS_MULTI_ERROR_PLAYER_CONNECTION_LOST, name));
             }
-            else
+            else if (multiplayerSession().removeLobbyPlayer(name))
             {
-                NETWORK_STREAM(" I am not host so just determining if it was the host that fell over\n");
-                // determine which player went out.
-                bool doSwitchAway = false;
-                for (int i = 0; i < 4; ++i)
-                    if (pStartupData_->players()[i].getDisplayName() == name)
-                        if (pStartupData_->players()[i].host_)
-
-                            doSwitchAway = true;
-
-                // it was the host that went out so we need to switch to CTX_MULTIPLAYER
-                if (doSwitchAway)
-                {
-                    NETWORK_STREAM(" it was the host that went so goinf to pretend that I pressed exit\n");
-                    ignoreHostLostSystemMessage_ = true;
-                    buttonAction(MachGui::ButtonEvent::EXIT);
-                    ignoreHostLostSystemMessage_ = false;
-                    return true;
-                }
-                // not the host that dropped so we are ok for now.
+                ignoreHostLostSystemMessage_ = true;
+                buttonAction(MachGui::ButtonEvent::EXIT);
+                ignoreHostLostSystemMessage_ = false;
             }
             return true;
     }
@@ -2044,6 +2019,84 @@ bool MachGuiStartupScreens::handleSessionLostMessage()
 bool MachGuiStartupScreens::msgBoxIsBeingDisplayed() const
 {
     return (bool)pMsgBox_;
+}
+
+MachGui::MultiplayerSession& MachGuiStartupScreens::multiplayerSession()
+{
+    return pStartupData_->multiplayerSession();
+}
+
+void MachGuiStartupScreens::initializeMultiplayerSession()
+{
+    using MachGui::MultiplayerSession;
+    using enum MultiplayerSession::LobbyNotice;
+
+    multiplayerSession().setTransport({
+        .sendPlayers = [this] { pMessageBroker_->sendUpdatePlayersMessage(); },
+        .sendSettings = [this] { pMessageBroker_->sendUpdateGameSettingsMessage(); },
+        .sendNameChange = [this](const std::string& name, int machineNumber) {
+            pMessageBroker_->sendNameChangeMessage(name, machineNumber);
+        },
+    });
+    multiplayerSession().setEvents({
+        .lobbyNotice = [](MultiplayerSession::LobbyNotice notice, const std::string& name) {
+            if (notice == WaitingForPlayers)
+            {
+                MachGuiChatWindow::clearAllText();
+                MachGuiChatWindow::addText(GuiResourceString(IDS_LOBBY_WAITING_FOR_PLAYERS).asString());
+                return;
+            }
+
+            MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
+            switch (notice)
+            {
+                case PlayerJoined:
+                    MachGuiChatWindow::addText(Gui::formatResourceString(IDS_MENUMSG_CLIENTJOIN, name));
+                    break;
+                case PlayerLeft:
+                    MachGuiChatWindow::addText(Gui::formatResourceString(IDS_MENUMSG_CLIENTTERM, name));
+                    break;
+                case HostCancelled:
+                    MachGuiChatWindow::addText(Gui::formatResourceString(IDS_MENUMSG_HOSTTERM, name));
+                    break;
+                case ExcludedFromStart:
+                    MachGuiChatWindow::addText(GuiResourceString(IDS_MENUMSG_GAMESTARTNOTIN).asString());
+                    break;
+                case WaitingForPlayers:
+                    break;
+            }
+        },
+        .start = [this](MultiplayerSession::StartResult result) {
+            if (result == MultiplayerSession::StartResult::Accepted)
+            {
+                switchContext(CTX_MULTI_GAME);
+                return;
+            }
+
+            MachLogGameSession::instance().end();
+            if (context_ == CTX_IMREADY)
+                buttonAction(MachGui::ButtonEvent::EXIT);
+            else
+                switchContext(CTX_JOIN);
+        },
+        .nameChanged = [this](const std::string& name, const std::string& previousName) {
+            Config::netPlayerName.set(name);
+            displayMsgBox(IDS_MENUMSG_NAMECHANGE, GuiStrings{name, previousName});
+        },
+        .settingsReceived = [this] { pStartupData_->resolveLobbyScenario(); },
+        .prepareSettings = [this] { pStartupData_->prepareLobbySettings(); },
+        .canReceiveStart = [this] { return context_ != CTX_MULTI_GAME; },
+        .lobbyChat = [](const std::string& message) {
+            MachGuiSoundManager::instance().playSound("gui/sounds/chatmsg.wav");
+            MachGuiChatWindow::addText(message);
+        },
+        .gameChat = [](const std::string& message) {
+            MachGuiInGameChatMessages::instance().addMessage(message);
+        },
+        .playerDefeated = [](const std::string& name) {
+            MachGuiInGameChatMessages::instance().addMessage(Gui::formatResourceString(IDS_PLAYER_HAS_LOST, name));
+        },
+    });
 }
 
 void MachGuiStartupScreens::initializeVolumes()
