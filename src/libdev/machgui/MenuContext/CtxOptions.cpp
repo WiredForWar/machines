@@ -9,7 +9,6 @@
 
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/InputLayout.hpp"
-#include "machgui/StartupData.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/VSyncMode.hpp"
 #include "machgui/gui.hpp"
@@ -415,11 +414,7 @@ void MachGuiCtxOptions::writeToConfig()
         SysRegistry::instance().setIntegerValue("Options\\3DSound", "on", pSound3d_->isChecked());
     }
 
-    pStartupScreens_->startupData()->transitionFlicsOn(pTransitions_->isChecked());
-    SysRegistry::instance().setIntegerValue(
-        "Options\\transitions",
-        "on",
-        pStartupScreens_->startupData()->transitionFlicsOn());
+    Config::uiMenuTransitions.set(pTransitions_->isChecked());
 
     // Store the new display settings in the registry
     {
@@ -511,7 +506,7 @@ void MachGuiCtxOptions::readFromConfig()
         pWasdControls_->setChecked(Config::inputBaseLayout.get() == InputLayout::WASD);
     }
 
-    pTransitions_->setChecked(pStartupScreens_->startupData()->transitionFlicsOn());
+    pTransitions_->setChecked(Config::uiMenuTransitions.get());
 
     vsyncMode_ = Config::gfxVSyncMode.get();
     vSyncModeDropDown_->setCurrentIndex(static_cast<int>(vsyncMode_));

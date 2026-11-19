@@ -490,7 +490,7 @@ void MachGuiStartupScreens::buttonAction(ButtonEvent be, const std::string& wavF
 
 void MachGuiStartupScreens::navigateTo(Context destination, bool animate)
 {
-    if (animate && pStartupData_->transitionFlicsOn())
+    if (animate && Config::uiMenuTransitions.get())
     {
         contextBeforeFlic_ = context_;
         contextAfterFlic_ = destination;

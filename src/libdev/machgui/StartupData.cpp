@@ -133,9 +133,6 @@ MachGuiStartupData::MachGuiStartupData()
     , playerRace_(MachPhys::RED)
 {
     NETWORK_STREAM("MachGuiStartupData::MachGuiStartupData " << static_cast<const void*>(this) << std::endl);
-    // Get default for menu transitions (on/off)
-    transitionFlicsOn_ = SysRegistry::instance().queryIntegerValue("Options\\transitions", "on", true);
-
     // Get default player race for skirmish games
     playerRace_ = MachPhys::toRace(
                 SysRegistry::instance().queryIntegerValue("Game Settings\\Player Race", "Value", MachPhys::RED))
@@ -283,16 +280,6 @@ void MachGuiStartupData::resetData()
 {
     multiplayerSession_.resetLobby();
     MachGuiChatWindow::clearAllText();
-}
-
-bool MachGuiStartupData::transitionFlicsOn() const
-{
-    return transitionFlicsOn_;
-}
-
-void MachGuiStartupData::transitionFlicsOn(bool flicOn)
-{
-    transitionFlicsOn_ = flicOn;
 }
 
 const std::string& MachGuiStartupData::newGameName() const
