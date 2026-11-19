@@ -147,10 +147,6 @@ public:
     // get the random starts seed such that all nodes on the network are looking at the same thing.
     int randomStartSeed() const;
 
-    // Get/set flag to specify if transtion flics wil be played
-    bool transitionFlicsOn() const;
-    void transitionFlicsOn(bool flicOn);
-
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiStartupData& t);
 
@@ -158,7 +154,6 @@ private:
     MachGuiStartupData& operator=(const MachGuiStartupData&) = delete;
 
     MachGuiDbScenario* pScenario_;
-    bool transitionFlicsOn_;
     MachGui::MultiplayerSession multiplayerSession_;
     std::string newGameName_;
     MachPhys::Race playerRace_;
