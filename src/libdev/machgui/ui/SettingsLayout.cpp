@@ -10,10 +10,10 @@
 namespace MachGui::Menu
 {
 
-SettingsLayout::SettingsLayout(GuiContainer& panel, MachGuiStartupScreens& startup)
+SettingsLayout::SettingsLayout(GuiContainer& panel, PopupHost& popups)
     : GuiGridLayout(0, menuScaleFactor())
     , panel_(panel)
-    , startup_(startup)
+    , popups_(popups)
     , columnWidth_(panel.width() / 2)
 {
     setColumnMinimumWidth(0, columnWidth_);
@@ -23,7 +23,7 @@ SettingsLayout::SettingsLayout(GuiContainer& panel, MachGuiStartupScreens& start
 MachGuiDropDownListBoxCreator& SettingsLayout::addSetting(
     Gui::StringId label, const GuiStrings& choices, int currentIndex)
 {
-    auto* pSelector = new MachGuiDropDownListBoxCreator(&panel_, &startup_, columnWidth_, true);
+    auto* pSelector = new MachGuiDropDownListBoxCreator(&panel_, popups_, columnWidth_, true);
     pSelector->setAvailText(choices);
     pSelector->setCurrentIndex(currentIndex);
     addSetting(label, *pSelector);

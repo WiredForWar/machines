@@ -31,7 +31,7 @@ public:
     using CloseCallback = std::function<void()>;
 
     MachGuiDropDownListBox(
-        MachGuiStartupScreens* pParent,
+        MachGui::PopupHost& host,
         const Gui::Box& box,
         size_t horizontalSpacing,
         size_t verticalSpacing,

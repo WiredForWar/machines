@@ -220,7 +220,7 @@ void MachGuiCtxSkirmish::updateSelectedScenario(MachGuiDbScenario& scenario)
 void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
 {
     std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
-        std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
+        std::make_unique<MachGui::Menu::SettingsLayout>(settings, pStartupScreens_->popups());
 
     using namespace MachGui::Menu;
     pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.rules.fogOfWar_);
@@ -233,7 +233,7 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
     pGrid->addSetting(IDS_MENU_PLAYERCOLOUR, PlayerColours, draft_.playerRace);
 
     pNumPlayersSelector_ = new MachGuiDropDownListBoxCreator(
-        &settings, pStartupScreens_, pGrid->columnWidth(), true);
+        &settings, pStartupScreens_->popups(), pGrid->columnWidth(), true);
     pNumPlayersSelector_->setPopupWhiteFont(false);
     pNumPlayersSelector_->setActivatedCallback([this] {
         const int index = pNumPlayersSelector_->currentIndex();

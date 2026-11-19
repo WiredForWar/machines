@@ -21,7 +21,6 @@
 
 #include <functional>
 
-class MachGuiStartupScreens;
 // GuiBmpFont is a using alias for Ren::BmpFont, declared in gui/gui.hpp
 
 class MachGuiDropDownListBoxCreator
@@ -31,19 +30,17 @@ class MachGuiDropDownListBoxCreator
 public:
     using Callback = std::function<void()>;
 
-    // TODO: Eliminate entirely MachGuiStartupScreens from these constructors. The list is
-    // placed against it and parented to it; the root would do for both.
     // How tall it is follows from the text it shows. Given no corner, whatever places
     // it says where it goes.
     MachGuiDropDownListBoxCreator(
         GuiDisplayable* pParent,
-        MachGuiStartupScreens*,
+        MachGui::PopupHost& host,
         int width,
         bool whiteFont = false,
         bool border = false);
     MachGuiDropDownListBoxCreator(
         GuiDisplayable* pParent,
-        MachGuiStartupScreens*,
+        MachGui::PopupHost& host,
         const Gui::Coord& relCoord,
         int width,
         bool whiteFont,
@@ -107,8 +104,7 @@ private:
     bool hovered_ = false;
     GuiStrings strings_;
     int currentIndex_{-1};
-    // TODO: Remove this once the auto-delete displayables refactor is done...
-    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_;
+    MachGui::PopupHost& popupHost_;
     bool whiteFont_;
     bool popupWhiteFont_{};
     bool border_;

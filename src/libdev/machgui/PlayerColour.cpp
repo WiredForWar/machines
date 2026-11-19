@@ -226,7 +226,7 @@ MachGuiColourList::MachGuiColourList(
     MachGuiPlayerColour* pParent,
     const Gui::Box& box,
     MachGuiSharedPlayerInfo* pPlayerInfo)
-    : MachGuiAutoDeleteDisplayable(pStartupScreens)
+    : MachGuiAutoDeleteDisplayable(pStartupScreens->popups())
     , GuiDisplayable(pParent, box)
 {
     constexpr MachPhys::Race colorOptions[]
@@ -810,7 +810,7 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
             return;
 
         auto* pPopup = new MachGuiDropDownListBox(
-            pStartupScreens_, placement.box, 1000, itemSpacing, 1, dropDownWidth, strings);
+            pStartupScreens_->popups(), placement.box, 1000, itemSpacing, 1, dropDownWidth, strings);
         pPopup->setLayer(GuiDisplayable::LAYER5);
         pPopup->setSelectedCallback(
             [&session = pStartupScreens_->multiplayerSession(), slot = playerInfo_.index_](const std::string& text) {

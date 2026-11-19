@@ -156,7 +156,7 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
 
     pComPortSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        &startupScreens(),
+        startupScreens().popups(),
         Gui::Coord(SNM_MINX, SNM_MINY + textHeight),
         SNM_WIDTH,
         true,
@@ -173,7 +173,7 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
 
     pBaudRateSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        &startupScreens(),
+        startupScreens().popups(),
         Gui::Coord(SNM_MINX, SNM_MINY2 + textHeight),
         SNM_WIDTH,
         true,
@@ -190,7 +190,7 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
 
     pParitySelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        &startupScreens(),
+        startupScreens().popups(),
         Gui::Coord(SNM_MINX2, SNM_MINY2 + textHeight),
         SNM_WIDTH,
         true,
@@ -207,7 +207,7 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
 
     pStopBitsSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        &startupScreens(),
+        startupScreens().popups(),
         Gui::Coord(SNM_MINX, SNM_MINY3 + textHeight),
         SNM_WIDTH,
         true,
@@ -224,7 +224,7 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
 
     pFlowSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        &startupScreens(),
+        startupScreens().popups(),
         Gui::Coord(SNM_MINX2, SNM_MINY3 + textHeight),
         SNM_WIDTH,
         true,

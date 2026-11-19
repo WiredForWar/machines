@@ -98,7 +98,7 @@ void MachGuiModemNetworkMode::readNetworkDetails()
 
     pModemSelector_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        &startupScreens(),
+        startupScreens().popups(),
         Gui::Coord(MNM_MINX, MNM_MINY + textHeight),
         MNM_WIDTH,
         true,

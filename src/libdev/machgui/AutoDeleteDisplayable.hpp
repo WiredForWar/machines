@@ -12,38 +12,32 @@
 #ifndef _MACHGUI_AUTODEL_HPP
 #define _MACHGUI_AUTODEL_HPP
 
-#include "base/base.hpp"
-#include "gui/Displayable.hpp"
-
-class MachGuiStartupScreens;
+namespace MachGui
+{
+class PopupHost;
+}
 
 class MachGuiAutoDeleteDisplayable
 // Canonical form revoked
 {
 public:
-    MachGuiAutoDeleteDisplayable(MachGuiStartupScreens*);
-    // PRE( pStartupScreens );
+    explicit MachGuiAutoDeleteDisplayable(MachGui::PopupHost& host);
 
     virtual ~MachGuiAutoDeleteDisplayable();
-
-    void CLASS_INVARIANT;
 
     virtual bool containsMousePointer() = 0;
 
     virtual void update();
 
 protected:
-    MachGuiStartupScreens& startupScreens();
-    // PRE( pStartupScreens_ );
+    void closePopup();
 
 private:
-    friend std::ostream& operator<<(std::ostream& o, const MachGuiAutoDeleteDisplayable& t);
-
     MachGuiAutoDeleteDisplayable(const MachGuiAutoDeleteDisplayable&) = delete;
     MachGuiAutoDeleteDisplayable& operator=(const MachGuiAutoDeleteDisplayable&) = delete;
 
     // Data members...
-    MachGuiStartupScreens* pStartupScreens_;
+    MachGui::PopupHost& host_;
 };
 
 #endif

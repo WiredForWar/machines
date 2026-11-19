@@ -240,7 +240,7 @@ bool MachGuiCtxSettings::okayToSwitchContext()
 void MachGuiCtxSettings::initSettings(GuiContainer& settings)
 {
     std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
-        std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
+        std::make_unique<MachGui::Menu::SettingsLayout>(settings, pStartupScreens_->popups());
 
     using namespace MachGui::Menu;
     pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.fogOfWar_);

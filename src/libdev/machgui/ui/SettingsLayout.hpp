@@ -9,7 +9,10 @@
 #include <utility>
 
 class GuiContainer;
-class MachGuiStartupScreens;
+namespace MachGui
+{
+class PopupHost;
+}
 
 namespace MachGui::Menu
 {
@@ -17,7 +20,7 @@ namespace MachGui::Menu
 class SettingsLayout : public GuiGridLayout
 {
 public:
-    SettingsLayout(GuiContainer& panel, MachGuiStartupScreens& startup);
+    SettingsLayout(GuiContainer& panel, PopupHost& popups);
 
     template<typename T, std::size_t N>
     void addSetting(Gui::StringId label, const std::array<std::pair<T, Gui::StringId>, N>& choices, T& value)
@@ -47,7 +50,7 @@ private:
     MachGuiDropDownListBoxCreator& addSetting(Gui::StringId label, const GuiStrings& choices, int currentIndex);
 
     GuiContainer& panel_;
-    MachGuiStartupScreens& startup_;
+    PopupHost& popups_;
     int columnWidth_{};
 };
 
