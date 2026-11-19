@@ -465,7 +465,7 @@ void MachGuiCtxImReady::createPlayerList()
         double pingValue = 0;
 
         pPlayerListItem_[loop] = new MachGuiPlayerListItem(
-            pStartupScreens_,
+            { session(), pStartupScreens_->messageBroker(), pStartupScreens_->popups(), pStartupScreens_->dialogs() },
             pPlayerList_,
             240 * MachGui::menuScaleFactor(),
             MachGui::lobbyPlayerDisplayName(players[loop]),

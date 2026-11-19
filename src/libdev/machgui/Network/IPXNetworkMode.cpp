@@ -8,8 +8,8 @@
 #include "machgui/Network/IPXNetworkMode.hpp"
 #include "network/Network.hpp"
 
-MachGuiIPXNetworkMode::MachGuiIPXNetworkMode(GuiDisplayable* pParent, MachGuiStartupScreens* pStartupScreens)
-    : MachGuiNetworkProtocolMode(pParent, pStartupScreens)
+MachGuiIPXNetworkMode::MachGuiIPXNetworkMode(GuiDisplayable* pParent, MachGui::DialogHost& dialogs)
+    : MachGuiNetworkProtocolMode(pParent, dialogs)
 {
 
     TEST_INVARIANT;

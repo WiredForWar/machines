@@ -18,13 +18,12 @@
 class MachGuiDropDownListBoxCreator;
 
 class GuiDisplayable;
-class MachGuiStartupScreens;
 
 class MachGuiSerialNetworkMode : public MachGuiNetworkProtocolMode
 // Canonical form revoked
 {
 public:
-    MachGuiSerialNetworkMode(GuiDisplayable*, MachGuiStartupScreens*);
+    MachGuiSerialNetworkMode(GuiDisplayable*, MachGui::DialogHost& dialogs, MachGui::PopupHost& popups);
     ~MachGuiSerialNetworkMode() override;
 
     void CLASS_INVARIANT;
@@ -37,6 +36,8 @@ protected:
     void readNetworkDetails() override;
 
 private:
+    MachGui::PopupHost& popups_;
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiSerialNetworkMode& t);
 
     MachGuiSerialNetworkMode(const MachGuiSerialNetworkMode&) = delete;

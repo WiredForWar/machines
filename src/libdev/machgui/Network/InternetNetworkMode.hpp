@@ -18,13 +18,12 @@
 class MachGuiSingleLineEditBox;
 
 class GuiDisplayable;
-class MachGuiStartupScreens;
 
 class MachGuiInternetNetworkMode : public MachGuiNetworkProtocolMode
 // Canonical form revoked
 {
 public:
-    MachGuiInternetNetworkMode(GuiDisplayable*, MachGuiStartupScreens*);
+    MachGuiInternetNetworkMode(GuiDisplayable*, MachGui::DialogHost& dialogs);
     ~MachGuiInternetNetworkMode() override;
 
     void CLASS_INVARIANT;

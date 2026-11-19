@@ -90,19 +90,19 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
     switch (protocol)
     {
         case NetNetwork::NetworkProtocol::UDP:
-            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pStartupScreens, pStartupScreens);
+            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pStartupScreens, pStartupScreens->dialogs());
             break;
         case NetNetwork::NetworkProtocol::IPX:
-            pNetworkProtocol_ = new MachGuiIPXNetworkMode(pStartupScreens, pStartupScreens);
+            pNetworkProtocol_ = new MachGuiIPXNetworkMode(pStartupScreens, pStartupScreens->dialogs());
             break;
         case NetNetwork::NetworkProtocol::TCPIP:
-            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pStartupScreens, pStartupScreens);
+            pNetworkProtocol_ = new MachGuiInternetNetworkMode(pStartupScreens, pStartupScreens->dialogs());
             break;
         case NetNetwork::NetworkProtocol::MODEM:
-            pNetworkProtocol_ = new MachGuiModemNetworkMode(pStartupScreens, pStartupScreens);
+            pNetworkProtocol_ = new MachGuiModemNetworkMode(pStartupScreens, pStartupScreens->dialogs(), pStartupScreens->popups());
             break;
         case NetNetwork::NetworkProtocol::SERIAL:
-            pNetworkProtocol_ = new MachGuiSerialNetworkMode(pStartupScreens, pStartupScreens);
+            pNetworkProtocol_ = new MachGuiSerialNetworkMode(pStartupScreens, pStartupScreens->dialogs(), pStartupScreens->popups());
             break;
         default:
             ASSERT(false, "Network protocol not currently supported by GUI");
