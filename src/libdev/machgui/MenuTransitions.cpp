@@ -63,21 +63,6 @@ std::span<const ButtonRule> buttonRules()
             { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, false },
             { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, false },
 
-
-
-
-
-
-            { CTX_SCENARIO, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_SCENARIO, ButtonEvent::OK, CTX_BRIEFING, false },
-            { CTX_BRIEFING, ButtonEvent::EXIT, CTX_SCENARIO, false },
-            { CTX_BRIEFING, ButtonEvent::STARTGAME, CTX_GAME, false },
-            { CTX_IGBRIEFING, ButtonEvent::EXIT, CTX_INGAMEOP, false },
-            { CTX_IGBRIEFING, ButtonEvent::STARTGAME, CTX_BACKTOGAME, false },
-            { CTX_SKIRMISH, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_SKIRMISH, ButtonEvent::OK, CTX_SKIRMISH_GAME, false },
-
-
             { CTX_CAINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SCENARIO, false },
             { CTX_CAINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
             { CTX_CAINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, false },
@@ -124,21 +109,6 @@ std::span<const ButtonRule> buttonRules()
             { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, true },
             { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, true },
 
-
-
-
-
-            { CTX_CAMPAIGN, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
-            { CTX_CAMPAIGN, ButtonEvent::OK, CTX_SCENARIO, true },
-            { CTX_SCENARIO, ButtonEvent::EXIT, CTX_CAMPAIGN, true },
-            { CTX_SCENARIO, ButtonEvent::OK, CTX_BRIEFING, true },
-            { CTX_BRIEFING, ButtonEvent::EXIT, CTX_SCENARIO, true },
-            { CTX_BRIEFING, ButtonEvent::STARTGAME, CTX_ENTRYFLIC, false },
-            { CTX_IGBRIEFING, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_IGBRIEFING, ButtonEvent::STARTGAME, CTX_BACKTOGAME, false },
-            { CTX_SKIRMISH, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
-            { CTX_SKIRMISH, ButtonEvent::OK, CTX_SKIRMISH_GAME, false },
-
             { CTX_CAINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SCENARIO, true },
             { CTX_CAINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
             { CTX_CAINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, true },
@@ -164,12 +134,7 @@ std::span<const ButtonRule> buttonRules()
             { CTX_MPINGAMEOPTIONS, ButtonEvent::HOTKEYS, CTX_HOTKEYS, true },
 
             { CTX_HOTKEYS, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_LOAD, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
-            { CTX_LOAD, ButtonEvent::OK, CTX_BACKTOGAME, false },
-            { CTX_IGLOAD, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_IGLOAD, ButtonEvent::OK, CTX_BACKTOGAME, false },
-            { CTX_SAVE, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_SAVE, ButtonEvent::OK, CTX_INGAMEOP, true },
+
             { CTX_CADEBRIEFING, ButtonEvent::CONTINUE, CTX_SCENARIO, true },
             { CTX_SKDEBRIEFING, ButtonEvent::CONTINUE, CTX_SKIRMISH, true },
             { CTX_MPDEBRIEFING, ButtonEvent::CONTINUE, CTX_JOIN, true },
@@ -244,14 +209,7 @@ std::span<const KeyRule> keyRules()
             { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, false, ButtonEvent::EXIT },
             { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, false, ButtonEvent::EXIT },
             { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, false, ButtonEvent::OK },
-            { CTX_SKIRMISH, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::EXIT },
-            { CTX_SKIRMISH, Device::KeyCode::ENTER, CTX_SKIRMISH_GAME, false, ButtonEvent::OK },
-            { CTX_SCENARIO, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::EXIT },
-            { CTX_SCENARIO, Device::KeyCode::ENTER, CTX_BRIEFING, false, ButtonEvent::OK },
-            { CTX_BRIEFING, Device::KeyCode::ESCAPE, CTX_SCENARIO, false, ButtonEvent::EXIT },
-            { CTX_BRIEFING, Device::KeyCode::ENTER, CTX_GAME, false, ButtonEvent::STARTGAME },
-            { CTX_IGBRIEFING, Device::KeyCode::ESCAPE, CTX_INGAMEOP, false, ButtonEvent::EXIT },
-            { CTX_IGBRIEFING, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::STARTGAME },
+
             { CTX_IMREADY, Device::KeyCode::ESCAPE, CTX_JOIN, false, ButtonEvent::EXIT },
             { CTX_CADEBRIEFING, Device::KeyCode::ENTER, CTX_SCENARIO, false, ButtonEvent::CONTINUE },
             { CTX_SKDEBRIEFING, Device::KeyCode::ENTER, CTX_SKIRMISH, false, ButtonEvent::CONTINUE },
@@ -301,23 +259,9 @@ std::span<const KeyRule> keyRules()
             { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, true, ButtonEvent::EXIT },
             { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, true, ButtonEvent::EXIT },
             { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, true, ButtonEvent::OK },
-            { CTX_SKIRMISH, Device::KeyCode::ESCAPE, CTX_SINGLEPLAYER, true, ButtonEvent::EXIT },
-            { CTX_SKIRMISH, Device::KeyCode::ENTER, CTX_SKIRMISH_GAME, false, ButtonEvent::OK },
-            { CTX_CAMPAIGN, Device::KeyCode::ESCAPE, CTX_SINGLEPLAYER, true, ButtonEvent::EXIT },
-            { CTX_CAMPAIGN, Device::KeyCode::ENTER, CTX_SCENARIO, true, ButtonEvent::OK },
-            { CTX_SCENARIO, Device::KeyCode::ESCAPE, CTX_CAMPAIGN, true, ButtonEvent::EXIT },
-            { CTX_SCENARIO, Device::KeyCode::ENTER, CTX_BRIEFING, true, ButtonEvent::OK },
-            { CTX_BRIEFING, Device::KeyCode::ESCAPE, CTX_SCENARIO, true, ButtonEvent::EXIT },
-            { CTX_BRIEFING, Device::KeyCode::ENTER, CTX_ENTRYFLIC, false, ButtonEvent::STARTGAME },
-            { CTX_IGBRIEFING, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_IGBRIEFING, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::STARTGAME },
+
             { CTX_IMREADY, Device::KeyCode::ESCAPE, CTX_JOIN, true, ButtonEvent::EXIT },
-            { CTX_IGLOAD, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_IGLOAD, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::OK },
-            { CTX_LOAD, Device::KeyCode::ESCAPE, CTX_SINGLEPLAYER, true, ButtonEvent::EXIT },
-            { CTX_LOAD, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::OK },
-            { CTX_SAVE, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_SAVE, Device::KeyCode::ENTER, CTX_INGAMEOP, true, ButtonEvent::OK },
+
             { CTX_CADEBRIEFING, Device::KeyCode::ENTER, CTX_SCENARIO, true, ButtonEvent::CONTINUE },
             { CTX_SKDEBRIEFING, Device::KeyCode::ENTER, CTX_SKIRMISH, true, ButtonEvent::CONTINUE },
             { CTX_MPDEBRIEFING, Device::KeyCode::ENTER, CTX_JOIN, true, ButtonEvent::CONTINUE },

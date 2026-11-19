@@ -30,14 +30,18 @@ public:
 
     void update() override;
 
-    bool okayToSwitchContext() override;
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
 protected:
     void updatePlayersList();
 
 private:
+    bool selectPlayer();
+    void continueToScenario();
+    void cancel();
+    void createPlayer();
+    void confirmDelete();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxCampaign& t);
 
     MachGuiCtxCampaign(const MachGuiCtxCampaign&) = delete;

@@ -33,15 +33,15 @@ public:
 
     void update() override;
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
-    bool okayToSwitchContext() override;
 
 protected:
     void displayObjectives();
     void displayHints();
 
 private:
+    void startGame();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxBriefing& t);
 
     MachGuiCtxBriefing(const MachGuiCtxBriefing&) = delete;

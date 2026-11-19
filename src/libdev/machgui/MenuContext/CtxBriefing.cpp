@@ -36,32 +36,31 @@ MachGuiCtxBriefing::MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sk", pStartupScreens)
     , pBriefImage_(nullptr)
 {
+    const MachGui::MenuScreen cancelScreen = pStartupScreens->currentContext() == MachGui::CTX_IGBRIEFING
+        ? MachGui::CTX_INGAMEOP : MachGui::CTX_SCENARIO;
     pOkBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(131, 363, 301, 401) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::DUMMY_OK);
+        [this] { startGame(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(132, 416, 301, 453) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(cancelScreen));
     pHintsBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(357, 363, 526, 401) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_HINTS,
-        MachGui::ButtonEvent::HINTS);
+        [this] { displayHints(); });
     pObjectiveBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(356, 416, 526, 453) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OBJECTIVES,
-        MachGui::ButtonEvent::OBJECTIVES);
+        [this] { displayObjectives(); });
 
     pCancelBtn->escapeControl(true);
+    setKeyActions([this] { startGame(); }, open(cancelScreen));
 
     pTextInfo_ = MachGuiScrollableText::createWithScrollBar(
         pStartupScreens, Gui::Box(23, 21, 305, 336), { .gap = 1 });
@@ -198,33 +197,15 @@ void MachGuiCtxBriefing::displayHints()
 }
 
 // virtual
-void MachGuiCtxBriefing::buttonEvent(MachGui::ButtonEvent be)
+void MachGuiCtxBriefing::startGame()
 {
-    if (be == MachGui::ButtonEvent::HINTS)
-    {
-        displayHints();
-    }
-    else if (be == MachGui::ButtonEvent::OBJECTIVES)
-    {
-        displayObjectives();
-    }
-    else if (be == MachGui::ButtonEvent::DUMMY_OK)
-    {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::STARTGAME);
-    }
-}
-
-// virtual
-bool MachGuiCtxBriefing::okayToSwitchContext()
-{
-    if ((pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::STARTGAME)
-        || (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::CANCEL))
-    {
-        // silence voicemail
-        stopPlayingBriefingVoicemail();
-    }
-
-    return true;
+    stopPlayingBriefingVoicemail();
+#ifdef DEMO
+    constexpr auto startScreen = MachGui::CTX_GAME;
+#else
+    constexpr auto startScreen = MachGui::CTX_ENTRYFLIC;
+#endif
+    navigate(pStartupScreens_->currentContext() == MachGui::CTX_IGBRIEFING ? MachGui::CTX_BACKTOGAME : startScreen, false);
 }
 
 void MachGuiCtxBriefing::displayBriefingImage()

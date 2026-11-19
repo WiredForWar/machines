@@ -78,22 +78,26 @@ std::string markedName(const std::string& name, bool completed)
 MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sl", pStartupScreens)
 {
+#ifdef DEMO
+    constexpr MachGui::MenuScreen cancelScreen = MachGui::CTX_MAINMENU;
+#else
+    constexpr MachGui::MenuScreen cancelScreen = MachGui::CTX_CAMPAIGN;
+#endif
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(362, 305, 532, 343) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::OK);
+        open(MachGui::CTX_BRIEFING));
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(362, 400, 532, 438) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(cancelScreen));
 
     pCancelBtn->escapeControl(true);
     pOkBtn->defaultControl(true);
+    setKeyActions(open(MachGui::CTX_BRIEFING), open(cancelScreen));
 
     using MachGui::Menu::addTitledSelectionList;
     pSystemList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 27, 251, 120), IDS_MENULB_SYSTEM);

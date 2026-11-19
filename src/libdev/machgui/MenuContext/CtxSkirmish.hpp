@@ -39,7 +39,6 @@ public:
     void updateSelectedScenario(MachGuiDbScenario&);
 
     bool okayToSwitchContext() override;
-    void buttonEvent(MachGui::ButtonEvent) override;
 
 protected:
     void updateMaxPlayersList(MachGuiDbScenario&);

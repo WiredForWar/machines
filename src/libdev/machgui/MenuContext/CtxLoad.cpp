@@ -29,27 +29,27 @@ MachGuiCtxLoad::MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sg", pStartupScreens)
 {
     // Standard buttons...
+    const MachGui::MenuScreen cancelScreen = pStartupScreens->currentContext() == MachGui::CTX_IGLOAD
+        ? MachGui::CTX_INGAMEOP : MachGui::CTX_SINGLEPLAYER;
     pOkBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(364, 127, 555, 170) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::DUMMY_OK);
+        [this] { loadSelection(); });
     pDeleteBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(364, 230, 555, 274) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_DELETE,
-        MachGui::ButtonEvent::DELETE);
+        [this] { confirmDelete(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(364, 328, 555, 371) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(cancelScreen));
 
     pCancelBtn->escapeControl(true);
     pOkBtn_->defaultControl(true);
+    setKeyActions([this] { loadSelection(); }, open(cancelScreen));
 
     using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
     pSaveGameList_ = MachGui::Menu::addTitledSelectionList(
@@ -123,55 +123,40 @@ void MachGuiCtxLoad::updateSaveGameList()
 }
 
 // virtual
-bool MachGuiCtxLoad::okayToSwitchContext()
+void MachGuiCtxLoad::loadSelection()
 {
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::OK)
+    if (!pSelectedSaveGame_)
     {
-        // Unload game if one is currently being played.
-        pStartupScreens_->unloadGame();
-
-        // Load game
-        pStartupScreens_->loadSavedGame(pSelectedSaveGame_);
+        pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTSAVEDGAME);
+        return;
     }
 
-    return true;
+    pStartupScreens_->unloadGame();
+    pStartupScreens_->loadSavedGame(pSelectedSaveGame_);
+    navigate(MachGui::CTX_BACKTOGAME, false);
 }
 
 // virtual
-void MachGuiCtxLoad::buttonEvent(MachGui::ButtonEvent be)
+void MachGuiCtxLoad::confirmDelete()
 {
-    if (be == MachGui::ButtonEvent::DELETE)
+    if (pSelectedSaveGame_)
     {
-        if (pSelectedSaveGame_)
+        // Check that current player created this game and can therefore delete it.
+        if (MachGuiDatabase::instance().hasCurrentPlayer() && pSelectedSaveGame_->hasPlayer()
+            && &pSelectedSaveGame_->player() != &MachGuiDatabase::instance().currentPlayer())
         {
-            // Check that current player created this game and can therefore delete it.
-            if (MachGuiDatabase::instance().hasCurrentPlayer() && pSelectedSaveGame_->hasPlayer()
-                && &pSelectedSaveGame_->player() != &MachGuiDatabase::instance().currentPlayer())
-            {
-                GuiStrings strings;
-                strings.push_back(MachGuiDatabase::instance().currentPlayer().name());
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENOTPLAYERS, strings);
-            }
-            else
-            {
-                pStartupScreens_->dialogs().confirm(
-                    IDS_MENUMSG_DELETESAVEDGAME,
-                    {.onOk = [this] {
-                        deleteSavedGame();
-                        return true;
-                    }});
-            }
-        }
-    }
-    else if (be == MachGui::ButtonEvent::DUMMY_OK)
-    {
-        if (!pSelectedSaveGame_)
-        {
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTSAVEDGAME);
+            GuiStrings strings;
+            strings.push_back(MachGuiDatabase::instance().currentPlayer().name());
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENOTPLAYERS, strings);
         }
         else
         {
-            pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
+            pStartupScreens_->dialogs().confirm(
+                IDS_MENUMSG_DELETESAVEDGAME,
+                {.onOk = [this] {
+                    deleteSavedGame();
+                    return true;
+                }});
         }
     }
 }

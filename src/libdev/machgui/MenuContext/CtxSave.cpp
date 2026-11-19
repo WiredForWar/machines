@@ -43,25 +43,23 @@ MachGuiCtxSave::MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens)
     // Standard buttons...
     pOkBtn_ = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(387, 111, 578, 154) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::OK);
+        [this] { saveAndReturn(); });
     pDeleteBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(387, 215, 578, 258) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_DELETE,
-        MachGui::ButtonEvent::DELETE);
+        [this] { confirmDelete(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(387, 312, 578, 356) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(MachGui::CTX_INGAMEOP));
 
     pCancelBtn->escapeControl(true);
     pOkBtn_->defaultControl(true);
+    setKeyActions([this] { saveAndReturn(); }, open(MachGui::CTX_INGAMEOP));
 
     using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
     pSaveGameList_ = MachGui::Menu::addTitledSelectionList(
@@ -142,88 +140,86 @@ void MachGuiCtxSave::updateSaveGameList()
 }
 
 // virtual
-bool MachGuiCtxSave::okayToSwitchContext()
+bool MachGuiCtxSave::saveSelection()
 {
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::OK)
+    // Create new save game...
+    if (pNewSaveGameName_->isSelected())
     {
-        // Create new save game...
-        if (pNewSaveGameName_->isSelected())
+        if (pNewSaveGameName_->inputText() != "")
         {
-            if (pNewSaveGameName_->inputText() != "")
+            // Check for unique saved game name
+            bool uniqueSaveGameName = true;
+            uint numSavedGames = MachGuiDatabase::instance().nSavedGames();
+
+            for (uint loop = 0; loop < numSavedGames; ++loop)
             {
-                // Check for unique saved game name
-                bool uniqueSaveGameName = true;
-                uint numSavedGames = MachGuiDatabase::instance().nSavedGames();
-
-                for (uint loop = 0; loop < numSavedGames; ++loop)
+                MachGuiDbSavedGame& savedGame = MachGuiDatabase::instance().savedGame(loop);
+                if (strcasecmp(savedGame.userFileName().c_str(), pNewSaveGameName_->inputText().c_str()) == 0)
                 {
-                    MachGuiDbSavedGame& savedGame = MachGuiDatabase::instance().savedGame(loop);
-                    if (strcasecmp(savedGame.userFileName().c_str(), pNewSaveGameName_->inputText().c_str()) == 0)
-                    {
-                        uniqueSaveGameName = false;
-                    }
+                    uniqueSaveGameName = false;
+                }
+            }
+
+            if (uniqueSaveGameName)
+            {
+                // Save the game, the name is unique so we can save it...
+                bool saveSuccess = saveGame(pNewSaveGameName_->inputText());
+
+                if (! saveSuccess)
+                {
+                    // Display error message, game failed to save...
+                    pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEFAIL);
                 }
 
-                if (uniqueSaveGameName)
-                {
-                    // Save the game, the name is unique so we can save it...
-                    bool saveSuccess = saveGame(pNewSaveGameName_->inputText());
-
-                    if (! saveSuccess)
-                    {
-                        // Display error message, game failed to save...
-                        pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEFAIL);
-                    }
-
-                    return saveSuccess;
-                }
-                else
-                {
-                    // Display error message, name is not unique...
-                    pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENAMEEXISTS);
-                    return false;
-                }
+                return saveSuccess;
             }
             else
             {
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
+                // Display error message, name is not unique...
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENAMEEXISTS);
                 return false;
             }
         }
-        else // Select previously saved game ( save over )...
+        else
         {
-            if (! pSelectedSaveGame_)
-            {
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
-                return false;
-            }
-            else
-            {
-                std::string saveDisplayName = pSelectedSaveGame_->userFileName();
-                deleteSavedGame();
-                saveGame(saveDisplayName);
-                return true;
-            }
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
+            return false;
         }
     }
+    else // Select previously saved game ( save over )...
+    {
+        if (! pSelectedSaveGame_)
+        {
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
+            return false;
+        }
+        else
+        {
+            std::string saveDisplayName = pSelectedSaveGame_->userFileName();
+            deleteSavedGame();
+            saveGame(saveDisplayName);
+            return true;
+        }
+    }
+}
 
-    return true;
+void MachGuiCtxSave::saveAndReturn()
+{
+    if (saveSelection())
+        navigate(MachGui::CTX_INGAMEOP);
 }
 
 // virtual
-void MachGuiCtxSave::buttonEvent(MachGui::ButtonEvent be)
+void MachGuiCtxSave::confirmDelete()
 {
-    if (be == MachGui::ButtonEvent::DELETE)
+    if (pSelectedSaveGame_)
     {
-        if (pSelectedSaveGame_)
-        {
-            pStartupScreens_->dialogs().confirm(
-                IDS_MENUMSG_DELETESAVEDGAME,
-                {.onOk = [this] {
-                    deleteSavedGame();
-                    return true;
-                }});
-        }
+        pStartupScreens_->dialogs().confirm(
+            IDS_MENUMSG_DELETESAVEDGAME,
+            {.onOk = [this] {
+                deleteSavedGame();
+                return true;
+            }});
     }
 }
 
