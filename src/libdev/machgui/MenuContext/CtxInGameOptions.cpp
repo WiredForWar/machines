@@ -139,6 +139,9 @@ MachGuiCtxInGameOptions::MachGuiCtxInGameOptions(
         pBriefingBtn->setEnabled(false);
     }
 
+    if (!MachGuiDatabase::instance().hasCurrentScenario())
+        pSaveBtn->setEnabled(false);
+
     TEST_INVARIANT;
 }
 
