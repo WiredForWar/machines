@@ -159,7 +159,6 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     playingCdTrack_ = LOADING_MUSIC;
     desiredCdTrack_ = LOADING_MUSIC;
     context_ = CTX_LEGALSCREEN;
-    pCurrContext_ = nullptr;
     pMustContainMouse_ = nullptr;
     pMsgBox_ = nullptr;
     gameType_ = NOGAME;
@@ -233,6 +232,10 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
     if (pConsoleDropDown_)
         pConsoleDropDown_->detachFromParent();
 
+    // Tear down the controls and context while their startup data and focus still exist.
+    deleteAllChildren();
+    pCurrContext_.reset();
+
     // Bullet proof function - doesn't matter if notifiable has already been unregistered.
     MachLogRaces::instance().unregisterDispositionChangeNotifiable(pDispositionNotifiable_);
     delete pDispositionNotifiable_;
@@ -249,10 +252,6 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
 
     MachLogMessageBroker::install(nullptr);
     delete pMessageBroker_;
-
-    // Delete the children here rather than leaving it to ~GuiDisplayable, which runs
-    // after the members they unregister themselves from have already gone.
-    deleteAllChildren();
 }
 
 void MachGuiStartupScreens::loopCycle()
@@ -1200,7 +1199,7 @@ void MachGuiStartupScreens::switchContext(Context newContext)
 
     // Switch away from context. You can abort a context change at this point if, for example, not
     // enough info has been entered to proceed to the next screen.
-    NETWORK_STREAM("(void*)pCurrContext_ " << (void*)pCurrContext_ << std::endl);
+    NETWORK_STREAM("(void*)pCurrContext_ " << pCurrContext_.get() << std::endl);
     if (pCurrContext_)
     {
         if (! pCurrContext_->okayToSwitchContext())
@@ -1237,8 +1236,7 @@ void MachGuiStartupScreens::switchContext(Context newContext)
 
     // Clean up controls from last context
     deleteAllChildren();
-    delete pCurrContext_;
-    pCurrContext_ = nullptr;
+    pCurrContext_.reset();
 
     // Stop playing any animation
     stopPlayingAnimation();
@@ -1254,58 +1252,58 @@ void MachGuiStartupScreens::switchContext(Context newContext)
     switch (context_)
     {
         case CTX_MAINMENU:
-            pCurrContext_ = new MachGuiCtxMainMenu(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxMainMenu>(this);
             break;
         case CTX_SINGLEPLAYER:
-            pCurrContext_ = new MachGuiCtxSinglePlayer(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxSinglePlayer>(this);
             break;
         case CTX_JOIN:
-            pCurrContext_ = new MachGuiCtxJoin(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxJoin>(this);
             break;
         case CTX_IMREADY:
-            pCurrContext_ = new MachGuiCtxImReady(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxImReady>(this);
             break;
         case CTX_CAMPAIGN:
-            pCurrContext_ = new MachGuiCtxCampaign(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxCampaign>(this);
             break;
         case CTX_MULTIPLAYER:
-            pCurrContext_ = new MachGuiCtxMultiplayer(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxMultiplayer>(this);
             break;
         case CTX_HOTKEYS:
-            pCurrContext_ = new MachGuiCtxHotKeys(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxHotKeys>(this);
             break;
         case CTX_SAVE:
-            pCurrContext_ = new MachGuiCtxSave(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxSave>(this);
             break;
         case CTX_LOAD:
         case CTX_IGLOAD:
-            pCurrContext_ = new MachGuiCtxLoad(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxLoad>(this);
             break;
         case CTX_BRIEFING:
         case CTX_IGBRIEFING:
-            pCurrContext_ = new MachGuiCtxBriefing(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxBriefing>(this);
             break;
         case CTX_CADEBRIEFING:
         case CTX_MPDEBRIEFING:
         case CTX_SKDEBRIEFING:
-            pCurrContext_ = new MachGuiCtxDeBriefing(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxDeBriefing>(this);
             break;
         case CTX_CASTATISTICS:
         case CTX_MPSTATISTICS:
         case CTX_SKSTATISTICS:
-            pCurrContext_ = new MachGuiCtxStatistics(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxStatistics>(this);
             break;
         case CTX_SCENARIO:
-            pCurrContext_ = new MachGuiCtxScenario(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxScenario>(this);
             break;
         case CTX_SKIRMISH:
-            pCurrContext_ = new MachGuiCtxSkirmish(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxSkirmish>(this);
             break;
         case CTX_SETTINGS:
-            pCurrContext_ = new MachGuiCtxSettings(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxSettings>(this);
             break;
         case CTX_INGAMEOP:
-            pCurrContext_ = new MachGuiCtxInGameOptions(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxInGameOptions>(this);
             switch (gameType_)
             {
                 case MULTIGAME:
@@ -1322,7 +1320,7 @@ void MachGuiStartupScreens::switchContext(Context newContext)
             break;
         case CTX_OPTIONS:
         case CTX_IGOPTIONS:
-            pCurrContext_ = new MachGuiCtxOptions(this);
+            pCurrContext_ = std::make_unique<MachGuiCtxOptions>(this);
             break;
         case CTX_GAME:
         case CTX_MULTI_GAME:
@@ -2744,7 +2742,7 @@ bool MachGuiStartupScreens::handleDestroyPlayerMessage(const std::string& name)
                         pStartupData_->players()[i].reset();
                 // TBD: get rid of this cast (it is safe but a bit crap).
                 if (context_ == CTX_IMREADY)
-                    static_cast<MachGuiCtxImReady*>(pCurrContext_)->createPlayerList();
+                    static_cast<MachGuiCtxImReady*>(pCurrContext_.get())->createPlayerList();
                 pStartupData_->sendUpdatePlayersMessage();
 
                 MachGuiChatWindow::addText(
