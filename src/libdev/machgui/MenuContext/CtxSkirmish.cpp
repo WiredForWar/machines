@@ -7,6 +7,8 @@
 
 #include "machgui/MenuContext/CtxSkirmish.hpp"
 
+#include "machgui/MenuContext/GameRuleChoices.hpp"
+
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
@@ -66,6 +68,7 @@ std::string markedName(const std::string& name, bool completed)
 
 MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sn", pStartupScreens)
+    , draft_(pStartupScreens->multiplayerSession().gameSettings())
 {
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
@@ -219,59 +222,16 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
     std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
         std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
 
-    const MachGuiStartupData& data = *pStartupScreens_->startupData();
-    pFogOfWarSelector_ = pGrid->addSetting(IDS_MENU_FOGOFWAR, {IDS_MENU_ON, IDS_MENU_OFF}, data.fogOfWarStr());
-    pResourcesSelector_ = pGrid->addSetting(
-        IDS_MENU_RESOURCES, {IDS_MENU_HIGH, IDS_MENU_MEDIUM, IDS_MENU_LOW}, data.resourcesStr());
-    pStartingResourcesSelector_ = pGrid->addSetting(
-        IDS_MENU_STARTINGRESOURCES,
-        {
-            IDS_MENU_DEFAULT,
-            IDS_MENU_RESOURCESLEVEL1,
-            IDS_MENU_RESOURCESLEVEL2,
-            IDS_MENU_RESOURCESLEVEL3,
-            IDS_MENU_RESOURCESLEVEL4,
-            IDS_MENU_RESOURCESLEVEL5,
-        },
-        data.startingResourcesStr());
-    pStartingPosSelector_ = pGrid->addSetting(
-        IDS_MENU_STARTPOS, {IDS_MENU_STARTFIXED, IDS_MENU_STARTRANDOM}, data.startingPositionStr());
-    pVictorySelector_ = pGrid->addSetting(
-        IDS_MENU_VICTORYCONDITION,
-        {
-            IDS_MENU_DEFAULT,
-            IDS_MENU_VICTORYTANNIHILATION,
-            IDS_MENU_VICTORYDESTROYPOD,
-            IDS_MENU_VICTORYTIMED5,
-            IDS_MENU_VICTORYTIMED10,
-            IDS_MENU_VICTORYTIMED15,
-            IDS_MENU_VICTORYTIMED30,
-            IDS_MENU_VICTORYTIMED45,
-            IDS_MENU_VICTORYTIMED60,
-            IDS_MENU_VICTORYTIMED90,
-            IDS_MENU_VICTORYTIMED120,
-            IDS_MENU_VICTORYTIMED180,
-        },
-        data.victoryConditionStr());
-    pTechLevelSelector_ = pGrid->addSetting(
-        IDS_MENU_STARTINGTECHLEVEL,
-        {
-            IDS_MENU_DEFAULT,
-            IDS_MENU_TECHLEVELLOW,
-            IDS_MENU_TECHLEVELMED,
-            IDS_MENU_TECHLEVELHIGH,
-        },
-        data.techLevelStr());
-    pSuperWeaponsSelector_ = pGrid->addSetting(IDS_MENU_SUPERWEAPONS, {IDS_MENU_ON, IDS_MENU_OFF}, data.superWeaponsStr());
-    pColourSelector_ = pGrid->addSetting(
-        IDS_MENU_PLAYERCOLOUR,
-        {
-            IDS_MENU_PLAYERCOLOURRED,
-            IDS_MENU_PLAYERCOLOURGREEN,
-            IDS_MENU_PLAYERCOLOURBLUE,
-            IDS_MENU_PLAYERCOLOURYELLOW,
-        },
-        data.playerRaceStr());
+    draft_.playerRace_ = pStartupScreens_->startupData()->playerRace();
+    using namespace MachGui::Menu;
+    pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.fogOfWar_);
+    pGrid->addSetting(IDS_MENU_RESOURCES, Resources, draft_.resources_);
+    pGrid->addSetting(IDS_MENU_STARTINGRESOURCES, StartingResources, draft_.startingResources_);
+    pGrid->addSetting(IDS_MENU_STARTPOS, StartPositions, draft_.startingPosition_);
+    pGrid->addSetting(IDS_MENU_VICTORYCONDITION, Victory, draft_.victoryCondition_);
+    pGrid->addSetting(IDS_MENU_STARTINGTECHLEVEL, TechLevel, draft_.techLevel_);
+    pGrid->addSetting(IDS_MENU_SUPERWEAPONS, OnOff, draft_.superWeapons_);
+    pGrid->addSetting(IDS_MENU_PLAYERCOLOUR, PlayerColours, draft_.playerRace_);
 
     pNumPlayersSelector_ = new MachGuiDropDownListBoxCreator(
         &settings, pStartupScreens_, pGrid->columnWidth(), true);
@@ -291,17 +251,10 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
 // virtual
 bool MachGuiCtxSkirmish::okayToSwitchContext()
 {
-    // Update settings...
-    pStartupScreens_->startupData()->resources(pResourcesSelector_->currentText());
-    pStartupScreens_->startupData()->fogOfWar(pFogOfWarSelector_->currentText());
-    pStartupScreens_->startupData()->resources(pResourcesSelector_->currentText());
-    pStartupScreens_->startupData()->startingResources(pStartingResourcesSelector_->currentText());
-    pStartupScreens_->startupData()->startingPosition(pStartingPosSelector_->currentText());
-    pStartupScreens_->startupData()->victoryCondition(pVictorySelector_->currentText());
-    pStartupScreens_->startupData()->numPlayers(pNumPlayersSelector_->currentText());
-    pStartupScreens_->startupData()->techLevel(pTechLevelSelector_->currentText());
-    pStartupScreens_->startupData()->superWeapons(pSuperWeaponsSelector_->currentText());
-    pStartupScreens_->startupData()->playerRace(pColourSelector_->currentText());
+    draft_.numPlayers_ = pNumPlayersSelector_->currentIndex() + 2;
+    pStartupScreens_->startupData()->playerRace(draft_.playerRace_);
+    draft_.playerRace_ = pStartupScreens_->multiplayerSession().gameSettings().playerRace_;
+    pStartupScreens_->multiplayerSession().setGameSettings(draft_);
 
     return true;
 }

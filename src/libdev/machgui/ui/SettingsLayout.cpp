@@ -20,20 +20,14 @@ SettingsLayout::SettingsLayout(GuiContainer& panel, MachGuiStartupScreens& start
     setColumnMinimumWidth(1, columnWidth_);
 }
 
-MachGuiDropDownListBoxCreator* SettingsLayout::addSetting(
-    Gui::StringId label, std::initializer_list<Gui::StringId> choices, const std::string& currentText)
+MachGuiDropDownListBoxCreator& SettingsLayout::addSetting(
+    Gui::StringId label, const GuiStrings& choices, int currentIndex)
 {
-    MachGuiDropDownListBoxCreator* pSelector =
-        new MachGuiDropDownListBoxCreator(&panel_, &startup_, columnWidth_, true);
-    GuiStrings strings;
-    strings.reserve(choices.size());
-    for (Gui::StringId choice : choices)
-        strings.push_back(GuiResourceString(choice).asString());
-
-    pSelector->setAvailText(strings);
-    pSelector->setCurrentText(currentText);
+    auto* pSelector = new MachGuiDropDownListBoxCreator(&panel_, &startup_, columnWidth_, true);
+    pSelector->setAvailText(choices);
+    pSelector->setCurrentIndex(currentIndex);
     addSetting(label, *pSelector);
-    return pSelector;
+    return *pSelector;
 }
 
 void SettingsLayout::addSetting(Gui::StringId label, MachGuiDropDownListBoxCreator& selector)

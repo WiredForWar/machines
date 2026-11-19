@@ -146,6 +146,7 @@ set(MACHGUI_SOURCES
     MenuContext/CtxStatistics.hpp
     MenuContext/Factory.cpp
     MenuContext/Factory.hpp
+    MenuContext/GameRuleChoices.hpp
     MenuTransitions.cpp
     MenuTransitions.hpp
     MessageBox.cpp

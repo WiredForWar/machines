@@ -7,6 +7,8 @@
 
 #include "machgui/MenuContext/CtxImReady.hpp"
 
+#include "machgui/MenuContext/GameRuleChoices.hpp"
+
 #include "base/Diag.hpp"
 #include "machgui/ChatWindow.hpp"
 #include "machgui/StartupData.hpp"
@@ -752,18 +754,19 @@ void MachGuiCtxImReady::updateGameSettings()
             row + 1, 0, 1, 2, Gui::AlignLeft | Gui::AlignTop);
     };
 
-    MachGuiStartupData& data = startupData();
-    const MachGuiDbScenario& scenario = *data.scenario();
-    addSetting(IDS_MENU_FOGOFWAR, data.fogOfWarStr());
-    addSetting(IDS_MENU_RESOURCES, data.resourcesStr());
-    addSetting(IDS_MENU_STARTINGRESOURCES, data.startingResourcesStr());
-    addSetting(IDS_MENU_STARTPOS, data.startingPositionStr());
-    addSetting(IDS_MENU_STARTINGTECHLEVEL, data.techLevelStr());
-    addSetting(IDS_MENU_SUPERWEAPONS, data.superWeaponsStr());
+    using namespace MachGui::Menu;
+    const auto& rules = session().gameSettings();
+    const MachGuiDbScenario& scenario = *startupData().scenario();
+    addSetting(IDS_MENU_FOGOFWAR, settingText(rules.fogOfWar_, OnOff));
+    addSetting(IDS_MENU_RESOURCES, settingText(rules.resources_, Resources));
+    addSetting(IDS_MENU_STARTINGRESOURCES, settingText(rules.startingResources_, StartingResources));
+    addSetting(IDS_MENU_STARTPOS, settingText(rules.startingPosition_, StartPositions));
+    addSetting(IDS_MENU_STARTINGTECHLEVEL, settingText(rules.techLevel_, TechLevel));
+    addSetting(IDS_MENU_SUPERWEAPONS, settingText(rules.superWeapons_, OnOff));
     addSetting(IDS_MENULB_MAPSIZE, scenario.planet().system().menuString());
-    addSetting(IDS_MENU_BROADCAST_ALLIANCE, data.broadcastAlliancesStr());
-    addSetting(IDS_MENU_DISABLE_FIRST_PERSON, data.disableFirstPersonStr());
-    addFullWidthSetting(IDS_MENU_VICTORYCONDITION, data.victoryConditionStr());
+    addSetting(IDS_MENU_BROADCAST_ALLIANCE, settingText(rules.broadcastAlliances_, OnOff));
+    addSetting(IDS_MENU_DISABLE_FIRST_PERSON, settingText(rules.disableFirstPerson_, OnOff));
+    addFullWidthSetting(IDS_MENU_VICTORYCONDITION, settingText(rules.victoryCondition_, Victory));
     addFullWidthSetting(IDS_MENULB_TERRAINTYPE, scenario.planet().menuString());
     addFullWidthSetting(IDS_MENULB_SCENARIO, scenario.menuString());
 

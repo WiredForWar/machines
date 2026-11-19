@@ -73,76 +73,50 @@ public:
 
     // Get/set number of resources ( high, normal, low ).
     void resources(MachLog::ResourcesAvailable);
-    void resources(const std::string&);
     MachLog::ResourcesAvailable resources() const;
-    std::string resourcesStr() const;
 
     // Get/set number of starting resources.
     void startingResources(MachLog::StartingResources);
-    void startingResources(const std::string&);
     MachLog::StartingResources startingResources() const;
-    std::string startingResourcesStr() const;
 
     // Get/set broadcast alliances on/off for multi player games.
     void broadcastAlliances(bool);
-    void broadcastAlliances(const std::string&);
     bool broadcastAlliances() const;
-    std::string broadcastAlliancesStr() const;
 
     // Get/set 1st person on/off for multi player games.
     void disableFirstPerson(bool);
-    void disableFirstPerson(const std::string&);
     bool disableFirstPerson() const;
-    std::string disableFirstPersonStr() const;
 
     // Get/set fogOfWar on/off for skirmish and multi player games.
     void fogOfWar(bool);
-    void fogOfWar(const std::string&);
     bool fogOfWar() const;
-    std::string fogOfWarStr() const;
 
     // Get/set whether the ion cannon and the nuclear missile exist at all in a
     // skirmish or multi player game. With them off, neither can be researched,
     // built or placed by a scenario.
     void superWeapons(bool);
-    void superWeapons(const std::string&);
     bool superWeapons() const;
-    std::string superWeaponsStr() const;
 
     // Get/set starting position ( fixed/random ).
     void startingPosition(MachLog::RandomStarts);
-    void startingPosition(const std::string&);
     MachLog::RandomStarts startingPosition() const;
-    std::string startingPositionStr() const;
 
     // Get/set victory condition for a multiplayer/skirmish game.
     void victoryCondition(VictoryCondition);
-    void victoryCondition(const std::string&);
     VictoryCondition victoryCondition() const;
-    std::string victoryConditionStr() const;
 
     // Get/set number of players for a multiplayer/skirmish game.
     void numPlayers(int);
     // PRE( numPlayers >= 2 and numPlayers <= 4 );
-    void numPlayers(const std::string&);
     int numPlayers() const;
-    std::string numPlayersStr() const;
 
     // Get/set tech level for a multiplayer/skirmish game.
     void techLevel(MachLog::TechnologyLevel);
-    void techLevel(const std::string&);
     MachLog::TechnologyLevel techLevel() const;
-    std::string techLevelStr() const;
 
     // Get/set player race for a skirmish game.
     void playerRace(MachPhys::Race);
-    void playerRace(const std::string&);
     MachPhys::Race playerRace() const;
-    std::string playerRaceStr() const;
-
-    // The string table entry naming race in the player's language.
-    static uint raceStringId(MachPhys::Race race);
-    // PRE( race < MachPhys::N_RACES );
 
     // get the random starts seed such that all nodes on the network are looking at the same thing.
     int randomStartSeed() const;
