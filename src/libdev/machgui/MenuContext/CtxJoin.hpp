@@ -27,9 +27,7 @@ public:
     MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens);
     ~MachGuiCtxJoin() override;
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
-    bool okayToSwitchContext() override;
 
     void update() override;
 
@@ -48,6 +46,10 @@ protected:
     void onGamesListSelectionChanged();
 
 private:
+    void prepareLobby();
+    void createGame();
+    void joinGame();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxJoin& t);
 
     MachGuiCtxJoin(const MachGuiCtxJoin&) = delete;

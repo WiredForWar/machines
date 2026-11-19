@@ -52,9 +52,7 @@ protected:
     void updateStartAndReadyButtons();
     void displaySystemMessages();
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
-    bool okayToSwitchContext() override;
 
     MachGui::LobbySetup& lobbySetup();
     MachGui::MultiplayerSession& session();
@@ -62,6 +60,11 @@ protected:
     // PRE( pStartupScreens_->lobbySetup() );
 
 private:
+    void cancelLobby();
+    void startGame();
+    void toggleReady();
+    void sendChat();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxImReady& t);
 
     MachGuiCtxImReady(const MachGuiCtxImReady&) = delete;
@@ -80,6 +83,7 @@ private:
     DevTimer* pCreationTimer_;
     DevTimer* pHasCDTransmissionTimer_;
     std::shared_ptr<const MachGui::MultiplayerSession::LobbyObserver> lobbyObserver_{};
+    bool cancelInProgress_{};
     bool joinCompleted_{};
     bool joinFailed_{};
 };

@@ -15,16 +15,6 @@
 
 #include <functional>
 
-class GuiRoot;
-class MachGuiStartupScreens;
-
-namespace MachGui
-{
-
-enum class ButtonEvent;
-
-} // namespace MachGui
-
 class MachGuiMenuButton
     : public GuiDisplayable
 // Canonical form revoked
@@ -34,20 +24,6 @@ public:
 
     MachGuiMenuButton(GuiDisplayable* pParent, const Gui::Box& box, unsigned int stringId, Action action);
 
-    // TODO: Eliminate entirely MachGuiStartupScreens from this constructor
-    MachGuiMenuButton(
-        GuiRoot* pRootParent,
-        MachGuiStartupScreens* pParent,
-        const Gui::Box& box,
-        unsigned int stringId,
-        MachGui::ButtonEvent buttonEvent);
-    // TODO: Eliminate entirely MachGuiStartupScreens from this constructor.
-    MachGuiMenuButton(
-        MachGuiStartupScreens* pStartupScreens,
-        const Gui::Box& box,
-        unsigned int stringId,
-        MachGui::ButtonEvent,
-        GuiDisplayable* pParent);
     ~MachGuiMenuButton() override;
 
     void CLASS_INVARIANT;
@@ -79,12 +55,8 @@ private:
 
     void activate();
 
-    // TODO: Eliminate dependency. Still required to report the button event.
-    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_{};
-
     unsigned int stringId_{};
     bool highlighted_{};
     bool flash_{};
-    MachGui::ButtonEvent buttonEvent_{};
     Action action_{};
 };

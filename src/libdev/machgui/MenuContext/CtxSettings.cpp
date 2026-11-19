@@ -48,19 +48,18 @@ MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     // Regular menu buttons...
     MachGuiMenuButton* pOKBtn = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(302, 420, 444, 451) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::OK);
+        [this] { applySettings(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(472, 420, 607, 451) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(MachGui::CTX_IMREADY));
 
     pCancelBtn->escapeControl(true);
     pOKBtn->defaultControl(true);
+    setKeyActions([this] { applySettings(); }, open(MachGui::CTX_IMREADY));
 
     // Disable OK button if we are not the host
     if (! pStartupScreens_->multiplayerSession().isHost())
@@ -217,24 +216,21 @@ void MachGuiCtxSettings::updateSelectedScenario(MachGuiDbScenario& scenario)
 }
 
 // virtual
-bool MachGuiCtxSettings::okayToSwitchContext()
+void MachGuiCtxSettings::applySettings()
 {
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::OK)
-    {
-        ASSERT(pStartupScreens_->multiplayerSession().isHost(), "Only host should be able to change multiplayer settings");
+    if (!pStartupScreens_->multiplayerSession().isHost())
+        return;
 
-        // Set scenario and settings before we send a message to all the players.
-        pStartupScreens_->lobbySetup()->scenario(pSelectedScenario_);
-        draft_.numPlayers_ = pSelectedScenario_->maxPlayers();
-        MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
-        session.setGameSettings(draft_);
-        MachGui::saveMultiplayerDefaults(draft_);
-        session.setPlayerCapacity(pSelectedScenario_->maxPlayers(), false);
-        session.sendUpdatePlayersMessage();
-        session.sendUpdateGameSettingsMessage();
-    }
-
-    return true;
+    // Set scenario and settings before we send a message to all the players.
+    pStartupScreens_->lobbySetup()->scenario(pSelectedScenario_);
+    draft_.numPlayers_ = pSelectedScenario_->maxPlayers();
+    MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
+    session.setGameSettings(draft_);
+    MachGui::saveMultiplayerDefaults(draft_);
+    session.setPlayerCapacity(pSelectedScenario_->maxPlayers(), false);
+    session.sendUpdatePlayersMessage();
+    session.sendUpdateGameSettingsMessage();
+    navigate(MachGui::CTX_IMREADY);
 }
 
 void MachGuiCtxSettings::initSettings(GuiContainer& settings)

@@ -14,7 +14,6 @@
 
 #include "machgui/GameSetup.hpp"
 #include "machgui/GameType.hpp"
-#include "machgui/MenuContext/ButtonEvent.hpp"
 #include "machgui/MenuContext/MenuScreen.hpp"
 #include "machgui/MusicTrack.hpp"
 #include "machgui/ui/DialogHost.hpp"
@@ -78,8 +77,6 @@ public:
 
     void setGuiViewport();
 
-    void buttonAction(MachGui::ButtonEvent);
-    void buttonAction(MachGui::ButtonEvent, const std::string& wavFile);
 
     void updateGui();
     void displayGui();
@@ -95,9 +92,6 @@ public:
     // Get the bitmap that is forming the backdrop for all the buttons etc ( different backdrop
     // for each context ).
     // const GuiBitmap& backdrop() const;
-
-    // Returns the ButtonEvent enum for the last menu button that was pressed.
-    MachGui::ButtonEvent lastButtonEvent() const;
 
     // Switch mouse cursor on/off
     void cursorOn(bool);
@@ -354,7 +348,6 @@ private:
     Music desiredCdTrack_; // Track number that should be playing on audio cd. ( -1 for none )
     PhysAbsoluteTime cdCheckTime_; // Only check cd once every 60 seconds
     bool endGame_;
-    MachGui::ButtonEvent lastButtonEvent_;
     MachGui::DialogHost dialogs_;
     GameType gameType_;
     std::unique_ptr<MachGui::GameMenuContext> pCurrContext_{};

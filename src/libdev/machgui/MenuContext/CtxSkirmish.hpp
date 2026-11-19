@@ -38,7 +38,7 @@ public:
     void updateScenarioList(MachGuiDbPlanet&);
     void updateSelectedScenario(MachGuiDbScenario&);
 
-    bool okayToSwitchContext() override;
+    void leavingMenu() override;
 
 protected:
     void updateMaxPlayersList(MachGuiDbScenario&);

@@ -13,7 +13,6 @@
 #define _MACHGUI_STARTCTX_HPP
 
 #include "base/base.hpp"
-#include "machgui/MenuContext/ButtonEvent.hpp"
 
 class GuiKeyEvent;
 class MachGuiStartupScreens;
@@ -28,14 +27,7 @@ public:
     // Called every frame.
     virtual void update();
 
-    // When context is about to change this function is called to make sure that
-    // switching context is acceptable ( e.g. not enough info has been entered on
-    // this screen to proceed so return false ).
-    virtual bool okayToSwitchContext();
-
-    // Called when a button is pressed if the default processing by MachGuiStartupScreens
-    // does not "use" the button event.
-    virtual void buttonEvent(MachGui::ButtonEvent);
+    virtual void leavingMenu();
 
     // Called if the startup screens does not use the GuiKeyEvent.
     virtual bool doHandleKeyEvent(const GuiKeyEvent&);

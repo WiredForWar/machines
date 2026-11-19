@@ -38,9 +38,10 @@ public:
     void updateScenarioList(MachGuiDbPlanet&);
     void updateSelectedScenario(MachGuiDbScenario&);
 
-    bool okayToSwitchContext() override;
 
 private:
+    void applySettings();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxSettings& t);
 
     MachGuiCtxSettings(const MachGuiCtxSettings&) = delete;

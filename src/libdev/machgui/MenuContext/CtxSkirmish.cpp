@@ -252,13 +252,11 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
 }
 
 // virtual
-bool MachGuiCtxSkirmish::okayToSwitchContext()
+void MachGuiCtxSkirmish::leavingMenu()
 {
     draft_.numPlayers = pNumPlayersSelector_->currentIndex() + 2;
     MachGui::saveSkirmishDefaults(draft_);
     pStartupScreens_->setSkirmishSetup(draft_);
-
-    return true;
 }
 
 void MachGuiCtxSkirmish::updateMaxPlayersList(MachGuiDbScenario& scenario)

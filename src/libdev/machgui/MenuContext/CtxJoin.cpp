@@ -44,30 +44,27 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
 {
     pJoinBtn_ = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(414, 51, 605, 93) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_JOIN,
-        MachGui::ButtonEvent::JOIN);
+        [this] { joinGame(); });
     pCreateBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(414, 157, 605, 200) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CREATE,
-        MachGui::ButtonEvent::CREATE);
+        [this] { createGame(); });
     pShowGamesBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(414, 251, 605, 293) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SHOWGAMES,
-        MachGui::ButtonEvent::SHOWGAMES);
+        [this] { showGames(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(414, 348, 605, 390) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(MachGui::CTX_MULTIPLAYER));
 
     pCancelBtn->escapeControl(true);
+    setKeyActions({}, open(MachGui::CTX_MULTIPLAYER));
     pShowGamesBtn_->defaultControl(true);
 
     using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
@@ -133,15 +130,6 @@ std::ostream& operator<<(std::ostream& o, const MachGuiCtxJoin& t)
     o << "MachGuiCtxJoin " << static_cast<const void*>(&t) << " end" << std::endl;
 
     return o;
-}
-
-// virtual
-void MachGuiCtxJoin::buttonEvent(MachGui::ButtonEvent be)
-{
-    if (be == MachGui::ButtonEvent::SHOWGAMES)
-    {
-        showGames();
-    }
 }
 
 void MachGuiCtxJoin::showGames()
@@ -246,7 +234,7 @@ void MachGuiCtxJoin::onGamesListSelectionChanged()
 }
 
 // virtual
-bool MachGuiCtxJoin::okayToSwitchContext()
+void MachGuiCtxJoin::prepareLobby()
 {
     // Initialise multiplayer settings ( assumes at least 1 planet and 1 scenario in Small map size ).
     MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(MachGuiDatabase::SMALL);
@@ -254,66 +242,48 @@ bool MachGuiCtxJoin::okayToSwitchContext()
     MachGuiDbScenario& scenario = planet.scenario(0);
     pStartupScreens_->lobbySetup()->scenario(&scenario);
     pStartupScreens_->multiplayerSession().setPlayerCapacity(scenario.maxPlayers(), true);
+}
 
-    // Was CREATE pressed...
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::CREATE)
+void MachGuiCtxJoin::createGame()
+{
+    prepareLobby();
+    MachGui::LobbySetup& lobby = *pStartupScreens_->lobbySetup();
+    if (lobby.newGameName().empty())
     {
-        bool isHost = true;
-
-        if (pStartupScreens_->lobbySetup()->newGameName().empty())
-        {
-            // Display message box. Type in game name to create game.
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERGAMENAME);
-            return false;
-        } // Can the network connection be established
-        else if (! validNetworkSettings(isHost))
-        {
-            return false;
-        }
-        else
-        {
-            // Now pass through player name as input in gui to network library
-            MachLogNetwork::instance().hostSession(
-                pStartupScreens_->lobbySetup()->newGameName(),
-                pStartupScreens_->lobbySetup()->playerName());
-
-            if (NetNetwork::currentStatus() != NetNetwork::NETNET_OK)
-            {
-                pStartupScreens_->dialogs().notice(MachGui::convertNetworkError(NetNetwork::currentStatus()));
-                NetNetwork::instance().resetStatus();
-                return false;
-            }
-
-            pStartupScreens_->lobbySetup()->resetData();
-            pStartupScreens_->multiplayerSession().hostGame(true);
-
-            return true;
-        }
-    } // Was JOIN pressed...
-    else if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::JOIN)
-    {
-        std::string ipAddress = NetNetwork::instance().IPAddress();
-        if (ipAddress.empty())
-        {
-            // Display message box. Must choose game to join.
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTGAMETOJOIN);
-            return false;
-        } // Can the network connection be established
-        // Complete rubbish! the connection settings have already been set. Hal 19/11/98
-        //      else if ( not validNetworkSettings( isHost ) )
-        //      {
-        //          return false;
-        //      }
-        else
-        {
-            // Initiate non-blocking join — connection completes in CtxImReady::update
-            MachLogNetwork::instance().beginJoinSession(ipAddress, pStartupScreens_->lobbySetup()->playerName());
-            pStartupScreens_->lobbySetup()->resetData();
-            pStartupScreens_->multiplayerSession().hostGame(false);
-            return true;
-        }
+        pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERGAMENAME);
+        return;
     }
-    return true;
+    if (!validNetworkSettings(true))
+        return;
+
+    MachLogNetwork::instance().hostSession(lobby.newGameName(), lobby.playerName());
+    if (NetNetwork::currentStatus() != NetNetwork::NETNET_OK)
+    {
+        pStartupScreens_->dialogs().notice(MachGui::convertNetworkError(NetNetwork::currentStatus()));
+        NetNetwork::instance().resetStatus();
+        return;
+    }
+
+    lobby.resetData();
+    pStartupScreens_->multiplayerSession().hostGame(true);
+    navigate(MachGui::CTX_IMREADY);
+}
+
+void MachGuiCtxJoin::joinGame()
+{
+    prepareLobby();
+    const std::string ipAddress = NetNetwork::instance().IPAddress();
+    if (ipAddress.empty())
+    {
+        pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTGAMETOJOIN);
+        return;
+    }
+
+    MachGui::LobbySetup& lobby = *pStartupScreens_->lobbySetup();
+    MachLogNetwork::instance().beginJoinSession(ipAddress, lobby.playerName());
+    lobby.resetData();
+    pStartupScreens_->multiplayerSession().hostGame(false);
+    navigate(MachGui::CTX_IMREADY);
 }
 
 // virtual

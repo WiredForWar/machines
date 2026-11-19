@@ -427,11 +427,9 @@ void MachGuiCtxScenario::workOutWhichScenarioToDefaultTo()
 }
 
 // virtual
-bool MachGuiCtxScenario::okayToSwitchContext()
+void MachGuiCtxScenario::leavingMenu()
 {
     MachGuiDatabase::instance().writeDatabase();
-
-    return true;
 }
 
 /* End CTXSCENR.CPP *************************************************/
