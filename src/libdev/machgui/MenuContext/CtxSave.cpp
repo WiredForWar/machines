@@ -10,7 +10,6 @@
 #include "machgui/EditBoxListBoxItem.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machgui/LoadSaveGameExtras.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/SaveGames.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
@@ -38,28 +37,6 @@
 #include "spdlog/spdlog.h"
 
 #include <stdio.h>
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiSaveGameDeleteMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiSaveGameDeleteMessageBoxResponder(MachGuiCtxSave* pSaveCtx)
-        : pSaveCtx_(pSaveCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pSaveCtx_->deleteSavedGame();
-        return true;
-    }
-
-private:
-    MachGuiCtxSave* pSaveCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
 
 MachGuiCtxSave::MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sh", pStartupScreens)
@@ -244,7 +221,10 @@ void MachGuiCtxSave::buttonEvent(MachGui::ButtonEvent be)
         {
             pStartupScreens_->displayMsgBox(
                 IDS_MENUMSG_DELETESAVEDGAME,
-                new MachGuiSaveGameDeleteMessageBoxResponder(this));
+                {.onOk = [this] {
+                    deleteSavedGame();
+                    return true;
+                }});
         }
     }
 }
