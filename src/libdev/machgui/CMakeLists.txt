@@ -142,6 +142,8 @@ set(MACHGUI_SOURCES
     MenuContext/CtxSkirmish.hpp
     MenuContext/CtxStatistics.cpp
     MenuContext/CtxStatistics.hpp
+    MenuContext/Factory.cpp
+    MenuContext/Factory.hpp
     MenuTransitions.cpp
     MenuTransitions.hpp
     MessageBox.cpp

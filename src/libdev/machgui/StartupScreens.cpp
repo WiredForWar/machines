@@ -38,24 +38,9 @@
 #include "machgui/InputRegistry.hpp"
 #include "machgui/ProgressIndicator.hpp"
 
-// Context helpers
-#include "machgui/MenuContext/CtxMultiplayer.hpp"
-#include "machgui/MenuContext/CtxJoin.hpp"
-#include "machgui/MenuContext/CtxSinglePlayer.hpp"
-#include "machgui/MenuContext/CtxMainMenu.hpp"
+#include "machgui/GameMenuContext.hpp"
 #include "machgui/MenuContext/CtxImReady.hpp"
-#include "machgui/MenuContext/CtxInGameOptions.hpp"
-#include "machgui/MenuContext/CtxSkirmish.hpp"
-#include "machgui/MenuContext/CtxHotKeys.hpp"
-#include "machgui/MenuContext/CtxBriefing.hpp"
-#include "machgui/MenuContext/CtxCampaign.hpp"
-#include "machgui/MenuContext/CtxSave.hpp"
-#include "machgui/MenuContext/CtxLoad.hpp"
-#include "machgui/MenuContext/CtxDeBriefing.hpp"
-#include "machgui/MenuContext/CtxScenario.hpp"
-#include "machgui/MenuContext/CtxSettings.hpp"
-#include "machgui/MenuContext/CtxOptions.hpp"
-#include "machgui/MenuContext/CtxStatistics.hpp"
+#include "machgui/MenuContext/Factory.hpp"
 
 #include "machgui/internal/strings.hpp"
 #include "recorder/Recorder.hpp"
@@ -1248,62 +1233,11 @@ void MachGuiStartupScreens::switchContext(Context newContext)
     // Set new context
     context_ = newContext;
 
-    // Switch to context
+    pCurrContext_ = MachGui::makeMenuContext(*this, context_);
+
     switch (context_)
     {
-        case CTX_MAINMENU:
-            pCurrContext_ = std::make_unique<MachGuiCtxMainMenu>(this);
-            break;
-        case CTX_SINGLEPLAYER:
-            pCurrContext_ = std::make_unique<MachGuiCtxSinglePlayer>(this);
-            break;
-        case CTX_JOIN:
-            pCurrContext_ = std::make_unique<MachGuiCtxJoin>(this);
-            break;
-        case CTX_IMREADY:
-            pCurrContext_ = std::make_unique<MachGuiCtxImReady>(this);
-            break;
-        case CTX_CAMPAIGN:
-            pCurrContext_ = std::make_unique<MachGuiCtxCampaign>(this);
-            break;
-        case CTX_MULTIPLAYER:
-            pCurrContext_ = std::make_unique<MachGuiCtxMultiplayer>(this);
-            break;
-        case CTX_HOTKEYS:
-            pCurrContext_ = std::make_unique<MachGuiCtxHotKeys>(this);
-            break;
-        case CTX_SAVE:
-            pCurrContext_ = std::make_unique<MachGuiCtxSave>(this);
-            break;
-        case CTX_LOAD:
-        case CTX_IGLOAD:
-            pCurrContext_ = std::make_unique<MachGuiCtxLoad>(this);
-            break;
-        case CTX_BRIEFING:
-        case CTX_IGBRIEFING:
-            pCurrContext_ = std::make_unique<MachGuiCtxBriefing>(this);
-            break;
-        case CTX_CADEBRIEFING:
-        case CTX_MPDEBRIEFING:
-        case CTX_SKDEBRIEFING:
-            pCurrContext_ = std::make_unique<MachGuiCtxDeBriefing>(this);
-            break;
-        case CTX_CASTATISTICS:
-        case CTX_MPSTATISTICS:
-        case CTX_SKSTATISTICS:
-            pCurrContext_ = std::make_unique<MachGuiCtxStatistics>(this);
-            break;
-        case CTX_SCENARIO:
-            pCurrContext_ = std::make_unique<MachGuiCtxScenario>(this);
-            break;
-        case CTX_SKIRMISH:
-            pCurrContext_ = std::make_unique<MachGuiCtxSkirmish>(this);
-            break;
-        case CTX_SETTINGS:
-            pCurrContext_ = std::make_unique<MachGuiCtxSettings>(this);
-            break;
         case CTX_INGAMEOP:
-            pCurrContext_ = std::make_unique<MachGuiCtxInGameOptions>(this);
             switch (gameType_)
             {
                 case MULTIGAME:
@@ -1317,10 +1251,6 @@ void MachGuiStartupScreens::switchContext(Context newContext)
                     break;
                     DEFAULT_ASSERT_BAD_CASE(gameType_);
             }
-            break;
-        case CTX_OPTIONS:
-        case CTX_IGOPTIONS:
-            pCurrContext_ = std::make_unique<MachGuiCtxOptions>(this);
             break;
         case CTX_GAME:
         case CTX_MULTI_GAME:
@@ -1371,6 +1301,8 @@ void MachGuiStartupScreens::switchContext(Context newContext)
                     break;
                     DEFAULT_ASSERT_BAD_CASE(gameType_);
             }
+            break;
+        default:
             break;
     }
 
