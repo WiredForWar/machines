@@ -25,9 +25,10 @@ public:
 
     void update() override;
 
-    bool okayToSwitchContext() override;
 
 private:
+    void confirmQuit();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxMainMenu& t);
 
     MachGuiCtxMainMenu(const MachGuiCtxMainMenu&) = delete;

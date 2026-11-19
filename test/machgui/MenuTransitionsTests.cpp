@@ -13,16 +13,6 @@ TEST(MenuTransitionsTests, LeavingMultiplayerOptionsReturnsToJoin)
     EXPECT_EQ(transition->destination, CTX_JOIN);
 }
 
-TEST(MenuTransitionsTests, EscapeFromMainMenuRequestsQuitConfirmation)
-{
-    const std::optional<MenuTransitions::KeyTransition> transition =
-        MenuTransitions::forKey(CTX_MAINMENU, Device::KeyCode::ESCAPE);
-    ASSERT_TRUE(transition);
-    EXPECT_EQ(transition->transition.destination, CTX_MAINMENU);
-    EXPECT_FALSE(transition->transition.animate);
-    EXPECT_EQ(transition->buttonEvent, ButtonEvent::DUMMY_OK);
-}
-
 TEST(MenuTransitionsTests, SkippingAnAnimationDoesNotSimulateAButton)
 {
     const std::optional<MenuTransitions::KeyTransition> transition =
