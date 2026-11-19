@@ -18,7 +18,6 @@
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/gui.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machlog/World/DatabaseHandler.hpp"
 #include "machlog/Races.hpp"
 #include "machgui/internal/strings.hpp"
@@ -37,7 +36,6 @@
 MachGuiCtxBriefing::MachGuiCtxBriefing(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sk", pStartupScreens)
     , pBriefImage_(nullptr)
-    , autoLoadGame_(false)
 {
     pOkBtn_ = new MachGuiMenuButton(
         pStartupScreens,
@@ -99,14 +97,7 @@ std::ostream& operator<<(std::ostream& o, const MachGuiCtxBriefing& t)
 // virtual
 void MachGuiCtxBriefing::update()
 {
-    if (autoLoadGame_)
-    {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::STARTGAME);
-    }
-    else
-    {
-        animations_.update();
-    }
+    animations_.update();
 }
 
 void MachGuiCtxBriefing::displayObjectives()
@@ -206,35 +197,6 @@ void MachGuiCtxBriefing::displayHints()
     const MachGuiDbTextData& textData = pStartupScreens_->startupData()->scenario()->textData();
     pTextInfo_->setText(textData.hintText());
 }
-
-///////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiStartBriefingMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiStartBriefingMessageBoxResponder(MachGuiCtxBriefing* pBriefingCtx)
-        : pBriefingCtx_(pBriefingCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pBriefingCtx_->autoLoadGame();
-        return true;
-        // return false;
-    }
-
-    bool cancelPressed() override
-    {
-        pBriefingCtx_->restartVoiceMailAndAnimation();
-        return true;
-    }
-
-private:
-    MachGuiCtxBriefing* pBriefingCtx_;
-};
-
-///////////////////////////////////////////////////////////////////////////////////////////
 
 // virtual
 void MachGuiCtxBriefing::buttonEvent(MachGui::ButtonEvent be)
@@ -337,17 +299,6 @@ void MachGuiCtxBriefing::stopPlayingBriefingVoicemail()
         SndMixer::instance().freeSampleResources(briefVoicemail_.value());
         briefVoicemail_.reset();
     }
-}
-
-void MachGuiCtxBriefing::autoLoadGame()
-{
-    autoLoadGame_ = true;
-}
-
-void MachGuiCtxBriefing::restartVoiceMailAndAnimation()
-{
-    displayBriefingImage();
-    playBriefingVoicemail();
 }
 
 /* End CTXBRIEF.CPP *************************************************/
