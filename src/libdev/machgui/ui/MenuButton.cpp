@@ -23,7 +23,19 @@
 #include "system/PathName.hpp"
 #include "system/WindowsAPI.hpp"
 
+#include <utility>
+
 using namespace MachGui;
+
+MachGuiMenuButton::MachGuiMenuButton(GuiDisplayable* pParent, const Gui::Box& box, unsigned int stringId, Action action)
+    : GuiDisplayable(pParent, box)
+    , stringId_(stringId)
+    , action_(std::move(action))
+{
+    setAcceptsFocus(true);
+
+    TEST_INVARIANT;
+}
 
 MachGuiMenuButton::MachGuiMenuButton(
     GuiRoot* pRootParent,
@@ -31,15 +43,8 @@ MachGuiMenuButton::MachGuiMenuButton(
     const Gui::Box& box,
     unsigned int stringId,
     MachGui::ButtonEvent buttonEvent)
-    : GuiDisplayable(pParent, box)
-    , pRootParent_(pRootParent)
-    , pStartupScreens_(pParent)
-    , stringId_(stringId)
-    , buttonEvent_(buttonEvent)
+    : MachGuiMenuButton(pParent, box, stringId, buttonEvent, pParent)
 {
-    setAcceptsFocus(true);
-
-    TEST_INVARIANT;
 }
 
 MachGuiMenuButton::MachGuiMenuButton(
@@ -48,15 +53,10 @@ MachGuiMenuButton::MachGuiMenuButton(
     unsigned int stringId,
     MachGui::ButtonEvent buttonEvent,
     GuiDisplayable* pParent)
-    : GuiDisplayable(pParent, box)
-    , pStartupScreens_(pStartupScreens)
-    , stringId_(stringId)
-    , buttonEvent_(buttonEvent)
+    : MachGuiMenuButton(pParent, box, stringId, Action{})
 {
-    setAcceptsFocus(true);
-
-    pRootParent_ = static_cast<GuiRoot*>(pParent->findRoot(this));
-    TEST_INVARIANT;
+    pStartupScreens_ = pStartupScreens;
+    buttonEvent_ = buttonEvent;
 }
 
 MachGuiMenuButton::~MachGuiMenuButton()
@@ -101,7 +101,7 @@ void MachGuiMenuButton::doHandleMouseClickEvent(const GuiMouseEvent& rel)
     {
         flash_ = false;
         changed();
-        pStartupScreens_->buttonAction(buttonEvent_);
+        activate();
     }
 }
 
@@ -211,9 +211,23 @@ bool MachGuiMenuButton::executeControl()
     changed();
 
     // Initiate button action
-    pStartupScreens_->buttonAction(buttonEvent_);
+    activate();
 
     return true;
+}
+
+void MachGuiMenuButton::activate()
+{
+    // The action can change menus and destroy the button.
+    if (const Action action = action_)
+    {
+        MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
+        action();
+    }
+    else if (pStartupScreens_)
+    {
+        pStartupScreens_->buttonAction(buttonEvent_);
+    }
 }
 
 // virtual

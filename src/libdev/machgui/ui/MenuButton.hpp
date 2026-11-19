@@ -13,6 +13,8 @@
 
 #include "gui/Displayable.hpp"
 
+#include <functional>
+
 class GuiRoot;
 class MachGuiStartupScreens;
 
@@ -28,6 +30,10 @@ class MachGuiMenuButton
 // Canonical form revoked
 {
 public:
+    using Action = std::function<void()>;
+
+    MachGuiMenuButton(GuiDisplayable* pParent, const Gui::Box& box, unsigned int stringId, Action action);
+
     // TODO: Eliminate entirely MachGuiStartupScreens from this constructor
     MachGuiMenuButton(
         GuiRoot* pRootParent,
@@ -71,14 +77,14 @@ private:
     MachGuiMenuButton(const MachGuiMenuButton&) = delete;
     MachGuiMenuButton& operator=(const MachGuiMenuButton&) = delete;
 
-    // A GuiRoot such as MachGuiStartupScreens
-    GuiRoot* pRootParent_;
+    void activate();
 
     // TODO: Eliminate dependency. Still required to report the button event.
-    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_;
+    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_{};
 
     unsigned int stringId_{};
     bool highlighted_{};
     bool flash_{};
-    MachGui::ButtonEvent buttonEvent_;
+    MachGui::ButtonEvent buttonEvent_{};
+    Action action_{};
 };
