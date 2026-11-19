@@ -37,10 +37,6 @@ public:
 
     bool okayToSwitchContext() override;
 
-    void autoLoadGame();
-
-    void restartVoiceMailAndAnimation();
-
 protected:
     void displayObjectives();
     void displayHints();
@@ -63,7 +59,6 @@ private:
     GuiImage* pBriefImage_;
     // The channel the briefing mail is playing on, while one is playing
     std::optional<SndSampleHandle> briefVoicemail_;
-    bool autoLoadGame_;
 };
 
 #endif
