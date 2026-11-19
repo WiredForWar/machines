@@ -23,7 +23,6 @@
 
 class MachGuiStartupScreens;
 // GuiBmpFont is a using alias for Ren::BmpFont, declared in gui/gui.hpp
-class MachGuiDropDownList;
 
 class MachGuiDropDownListBoxCreator
     : public GuiDisplayable
@@ -73,10 +72,11 @@ public:
     bool doHandleNavigationKey(NavKey, GuiDisplayable**) override;
     void hasFocus(bool) override;
 
-    // A disabled drop down shows its selection dimmed, and neither opens nor takes
-    // the focus. Use it for a choice that the state of another control has settled.
-
+    // Set the callback to run on index changes or only on a user's choice.
+    // Each setter replaces the previous callback.
     void setCurrentIndexChangedCallback(Callback callback);
+    void setActivatedCallback(Callback callback);
+    void setPopupWhiteFont(bool whiteFont);
 
 protected:
     static GuiBmpFont getFont();
@@ -90,7 +90,7 @@ protected:
 
     void doDisplay() override;
 
-    virtual MachGuiDropDownList* createDropDownList(
+    virtual MachGuiDropDownListBox* createDropDownList(
         MachGuiStartupScreens* pParent,
         const Gui::Box& box,
         size_t horizontalSpacing,
@@ -106,7 +106,12 @@ private:
     MachGuiDropDownListBoxCreator(const MachGuiDropDownListBoxCreator&) = delete;
     MachGuiDropDownListBoxCreator& operator=(const MachGuiDropDownListBoxCreator&) = delete;
 
-    Callback currentIndexChangedCallback_;
+    int findTextIndex(const std::string& text) const;
+    void activateText(const std::string& text);
+    void setCurrentIndex(int index, bool activated);
+
+    Callback selectionCallback_{};
+    bool notifyOnActivation_{};
 
     // Data members...
     bool hovered_ = false;
@@ -115,6 +120,7 @@ private:
     // TODO: Remove this once the auto-delete displayables refactor is done...
     DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_;
     bool whiteFont_;
+    bool popupWhiteFont_{};
     bool border_;
 };
 
