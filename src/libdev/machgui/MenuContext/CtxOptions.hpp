@@ -44,8 +44,6 @@ public:
     bool okayToSwitchContext() override;
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void exitFromOptions();
-
     static void load3dSoundFiles(bool enabled);
 
 private:
