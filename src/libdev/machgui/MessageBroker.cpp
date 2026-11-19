@@ -7,6 +7,7 @@
 
 #include "machgui/MessageBroker.hpp"
 
+#include <algorithm>
 #include <stdlib.h>
 #include "base/Diag.hpp"
 #include "gui/ResourceString.hpp"
@@ -33,16 +34,49 @@ struct MachGuiJoinMessage
     int uniqueMachineNumber_;
 };
 
+struct LobbyPlayerPacket
+{
+    char playerName_[MAX_PLAYERNAME_LEN + 1];
+    MachPhys::Race race_;
+    MachGuiStartupData::PlayerInfo::Status status_;
+    bool ready_;
+    bool host_;
+    bool hasMachinesCD_;
+};
+
+static_assert(sizeof(LobbyPlayerPacket) == 26);
+
 struct MachGuiUpdatePlayersMessage
 {
     MachLogMessageHeader header_;
-    MachGuiStartupData::PlayerInfo playerInfo_[4];
+    LobbyPlayerPacket playerInfo_[4];
 };
+
+struct GameSettingsPacket
+{
+    uint mapSizeId_;
+    uint terrainTypeId_;
+    uint scenarioId_;
+    MachLog::ResourcesAvailable resources_;
+    bool fogOfWar_;
+    MachLog::StartingResources startingResources_;
+    MachLog::RandomStarts startingPosition_;
+    MachGuiStartupData::VictoryCondition victoryCondition_;
+    int numPlayers_;
+    MachPhys::Race playerRace_;
+    MachLog::TechnologyLevel techLevel_;
+    uint32_t randomStartsSeed_;
+    bool broadcastAlliances_;
+    bool disableFirstPerson_;
+    bool superWeapons_;
+};
+
+static_assert(sizeof(GameSettingsPacket) == 30);
 
 struct MachGuiUpdateGameSettingsMessage
 {
     MachLogMessageHeader header_;
-    MachGuiStartupData::GameSettings gameSettings_;
+    GameSettingsPacket gameSettings_;
 };
 
 struct MachGuiRaceChangeRequestMessage
@@ -139,7 +173,17 @@ void MachGuiMessageBroker::processUpdatePlayersMessage(MachGuiUpdatePlayersMessa
     PRE(pStartupData_);
 
     // Copy new information into players info structure
-    memcpy(pStartupData_->players(), pMessage->playerInfo_, sizeof(MachGuiStartupData::PlayerInfo) * 4);
+    for (std::size_t slot = 0; slot < 4; ++slot)
+    {
+        const LobbyPlayerPacket& packet = pMessage->playerInfo_[slot];
+        MachGuiStartupData::PlayerInfo& player = pStartupData_->players()[slot];
+        std::copy(std::begin(packet.playerName_), std::end(packet.playerName_), std::begin(player.playerName_));
+        player.race_ = packet.race_;
+        player.status_ = packet.status_;
+        player.ready_ = packet.ready_;
+        player.host_ = packet.host_;
+        player.hasMachinesCD_ = packet.hasMachinesCD_;
+    }
 
     // Refresh any gui components...
     pStartupData_->receivedUpdatePlayersMessage();
@@ -152,7 +196,24 @@ void MachGuiMessageBroker::processUpdateGameSettingsMessage(MachGuiUpdateGameSet
     PRE(pStartupData_);
 
     // Copy new information into game settings structure
-    *pStartupData_->gameSettings() = pMessage->gameSettings_;
+    const GameSettingsPacket& packet = pMessage->gameSettings_;
+    *pStartupData_->gameSettings() = {
+        packet.mapSizeId_,
+        packet.terrainTypeId_,
+        packet.scenarioId_,
+        packet.resources_,
+        packet.fogOfWar_,
+        packet.startingResources_,
+        packet.startingPosition_,
+        packet.victoryCondition_,
+        packet.numPlayers_,
+        packet.playerRace_,
+        packet.techLevel_,
+        packet.randomStartsSeed_,
+        packet.broadcastAlliances_,
+        packet.disableFirstPerson_,
+        packet.superWeapons_,
+    };
 
     // Refresh any gui components...
     pStartupData_->receivedUpdateGameSettingsMessage();
@@ -351,7 +412,17 @@ void MachGuiMessageBroker::sendUpdatePlayersMessage()
     pMessage->header_.messageCode_ = MT_UPDATEPLAYERSMESSAGE;
     pMessage->header_.totalLength_ = sizeof(MachGuiUpdatePlayersMessage);
 
-    memcpy(pMessage->playerInfo_, pStartupData_->players(), sizeof(MachGuiStartupData::PlayerInfo) * 4);
+    for (std::size_t slot = 0; slot < 4; ++slot)
+    {
+        const MachGuiStartupData::PlayerInfo& player = pStartupData_->players()[slot];
+        LobbyPlayerPacket& packet = pMessage->playerInfo_[slot];
+        std::copy(std::begin(player.playerName_), std::end(player.playerName_), std::begin(packet.playerName_));
+        packet.race_ = player.race_;
+        packet.status_ = player.status_;
+        packet.ready_ = player.ready_;
+        packet.host_ = player.host_;
+        packet.hasMachinesCD_ = player.hasMachinesCD_;
+    }
 
     doSend(pLogMessage);
 }
@@ -364,7 +435,24 @@ void MachGuiMessageBroker::sendUpdateGameSettingsMessage()
     pMessage->header_.messageCode_ = MY_UPDATEGAMESETTINGSMESSAGE;
     pMessage->header_.totalLength_ = sizeof(MachGuiUpdateGameSettingsMessage);
 
-    pMessage->gameSettings_ = *pStartupData_->gameSettings();
+    const MachGuiStartupData::GameSettings& settings = *pStartupData_->gameSettings();
+    pMessage->gameSettings_ = {
+        settings.mapSizeId_,
+        settings.terrainTypeId_,
+        settings.scenarioId_,
+        settings.resources_,
+        settings.fogOfWar_,
+        settings.startingResources_,
+        settings.startingPosition_,
+        settings.victoryCondition_,
+        settings.numPlayers_,
+        settings.playerRace_,
+        settings.techLevel_,
+        settings.randomStartsSeed_,
+        settings.broadcastAlliances_,
+        settings.disableFirstPerson_,
+        settings.superWeapons_,
+    };
 
     doSend(pLogMessage);
 }

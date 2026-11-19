@@ -64,7 +64,6 @@ public:
 
     void CLASS_INVARIANT;
 
-#pragma pack(push, 1)
     struct PlayerInfo
     {
         PlayerInfo();
@@ -84,7 +83,7 @@ public:
 
         void reset();
 
-        char playerName_[MAX_PLAYERNAME_LEN + 1];
+        char playerName_[MAX_PLAYERNAME_LEN + 1]{};
         MachPhys::Race race_;
         Status status_;
         bool ready_;
@@ -94,9 +93,6 @@ public:
 
     struct GameSettings
     {
-        GameSettings();
-        ~GameSettings();
-
         uint mapSizeId_;
         uint terrainTypeId_;
         uint scenarioId_;
@@ -113,7 +109,6 @@ public:
         bool disableFirstPerson_;
         bool superWeapons_{};
     };
-#pragma pack(pop)
 
     // Name of player using this computer in multiplayer game
     const std::string& playerName() const;
