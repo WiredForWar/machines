@@ -23,11 +23,21 @@ class MachGuiDbScenario;
 class GuiContainer;
 class MachGuiDropDownListBoxCreator;
 
+namespace MachGui
+{
+class PopupHost;
+class LobbySetup;
+}
+
 class MachGuiCtxSettings : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxSettings(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::PopupHost& popups,
+        MachGui::LobbySetup& lobby);
     ~MachGuiCtxSettings() override;
 
     void CLASS_INVARIANT;
@@ -57,6 +67,8 @@ private:
     MachGuiSingleSelectionListBox* pTerrainTypeList_;
     MachGuiSingleSelectionListBox* pScenarioList_;
     MachGuiDbScenario* pSelectedScenario_;
+    MachGui::PopupHost& popups_;
+    MachGui::LobbySetup& lobby_;
 };
 
 #endif

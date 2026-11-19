@@ -18,11 +18,21 @@
 
 class MachGuiStatistics;
 
+namespace MachGui
+{
+class MultiplayerSession;
+class MenuAnimations;
+}
+
 class MachGuiCtxStatistics : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxStatistics(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxStatistics(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::MenuAnimations& media,
+        const MachGui::MultiplayerSession& session);
     ~MachGuiCtxStatistics() override;
 
     void CLASS_INVARIANT;

@@ -30,11 +30,21 @@ enum class VSyncMode;
 
 } // namespace MachGui
 
+namespace MachGui
+{
+class DialogHost;
+class PopupHost;
+}
+
 class MachGuiCtxOptions : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxOptions(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs,
+        MachGui::PopupHost& popups);
     ~MachGuiCtxOptions() override;
 
     void CLASS_INVARIANT;
@@ -123,6 +133,7 @@ private:
     bool exitFromOptions_ = false;
     bool cursorType2d_;
     MachGuiSlideBar* pCameraAccelerationSlider_{};
+    MachGui::DialogHost& dialogs_;
 };
 
 #endif

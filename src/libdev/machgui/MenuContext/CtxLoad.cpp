@@ -7,9 +7,11 @@
 
 #include "machgui/MenuContext/CtxLoad.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/DbSavedGame.hpp"
@@ -25,24 +27,30 @@
 
 #include <stdio.h>
 
-MachGuiCtxLoad::MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sg", pStartupScreens)
+MachGuiCtxLoad::MachGuiCtxLoad(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs,
+    std::function<void(MachGuiDbSavedGame&)> load)
+    : MachGui::GameMenuContext("sg", pMenuRoot, navigation)
+    , dialogs_(dialogs)
+    , load_(std::move(load))
 {
     // Standard buttons...
-    const MachGui::MenuScreen cancelScreen = pStartupScreens->currentContext() == MachGui::CTX_IGLOAD
+    const MachGui::MenuScreen cancelScreen = currentMenu() == MachGui::CTX_IGLOAD
         ? MachGui::CTX_INGAMEOP : MachGui::CTX_SINGLEPLAYER;
     pOkBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(364, 127, 555, 170) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         [this] { loadSelection(); });
     pDeleteBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(364, 230, 555, 274) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_DELETE,
         [this] { confirmDelete(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(364, 328, 555, 371) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         open(cancelScreen));
@@ -53,7 +61,7 @@ MachGuiCtxLoad::MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens)
 
     using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
     pSaveGameList_ = MachGui::Menu::addTitledSelectionList(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(75, 88, 291, 429),
         IDS_MENULB_LOADGAME,
         { .scrollBar = ScrollBar::BESIDE_LIST });
@@ -127,12 +135,11 @@ void MachGuiCtxLoad::loadSelection()
 {
     if (!pSelectedSaveGame_)
     {
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTSAVEDGAME);
+        dialogs_.notice(IDS_MENUMSG_SELECTSAVEDGAME);
         return;
     }
 
-    pStartupScreens_->unloadGame();
-    pStartupScreens_->loadSavedGame(pSelectedSaveGame_);
+    load_(*pSelectedSaveGame_);
     navigate(MachGui::CTX_BACKTOGAME, false);
 }
 
@@ -147,11 +154,11 @@ void MachGuiCtxLoad::confirmDelete()
         {
             GuiStrings strings;
             strings.push_back(MachGuiDatabase::instance().currentPlayer().name());
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENOTPLAYERS, strings);
+            dialogs_.notice(IDS_MENUMSG_SAVEDGAMENOTPLAYERS, strings);
         }
         else
         {
-            pStartupScreens_->dialogs().confirm(
+            dialogs_.confirm(
                 IDS_MENUMSG_DELETESAVEDGAME,
                 {.onOk = [this] {
                     deleteSavedGame();

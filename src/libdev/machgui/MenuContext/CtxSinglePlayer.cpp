@@ -7,40 +7,43 @@
 
 #include "machgui/MenuContext/CtxSinglePlayer.hpp"
 
+#include "gui/Root.hpp"
+
 #include "machgui/gui.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/internal/strings.hpp"
 
-MachGuiCtxSinglePlayer::MachGuiCtxSinglePlayer(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("si", pStartupScreens)
+MachGuiCtxSinglePlayer::MachGuiCtxSinglePlayer(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation)
+    : MachGui::GameMenuContext("si", pMenuRoot, navigation)
 {
-    using enum MachGuiStartupScreens::Context;
+    using enum MachGui::MenuScreen;
 
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(401, 62, 588, 105) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CAMPAIGN,
-        [pStartupScreens] { pStartupScreens->navigateTo(CTX_CAMPAIGN, true); });
+        open(CTX_CAMPAIGN, true));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(401, 169, 588, 211) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_SKIRMISH,
-        [pStartupScreens] { pStartupScreens->navigateTo(CTX_SKIRMISH, true); });
+        open(CTX_SKIRMISH, true));
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(401, 272, 588, 314) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_LOADGAME,
-        [pStartupScreens] { pStartupScreens->navigateTo(CTX_LOAD, true); });
+        open(CTX_LOAD, true));
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(401, 370, 588, 412) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        [pStartupScreens] { pStartupScreens->navigateTo(CTX_MAINMENU, true); });
+        open(CTX_MAINMENU, true));
     new MachGuiMenuText(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(82, 292, 262, 399) * MachGui::menuScaleFactor(),
         IDS_MENU_SINGLEPLAYER,
         MachGui::Menu::font(),

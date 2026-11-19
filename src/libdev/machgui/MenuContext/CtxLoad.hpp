@@ -18,11 +18,20 @@ class MachGuiDbSavedGame;
 class MachGuiSingleSelectionListBox;
 class MachGuiMenuButton;
 
+namespace MachGui
+{
+class DialogHost;
+}
+
 class MachGuiCtxLoad : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxLoad(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxLoad(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs,
+        std::function<void(MachGuiDbSavedGame&)> load);
     ~MachGuiCtxLoad() override;
 
     void CLASS_INVARIANT;
@@ -50,6 +59,8 @@ private:
     MachGuiDbSavedGame* pSelectedSaveGame_;
     MachGuiMenuButton* pDeleteBtn_;
     MachGuiMenuButton* pOkBtn_;
+    MachGui::DialogHost& dialogs_;
+    std::function<void(MachGuiDbSavedGame&)> load_;
 };
 
 #endif

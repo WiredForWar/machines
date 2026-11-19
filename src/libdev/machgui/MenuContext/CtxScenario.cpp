@@ -7,9 +7,11 @@
 
 #include "machgui/MenuContext/CtxScenario.hpp"
 
+#include "machgui/ui/MenuAnimations.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
 #include "machgui/db/DbPlayer.hpp"
@@ -75,8 +77,14 @@ std::string markedName(const std::string& name, bool completed)
 
 } // namespace
 
-MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sl", pStartupScreens)
+MachGuiCtxScenario::MachGuiCtxScenario(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::MenuAnimations& media,
+    std::function<void(MachGuiDbScenario&)> selectScenario)
+    : MachGui::GameMenuContext("sl", pMenuRoot, navigation)
+    , media_(media)
+    , selectScenario_(std::move(selectScenario))
 {
 #ifdef DEMO
     constexpr MachGui::MenuScreen cancelScreen = MachGui::CTX_MAINMENU;
@@ -85,12 +93,12 @@ MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
 #endif
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(362, 305, 532, 343) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         open(MachGui::CTX_BRIEFING));
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(362, 400, 532, 438) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         open(cancelScreen));
@@ -100,12 +108,12 @@ MachGuiCtxScenario::MachGuiCtxScenario(MachGuiStartupScreens* pStartupScreens)
     setKeyActions(open(MachGui::CTX_BRIEFING), open(cancelScreen));
 
     using MachGui::Menu::addTitledSelectionList;
-    pSystemList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 27, 251, 120), IDS_MENULB_SYSTEM);
-    pPlanetList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 140, 251, 254), IDS_MENULB_PLANET);
-    pScenarioList_ = addTitledSelectionList(pStartupScreens, Gui::Box(38, 274, 251, 453), IDS_MENULB_SCENARIO);
+    pSystemList_ = addTitledSelectionList(pMenuRoot, Gui::Box(38, 27, 251, 120), IDS_MENULB_SYSTEM);
+    pPlanetList_ = addTitledSelectionList(pMenuRoot, Gui::Box(38, 140, 251, 254), IDS_MENULB_PLANET);
+    pScenarioList_ = addTitledSelectionList(pMenuRoot, Gui::Box(38, 274, 251, 453), IDS_MENULB_SCENARIO);
 
     pTextInfo_ = MachGuiScrollableText::createWithScrollBar(
-        pStartupScreens, Gui::Box(338, 155, 556, 260), { .gap = 1, .bottomInset = 1 });
+        pMenuRoot, Gui::Box(338, 155, 556, 260), { .gap = 1, .bottomInset = 1 });
 
 #ifdef DEMO
     if (!MachGuiDatabase::instance().nPlayers())
@@ -236,7 +244,7 @@ void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
     pPlanetList_->deleteAllItems();
 
     // Redraw backdrop to list
-    auto* shared = pStartupScreens_->getSharedBitmaps();
+    auto* shared = pMenuRoot_->getSharedBitmaps();
     auto backdrop = shared->getNamedBitmap("backdrop");
     shared->blitNamedBitmapFromArea(
         backdrop,
@@ -305,7 +313,7 @@ void MachGuiCtxScenario::updateScenarioList(MachGuiDbPlanet& planet)
     pScenarioList_->deleteAllItems();
 
     // Redraw backdrop to list
-    auto* shared = pStartupScreens_->getSharedBitmaps();
+    auto* shared = pMenuRoot_->getSharedBitmaps();
     auto backdrop = shared->getNamedBitmap("backdrop");
     shared->blitNamedBitmapFromArea(
         backdrop,
@@ -372,7 +380,7 @@ void MachGuiCtxScenario::updateSelectedScenario(MachGuiDbScenario& scenario)
 {
     PRE(MachGuiDatabase::instance().hasCurrentPlayer());
 
-    pStartupScreens_->selectCampaignScenario(scenario);
+    selectScenario_(scenario);
 
     MachGuiDatabase::instance().currentPlayer().lastSelectedScenario(&scenario);
 }
@@ -384,7 +392,7 @@ void MachGuiCtxScenario::updateDisplayedInfo(const std::string& text, SysPathNam
         delete pImage_;
         pImage_ = nullptr;
     }
-    pStartupScreens_->clearAllSmackerAnimations();
+    media_.clear();
     WAYNE_STREAM("MachGuiCtxScenario::updateSelectedScenario animation filename: " << animation << std::endl);
 
     if (! animation.existsAsFile())
@@ -404,18 +412,18 @@ void MachGuiCtxScenario::updateDisplayedInfo(const std::string& text, SysPathNam
                 animationCoord.x() + topLeft.second,
                 animationCoord.y() + topLeft.first);
             pSmackerAnimation->setScaleFactor(MachGui::menuScaleFactor());
-            pStartupScreens_->addSmackerAnimation(pSmackerAnimation);
+            media_.add(pSmackerAnimation);
         }
         else if (animation.extension() == "bmp")
         {
             // File is a bitmap
             pImage_ = new GuiImage(
-                pStartupScreens_,
+                pMenuRoot_,
                 animationCoord,
                 MachGui::getScaledImage(animation.pathname(), MachGui::menuScaleFactor()));
         }
     }
-    pStartupScreens_->playSmackerAnimations();
+    media_.play();
     pTextInfo_->setText(text);
 }
 

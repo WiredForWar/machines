@@ -149,7 +149,9 @@ set(MACHGUI_SOURCES
     MenuContext/CtxStatistics.hpp
     MenuContext/Factory.cpp
     MenuContext/Factory.hpp
+    MenuContext/GameActions.hpp
     MenuContext/GameRuleChoices.hpp
+    MenuContext/Navigation.hpp
     MenuTransitions.cpp
     MenuTransitions.hpp
     MessageBox.cpp
@@ -218,8 +220,6 @@ set(MACHGUI_SOURCES
     SoundManager.cpp
     SquadronBank.cpp
     SquadronBank.hpp
-    StartupScreenContext.cpp
-    StartupScreenContext.hpp
     StartupScreens.cpp
     StartupScreens.hpp
     Statistics.cpp
@@ -347,6 +347,8 @@ set(MACHGUI_SOURCES
     ui/CheckBox.hpp
     ui/DialogHost.cpp
     ui/DialogHost.hpp
+    ui/MenuAnimations.cpp
+    ui/MenuAnimations.hpp
     ui/MenuButton.cpp
     ui/MenuButton.hpp
     ui/MenuStyle.cpp

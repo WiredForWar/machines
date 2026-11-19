@@ -7,13 +7,15 @@
 
 #include "machgui/MenuContext/CtxSave.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/EditBoxListBoxItem.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machgui/LoadSaveGameExtras.hpp"
 #include "machgui/SaveGames.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/DbSavedGame.hpp"
@@ -37,22 +39,30 @@
 
 #include <stdio.h>
 
-MachGuiCtxSave::MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sh", pStartupScreens)
+MachGuiCtxSave::MachGuiCtxSave(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs,
+    MachInGameScreen& gameView,
+    MachGui::GameType gameType)
+    : MachGui::GameMenuContext("sh", pMenuRoot, navigation)
+    , dialogs_(dialogs)
+    , gameView_(gameView)
+    , gameType_(gameType)
 {
     // Standard buttons...
     pOkBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(387, 111, 578, 154) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         [this] { saveAndReturn(); });
     pDeleteBtn_ = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(387, 215, 578, 258) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_DELETE,
         [this] { confirmDelete(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(387, 312, 578, 356) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         open(MachGui::CTX_INGAMEOP));
@@ -63,7 +73,7 @@ MachGuiCtxSave::MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens)
 
     using ScrollBar = MachGui::Menu::TitledSelectionListOptions::ScrollBar;
     pSaveGameList_ = MachGui::Menu::addTitledSelectionList(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(98, 72, 312, 412),
         IDS_MENULB_SAVEGAME,
         { .scrollBar = ScrollBar::BESIDE_LIST,
@@ -168,7 +178,7 @@ bool MachGuiCtxSave::saveSelection()
                 if (! saveSuccess)
                 {
                     // Display error message, game failed to save...
-                    pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEFAIL);
+                    dialogs_.notice(IDS_MENUMSG_SAVEFAIL);
                 }
 
                 return saveSuccess;
@@ -176,13 +186,13 @@ bool MachGuiCtxSave::saveSelection()
             else
             {
                 // Display error message, name is not unique...
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENAMEEXISTS);
+                dialogs_.notice(IDS_MENUMSG_SAVEDGAMENAMEEXISTS);
                 return false;
             }
         }
         else
         {
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
+            dialogs_.notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
             return false;
         }
     }
@@ -190,7 +200,7 @@ bool MachGuiCtxSave::saveSelection()
     {
         if (! pSelectedSaveGame_)
         {
-            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
+            dialogs_.notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
             return false;
         }
         else
@@ -214,7 +224,7 @@ void MachGuiCtxSave::confirmDelete()
 {
     if (pSelectedSaveGame_)
     {
-        pStartupScreens_->dialogs().confirm(
+        dialogs_.confirm(
             IDS_MENUMSG_DELETESAVEDGAME,
             {.onOk = [this] {
                 deleteSavedGame();
@@ -269,7 +279,7 @@ bool MachGuiCtxSave::saveGame(const std::string& saveDisplayName)
     const SysPathName savePathName = MachGui::nextSaveGamePath();
 
     // Save game...
-    MachGuiLoadSaveGameExtras lsgExtras(&pStartupScreens_->inGameScreen());
+    MachGuiLoadSaveGameExtras lsgExtras(&gameView_);
 
     spdlog::info("Saving the game state to file {}", savePathName.c_str());
     bool saveSuccess = MachLogRaces::instance().saveGame(savePathName, &lsgExtras);
@@ -285,7 +295,7 @@ bool MachGuiCtxSave::saveGame(const std::string& saveDisplayName)
             pNewSaveGame->player(&MachGuiDatabase::instance().currentPlayer());
         }
 
-        if (pStartupScreens_->gameType() == MachGuiStartupScreens::CAMPAIGNGAME)
+        if (gameType_ == MachGui::CAMPAIGNGAME)
         {
             pNewSaveGame->isCampaignGame(true);
         }

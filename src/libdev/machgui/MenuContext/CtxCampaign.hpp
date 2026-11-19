@@ -19,11 +19,19 @@ class MachGuiEditBoxListBoxItem;
 class MachGuiDbPlayer;
 class GuiContainer;
 
+namespace MachGui
+{
+class DialogHost;
+}
+
 class MachGuiCtxCampaign : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxCampaign(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs);
     ~MachGuiCtxCampaign() override;
 
     void CLASS_INVARIANT;
@@ -54,6 +62,7 @@ private:
     MachGuiEditBoxListBoxItem* pNewPlayerName_;
     MachGuiDbPlayer* pSelectedPlayer_;
     GuiContainer* pStatusPanel_{};
+    MachGui::DialogHost& dialogs_;
 };
 
 #endif

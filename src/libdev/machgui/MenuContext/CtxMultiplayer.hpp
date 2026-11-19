@@ -16,11 +16,21 @@
 
 class MachGuiSingleLineEditBox;
 
+namespace MachGui
+{
+class DialogHost;
+class LobbySetup;
+}
+
 class MachGuiCtxMultiplayer : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxMultiplayer(MachGuiStartupScreens*);
+    MachGuiCtxMultiplayer(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs,
+        MachGui::LobbySetup& lobby);
     ~MachGuiCtxMultiplayer() override;
 
     void update() override;
@@ -38,6 +48,8 @@ private:
     MachGuiCtxMultiplayer& operator=(const MachGuiCtxMultiplayer&) = delete;
 
     MachGuiSingleLineEditBox* pSingleLineEditBox_;
+    MachGui::DialogHost& dialogs_;
+    MachGui::LobbySetup& lobby_;
 };
 
 #endif

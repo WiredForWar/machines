@@ -7,13 +7,15 @@
 
 #include "machgui/MenuContext/CtxMultiplayer.hpp"
 
+#include "machgui/ui/DialogHost.hpp"
+#include "gui/Root.hpp"
+
 #include "machgui/SingleLineEditBox.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/Network/ConnectionType.hpp"
 #include "machgui/Network/LobbyConnection.hpp"
 #include "machgui/Network/LobbySetup.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "machgui/ui/MenuButton.hpp"
@@ -29,16 +31,22 @@
 #include "render/Font.hpp"
 
 //////////////////////////////////////////////////////////////////////////////////////////////
-MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScreens)
-    : MachGui::GameMenuContext("sb", pStartupScreens)
+MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(
+    GuiRoot* pMenuRoot,
+    MachGui::MenuNavigation& navigation,
+    MachGui::DialogHost& dialogs,
+    MachGui::LobbySetup& lobby)
+    : MachGui::GameMenuContext("sb", pMenuRoot, navigation)
+    , dialogs_(dialogs)
+    , lobby_(lobby)
 {
     new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(56, 407, 246, 449) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
         [this] { connect(); });
     MachGuiMenuButton* pExitBtn = new MachGuiMenuButton(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(311, 407, 502, 449) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
         [this] { cancel(); });
@@ -46,7 +54,7 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
     setKeyActions([this] { connect(); }, [this] { cancel(); });
     const Ren::Font& font = MachGui::Menu::font();
     pSingleLineEditBox_ = new MachGuiSingleLineEditBox(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(
             Gui::Coord(106, 34) * MachGui::menuScaleFactor(),
             Gui::Size(338 * MachGui::menuScaleFactor(), font.height())),
@@ -54,7 +62,7 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
         MachGui::Menu::menuLightTextOptions());
     pSingleLineEditBox_->maxChars(MAX_PLAYERNAME_LEN);
 
-    if (pStartupScreens_->lobbySetup()->playerName() == "")
+    if (lobby_.playerName() == "")
     {
         GuiResourceString enterName(IDS_MENU_ENTERNAME);
         pSingleLineEditBox_->setText(enterName.asString());
@@ -62,13 +70,13 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
     }
     else
     {
-        pSingleLineEditBox_->setText(pStartupScreens_->lobbySetup()->playerName());
+        pSingleLineEditBox_->setText(lobby_.playerName());
     }
 
     GuiManager::instance().charFocus(pSingleLineEditBox_);
 
     auto* pListBox = MachGui::Menu::addTitledSelectionList(
-        pStartupScreens,
+        pMenuRoot,
         Gui::Box(62, 123, 475, 287),
         IDS_MENULB_CONNECTIONTYPE,
         { .headingGap = 1 });
@@ -78,7 +86,7 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
     {
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
             pListBox, pListBox->width(), toDisplayString(type));
-        pItem->setSelectedCallback([pStartupScreens, type] {
+        pItem->setSelectedCallback([type] {
             MachGui::setLobbyConnectionType(type);
         });
         if (type == MachGui::lobbyConnectionType())
@@ -97,7 +105,7 @@ MachGuiCtxMultiplayer::~MachGuiCtxMultiplayer()
 {
     TEST_INVARIANT;
 
-    GuiManager::instance().charFocus(pStartupScreens_);
+    GuiManager::instance().charFocus(pMenuRoot_);
 }
 
 // virtual
@@ -115,7 +123,7 @@ void MachGuiCtxMultiplayer::connect()
     if (playerName.empty()|| // No name entered
         pSingleLineEditBox_->clearTextOnNextChar())
     {
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERNAME);
+        dialogs_.notice(IDS_MENUMSG_ENTERNAME);
 
         return;
     } // stricmp
@@ -126,13 +134,13 @@ void MachGuiCtxMultiplayer::connect()
         || strcasecmp(pSingleLineEditBox_->text().c_str(), MachGui::computerText().c_str()) == 0
         || strcasecmp(pSingleLineEditBox_->text().c_str(), MachGui::unavailableText().c_str()) == 0)
     {
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_INVALIDNAME);
+        dialogs_.notice(IDS_MENUMSG_INVALIDNAME);
 
         return;
     }
     else if (!MachGui::lobbyConnectionType().has_value()) // No connection type specified
     {
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_CONNECTIONTYPE);
+        dialogs_.notice(IDS_MENUMSG_CONNECTIONTYPE);
 
         return;
     }
@@ -158,12 +166,12 @@ void MachGuiCtxMultiplayer::connect()
                 errorId = IDS_MENUMSG_NETUNDEFINEDERROR;
                 break;
         }
-        pStartupScreens_->dialogs().notice(errorId);
+        dialogs_.notice(errorId);
 
         return;
     }
 
-    pStartupScreens_->lobbySetup()->playerName(playerName);
+    lobby_.playerName(playerName);
     navigate(MachGui::CTX_JOIN);
 }
 
@@ -171,7 +179,7 @@ void MachGuiCtxMultiplayer::cancel()
 {
     const std::string playerName = enteredPlayerName();
     if (!playerName.empty() && !pSingleLineEditBox_->clearTextOnNextChar())
-        pStartupScreens_->lobbySetup()->playerName(playerName);
+        lobby_.playerName(playerName);
     navigate(MachGui::CTX_MAINMENU);
 }
 

@@ -14,16 +14,16 @@
 
 #include "machgui/GameSetup.hpp"
 #include "machgui/GameType.hpp"
-#include "machgui/MenuContext/MenuScreen.hpp"
+#include "machgui/MenuContext/Navigation.hpp"
 #include "machgui/MusicTrack.hpp"
 #include "machgui/ui/DialogHost.hpp"
+#include "machgui/ui/MenuAnimations.hpp"
 #include "machgui/ui/PopupHost.hpp"
 
 #include "base/base.hpp"
 #include "device/Keyboard.hpp"
 #include "gui/Root.hpp"
 #include "gui/ResourceString.hpp"
-#include "ctl/PtrVector.hpp"
 #include "machphys/machphys.hpp"
 #include "utility/CallbackHandle.hpp"
 
@@ -67,7 +67,7 @@ class IConsole;
 
 } // namespace System
 
-class MachGuiStartupScreens : public GuiRoot
+class MachGuiStartupScreens : public GuiRoot, public MachGui::MenuNavigation
 // Canonical form revoked
 {
 public:
@@ -115,12 +115,12 @@ public:
     void switchContext(Context);
 
     // Open a menu using its transition animation when enabled.
-    void navigateTo(Context destination, bool animate);
+    void navigateTo(Context destination, bool animate) override;
 
     static void releaseCachedMemory();
 
     // Get the context that we are currently in.
-    Context currentContext() const;
+    Context currentContext() const override;
 
     // Go to the main menu without showing the intro screens, and stay there
     // rather than returning to them once the menu has been left alone.
@@ -170,15 +170,7 @@ public:
     void loadSavedGame(MachGuiDbSavedGame*);
     // PRE( gameType_ == NOGAME );
 
-    // Add smacker animation to list of smacker animations
-    void addSmackerAnimation(AniSmacker* animation);
-    // PRE( anim != NULL )
-
-    // clears list of smacker files
-    void clearAllSmackerAnimations();
-
-    // plays any non full screen smacker animations associated with screen
-    void playSmackerAnimations();
+    MachGui::MenuAnimations& menuAnimations();
 
     // these will be called if there is a MachGuiSystemMessageHandler and the appropriate
     // network system message is isssued.
@@ -326,8 +318,6 @@ private:
 
     static std::string getContextStrName(Context context);
 
-    using SmackerAnims = ctl_pvector<AniSmacker>;
-
     // Data members...
     RenCursor2d* pMenuCursor_;
     W4dSceneManager* pSceneManager_;
@@ -357,7 +347,7 @@ private:
     std::optional<BarePlanetRequest> activeBarePlanet_{};
     MachGuiMessageBroker* pMessageBroker_;
     MachGui::PopupHost popups_;
-    SmackerAnims smackerAnims_; // list of smacker animations to play
+    MachGui::MenuAnimations menuAnimations_;
     bool isGamePaused_{};
     bool pendingScreenShot_{};
     std::string pendingScreenShotName_{};

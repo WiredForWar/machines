@@ -14,11 +14,19 @@
 
 #include "machgui/GameMenuContext.hpp"
 
+namespace MachGui
+{
+class DialogHost;
+}
+
 class MachGuiCtxMainMenu : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxMainMenu(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxMainMenu(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs);
     ~MachGuiCtxMainMenu() override;
 
     void CLASS_INVARIANT;
@@ -36,6 +44,7 @@ private:
 
     // Data members...
     bool quit_{};
+    MachGui::DialogHost& dialogs_;
 };
 
 #endif

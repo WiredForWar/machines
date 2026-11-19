@@ -13,17 +13,29 @@
 #define _MACHGUI_CTXSAVE_HPP
 
 #include "machgui/GameMenuContext.hpp"
+#include "machgui/GameType.hpp"
 
 class MachGuiSingleSelectionListBox;
 class MachGuiEditBoxListBoxItem;
 class MachGuiDbSavedGame;
 class MachGuiMenuButton;
 
+class MachInGameScreen;
+namespace MachGui
+{
+class DialogHost;
+}
+
 class MachGuiCtxSave : public MachGui::GameMenuContext
 // Canonical form revoked
 {
 public:
-    MachGuiCtxSave(MachGuiStartupScreens* pStartupScreens);
+    MachGuiCtxSave(
+        GuiRoot* pMenuRoot,
+        MachGui::MenuNavigation& navigation,
+        MachGui::DialogHost& dialogs,
+        MachInGameScreen& gameView,
+        MachGui::GameType gameType);
     ~MachGuiCtxSave() override;
 
     void CLASS_INVARIANT;
@@ -56,6 +68,9 @@ private:
     MachGuiDbSavedGame* pSelectedSaveGame_{};
     MachGuiMenuButton* pDeleteBtn_;
     MachGuiMenuButton* pOkBtn_;
+    MachGui::DialogHost& dialogs_;
+    MachInGameScreen& gameView_;
+    MachGui::GameType gameType_;
 };
 
 #endif
