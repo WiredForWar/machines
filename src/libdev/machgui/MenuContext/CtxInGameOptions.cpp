@@ -14,9 +14,9 @@
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/StartupScreens.hpp"
-#include "machgui/ExitToInternetMessageBoxResponder.hpp"
 #include "machgui/internal/strings.hpp"
 
+#include "machlog/GameSession.hpp"
 #include "world4d/Sound/SoundManager.hpp"
 
 MachGuiCtxInGameOptions::MachGuiCtxInGameOptions(MachGuiStartupScreens* pStartupScreens)
@@ -168,9 +168,12 @@ bool MachGuiCtxInGameOptions::okayToSwitchContext()
         {
             pStartupScreens_->displayMsgBox(
                 IDS_MENUMSG_QUIT,
-                new MachGuiExitToInternetMessageBoxResponder(
-                    pStartupScreens_,
-                    MachGuiExitToInternetMessageBoxResponder::UNLOAD_GAME),
+                {.onOk = [this] {
+                    pStartupScreens_->unloadGame();
+                    W4dSoundManager::instance().unloadAll();
+                    MachLogGameSession::instance().end();
+                    return true;
+                }},
                 true);
             return false;
         }
