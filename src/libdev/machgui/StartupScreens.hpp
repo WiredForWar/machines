@@ -20,6 +20,7 @@
 #include "machphys/machphys.hpp"
 #include "utility/CallbackHandle.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -246,6 +247,13 @@ public:
     // loop cycle, so that the call which asked for it to go can unwind first.
     void closeAutoDeleteGuiElement();
 
+    struct MessageBoxActions
+    {
+        // An action returns false to leave the message box open.
+        std::function<bool()> onOk{};
+        std::function<bool()> onCancel{};
+    };
+
     // Display a message on the screen. This will have to be dismissed before any other gui elements
     // can be interacted with.
     void displayMsgBox(uint stringResId);
@@ -264,6 +272,10 @@ public:
     // Displays message box that can have a callback( responder ) attached to it but does not
     // have a cancel button
     void displayOKMsgBox(uint stringResId, MachGuiMessageBoxResponder*);
+
+    void displayMsgBox(uint stringResId, MessageBoxActions actions, bool yesNo = false);
+    void displayMsgBox(uint stringResId, MessageBoxActions actions, const GuiStrings&);
+    void displayOKMsgBox(uint stringResId, MessageBoxActions actions);
 
     // Find out if message box is on the screen
     bool msgBoxIsBeingDisplayed() const;
@@ -421,6 +433,9 @@ private:
 
     friend std::ostream& operator<<(std::ostream& o, const MachGuiStartupScreens& t);
 
+    void prepareMessageBox();
+    void handleMessageBoxResponse(bool accepted);
+
     struct ContextSwitchInfo
     {
         Context curContext_;
@@ -514,6 +529,7 @@ private:
     bool endGame_;
     MachGui::ButtonEvent lastButtonEvent_;
     MachGuiMessageBox* pMsgBox_; // Displays a message box with OK or OK/Cancel buttons
+    MessageBoxActions messageBoxActions_{};
     MachGuiMessageBoxResponder* pMsgBoxResponder_; // Is told about OK/Cancel button presses in a message box
     GameType gameType_;
     MachGui::GameMenuContext* pCurrContext_;

@@ -124,6 +124,8 @@ inline constexpr bool cDemoVersion =
 #include "device/Mouse.hpp"
 #include "base/ConcurrentBlockAllocator.hpp"
 
+#include <utility>
+
 using namespace MachGui;
 
 class LoadGameProgressIndicator : public ProgressIndicator
@@ -1095,37 +1097,7 @@ void MachGuiStartupScreens::buttonAction(ButtonEvent be, const std::string& wavF
     // Dismiss message box?
     if (pMsgBox_ && (be == ButtonEvent::OK || be == ButtonEvent::CANCEL))
     {
-        // Restore character focus
-        if (pCharFocus_)
-        {
-            GuiManager::instance().charFocus(pCharFocus_);
-        }
-
-        bool deleteMsgBox = true;
-
-        // Do we need to tell a message box responder about the button press?
-        if (pMsgBoxResponder_)
-        {
-            if (be == ButtonEvent::OK)
-                deleteMsgBox = pMsgBoxResponder_->okPressed();
-            else
-                deleteMsgBox = pMsgBoxResponder_->cancelPressed();
-
-            if (deleteMsgBox)
-            {
-                delete pMsgBoxResponder_;
-                pMsgBoxResponder_ = nullptr;
-            }
-        }
-
-        if (deleteMsgBox)
-        {
-            delete pMsgBox_;
-            pMsgBox_ = nullptr;
-            // Redraw whole screen ( we can't be sure what GuiDisplayables the message box
-            // displayed over ).
-            changed();
-        }
+        handleMessageBoxResponse(be == ButtonEvent::OK);
         return;
     }
 
@@ -1891,39 +1863,7 @@ bool MachGuiStartupScreens::doHandleKeyEvent(const GuiKeyEvent& e)
             processed = true;
 
             if (e.key() == Device::KeyCode::ESCAPE || e.key() == Device::KeyCode::ENTER)
-            {
-                // Restore character focus
-                if (pCharFocus_)
-                {
-                    GuiManager::instance().charFocus(pCharFocus_);
-                }
-
-                bool deleteMsgBox = true;
-
-                // Do we need to tell a message box responder about the key press?
-                if (pMsgBoxResponder_)
-                {
-                    if (e.key() == Device::KeyCode::ENTER)
-                        deleteMsgBox = pMsgBoxResponder_->okPressed();
-                    else
-                        deleteMsgBox = pMsgBoxResponder_->cancelPressed();
-
-                    if (deleteMsgBox)
-                    {
-                        delete pMsgBoxResponder_;
-                        pMsgBoxResponder_ = nullptr;
-                    }
-                }
-
-                if (deleteMsgBox)
-                {
-                    delete pMsgBox_;
-                    pMsgBox_ = nullptr;
-                    // Redraw whole screen ( we can't be sure what GuiDisplayables the message box
-                    // displayed over ).
-                    changed();
-                }
-            }
+                handleMessageBoxResponse(e.key() == Device::KeyCode::ENTER);
         }
 
         size_t loop = 0;
@@ -2624,39 +2564,51 @@ void MachGuiStartupScreens::releaseCachedMemory()
     MachGuiDatabase::instance().clearAllTextData();
 }
 
-void MachGuiStartupScreens::displayMsgBox(uint stringResId)
+void MachGuiStartupScreens::prepareMessageBox()
 {
     PRE(pMsgBox_ == nullptr);
 
-    // Store control with char focus for duration of message box. We don't want
-    // controls to respond to key presses whilst a message box is displayed.
-    pCharFocus_ = nullptr;
-    if (GuiManager::instance().charFocusExists())
-    {
-        pCharFocus_ = &GuiManager::instance().charFocus();
-    }
+    // Save the control that receives typed input while the dialog has focus.
+    pCharFocus_ = GuiManager::instance().charFocusExists() ? &GuiManager::instance().charFocus() : nullptr;
     GuiManager::instance().removeCharFocus();
+}
 
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK);
+void MachGuiStartupScreens::handleMessageBoxResponse(bool accepted)
+{
+    if (pCharFocus_)
+        GuiManager::instance().charFocus(pCharFocus_);
 
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
+    if (pMsgBoxResponder_)
+    {
+        const bool close = accepted ? pMsgBoxResponder_->okPressed() : pMsgBoxResponder_->cancelPressed();
+        if (!close)
+            return;
+
+        delete pMsgBoxResponder_;
+        pMsgBoxResponder_ = nullptr;
+    }
+    else
+    {
+        std::function<bool()>& action = accepted ? messageBoxActions_.onOk : messageBoxActions_.onCancel;
+        if (action && !action())
+            return;
+    }
+
+    messageBoxActions_ = {};
+    delete pMsgBox_;
+    pMsgBox_ = nullptr;
+    changed();
+}
+
+void MachGuiStartupScreens::displayMsgBox(uint stringResId)
+{
+    displayOKMsgBox(stringResId, MessageBoxActions{});
 }
 
 void MachGuiStartupScreens::displayMsgBox(uint stringResId, const GuiStrings& strs)
 {
-    PRE(pMsgBox_ == nullptr);
-
-    // Store control with char focus for duration of message box. We don't want
-    // controls to respond to key presses whilst a message box is displayed.
-    pCharFocus_ = nullptr;
-    if (GuiManager::instance().charFocusExists())
-    {
-        pCharFocus_ = &GuiManager::instance().charFocus();
-    }
-    GuiManager::instance().removeCharFocus();
-
+    prepareMessageBox();
     pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK, strs);
-
     mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
 }
 
@@ -2667,30 +2619,8 @@ void MachGuiStartupScreens::displayMsgBox(uint stringResId, MachGuiMessageBoxRes
 
 void MachGuiStartupScreens::displayMsgBox(uint stringResId, MachGuiMessageBoxResponder* pResponder, bool yesNo)
 {
-    PRE(pMsgBox_ == nullptr);
     PRE(pMsgBoxResponder_ == nullptr);
-
-    // Store control with char focus for duration of message box. We don't want
-    // controls to respond to key presses whilst a message box is displayed.
-    pCharFocus_ = nullptr;
-    if (GuiManager::instance().charFocusExists())
-    {
-        pCharFocus_ = &GuiManager::instance().charFocus();
-    }
-    GuiManager::instance().removeCharFocus();
-
-    if (yesNo)
-    {
-        pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBYESNO);
-    }
-    else
-    {
-        pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOKCANCEL);
-    }
-
-    // This overload of displayMsgBox is the two-button one. Set msgbox to the two-button one
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox2.bmp", Gui::uiScaleFactor());
-
+    displayMsgBox(stringResId, MessageBoxActions{}, yesNo);
     pMsgBoxResponder_ = pResponder;
 }
 
@@ -2699,46 +2629,41 @@ void MachGuiStartupScreens::displayMsgBox(
     MachGuiMessageBoxResponder* pResponder,
     const GuiStrings& strs)
 {
-    PRE(pMsgBox_ == nullptr);
     PRE(pMsgBoxResponder_ == nullptr);
-
-    // Store control with char focus for duration of message box. We don't want
-    // controls to respond to key presses whilst a message box is displayed.
-    pCharFocus_ = nullptr;
-    if (GuiManager::instance().charFocusExists())
-    {
-        pCharFocus_ = &GuiManager::instance().charFocus();
-    }
-    GuiManager::instance().removeCharFocus();
-
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOKCANCEL, strs);
-
-    // This overload of displayMsgBox is the two-button one. Set msgbox to the two-button one
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox2.bmp", Gui::uiScaleFactor());
-
+    displayMsgBox(stringResId, MessageBoxActions{}, strs);
     pMsgBoxResponder_ = pResponder;
 }
 
 void MachGuiStartupScreens::displayOKMsgBox(uint stringResId, MachGuiMessageBoxResponder* pResponder)
 {
-    PRE(pMsgBox_ == nullptr);
     PRE(pMsgBoxResponder_ == nullptr);
-
-    // Store control with char focus for duration of message box. We don't want
-    // controls to respond to key presses whilst a message box is displayed.
-    pCharFocus_ = nullptr;
-    if (GuiManager::instance().charFocusExists())
-    {
-        pCharFocus_ = &GuiManager::instance().charFocus();
-    }
-    GuiManager::instance().removeCharFocus();
-
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK);
-
-    // This overload of displayMsgBox is the single-button one. Set msgbox to the single-button one
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
-
+    displayOKMsgBox(stringResId, MessageBoxActions{});
     pMsgBoxResponder_ = pResponder;
+}
+
+void MachGuiStartupScreens::displayMsgBox(uint stringResId, MessageBoxActions actions, bool yesNo)
+{
+    prepareMessageBox();
+    const MachGuiMessageBox::MBType type = yesNo ? MachGuiMessageBox::MBYESNO : MachGuiMessageBox::MBOKCANCEL;
+    pMsgBox_ = new MachGuiMessageBox(this, stringResId, type);
+    messageBoxActions_ = std::move(actions);
+    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox2.bmp", Gui::uiScaleFactor());
+}
+
+void MachGuiStartupScreens::displayMsgBox(uint stringResId, MessageBoxActions actions, const GuiStrings& strs)
+{
+    prepareMessageBox();
+    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOKCANCEL, strs);
+    messageBoxActions_ = std::move(actions);
+    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox2.bmp", Gui::uiScaleFactor());
+}
+
+void MachGuiStartupScreens::displayOKMsgBox(uint stringResId, MessageBoxActions actions)
+{
+    prepareMessageBox();
+    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK);
+    messageBoxActions_ = std::move(actions);
+    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
 }
 
 MachGuiStartupScreens::GameType MachGuiStartupScreens::gameType() const
