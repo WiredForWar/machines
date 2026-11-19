@@ -77,8 +77,6 @@ std::span<const ButtonRule> buttonRules()
             { CTX_SKIRMISH, ButtonEvent::EXIT, CTX_MAINMENU, false },
             { CTX_SKIRMISH, ButtonEvent::OK, CTX_SKIRMISH_GAME, false },
 
-            { CTX_OPTIONS, ButtonEvent::OK, CTX_MAINMENU, false },
-            { CTX_OPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, false },
 
             { CTX_CAINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SCENARIO, false },
             { CTX_CAINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
@@ -106,8 +104,6 @@ std::span<const ButtonRule> buttonRules()
             { CTX_MPINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
             { CTX_MPINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
 
-            { CTX_IGOPTIONS, ButtonEvent::OK, CTX_INGAMEOP, false },
-            { CTX_IGOPTIONS, ButtonEvent::EXIT, CTX_INGAMEOP, false },
             { CTX_CADEBRIEFING, ButtonEvent::CONTINUE, CTX_SCENARIO, false },
             { CTX_SKDEBRIEFING, ButtonEvent::CONTINUE, CTX_SKIRMISH, false },
             { CTX_MPDEBRIEFING, ButtonEvent::CONTINUE, CTX_JOIN, false },
@@ -167,10 +163,6 @@ std::span<const ButtonRule> buttonRules()
             { CTX_MPINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, true },
             { CTX_MPINGAMEOPTIONS, ButtonEvent::HOTKEYS, CTX_HOTKEYS, true },
 
-            { CTX_OPTIONS, ButtonEvent::OK, CTX_MAINMENU, true },
-            { CTX_OPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, true },
-            { CTX_IGOPTIONS, ButtonEvent::OK, CTX_INGAMEOP, true },
-            { CTX_IGOPTIONS, ButtonEvent::EXIT, CTX_INGAMEOP, true },
             { CTX_HOTKEYS, ButtonEvent::EXIT, CTX_INGAMEOP, true },
             { CTX_LOAD, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
             { CTX_LOAD, ButtonEvent::OK, CTX_BACKTOGAME, false },

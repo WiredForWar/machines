@@ -93,8 +93,7 @@ enum class ButtonEvent
     OBJECTIVES,
     CANCEL,
     STATISTICS,
-    DUMMY_OK,
-    DUMMY_EXIT
+    DUMMY_OK
 };
 
 } // namespace MachGui

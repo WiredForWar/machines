@@ -41,13 +41,15 @@ public:
     void CLASS_INVARIANT;
 
     void update() override;
-    bool okayToSwitchContext() override;
-    void buttonEvent(MachGui::ButtonEvent) override;
 
     static void load3dSoundFiles(bool enabled);
 
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxOptions& t);
+
+    void applyOptions();
+    void cancelOptions();
+    void leaveOptions();
 
     void writeToConfig();
     void readFromConfig();
@@ -81,8 +83,6 @@ private:
     using ChoicesOptimisations = ctl_pvector<MachGuiDropDownListBoxCreator>;
 
     // Data members...
-    MachGuiStartupScreens::Context exitContext_;
-
     MachGuiSlideBar* pMusicVolume_{};
     MachGuiSlideBar* pSoundVolume_{};
     MachGuiCheckBox* pSound3d_{};
