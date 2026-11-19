@@ -40,7 +40,6 @@ class MachGuiStartupData;
 class MachGuiMessageBroker;
 class MachGuiAutoDeleteDisplayable;
 class MachGuiDbSavedGame;
-class MachLogGameCreationData;
 class MexTransform3d;
 class GuiDisplayable;
 class MachGuiDbScenario;
@@ -48,7 +47,9 @@ class MachGuiDbScenario;
 namespace MachGui
 {
 
+class GameLauncher;
 class GameMenuContext;
+class ProgressIndicator;
 
 } // namespace MachGui
 
@@ -397,10 +398,6 @@ protected:
     // it last; drawing twice across a swap is how the two come to agree.
     void clearBothBuffers();
 
-    // Setup victory condition in MachLogGameCreationData. Basically converts from a MachGui enum
-    // to a MachLog enum.
-    void setVictoryCondition(MachLogGameCreationData&);
-
     // When a game is won, returns the next scenario which should be selected
     MachGuiDbScenario* workOutWhichScenarioToDefaultTo();
     // PRE( MachGuiDatabase::instance().hasCurrentPlayer() );
@@ -436,6 +433,9 @@ private:
     };
 
     using RootChangeRequest = std::variant<std::monostate, RootChange, BarePlanetRequest>;
+
+    MachGui::GameLauncher gameLauncher();
+    MachGui::ProgressIndicator prepareGameLaunch(bool showLoadingScreen);
 
     void contextGame(RootChange request);
     void switchGuiRootToBarePlanet(const BarePlanetRequest& request);
