@@ -24,6 +24,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 
 class AfxResourceLib;
 class MachGuiConsoleDropDown;
@@ -355,7 +356,6 @@ protected:
     void switchGuiRootToGame();
     void switchGuiRootToMultiGame();
     void switchGuiRootToSkirmishGame();
-    void switchGuiRootToBarePlanet();
 
     void updateSound(const MexTransform3d& transf);
 
@@ -420,7 +420,25 @@ private:
 
     void contextAnimation();
     // void contextFinish();
-    void contextGame();
+    enum class RootChange
+    {
+        Menus,
+        Campaign,
+        Skirmish,
+        Multiplayer,
+        ResumeGame,
+    };
+
+    struct BarePlanetRequest
+    {
+        std::string name{};
+        MachPhys::Race race{};
+    };
+
+    using RootChangeRequest = std::variant<std::monostate, RootChange, BarePlanetRequest>;
+
+    void contextGame(RootChange request);
+    void switchGuiRootToBarePlanet(const BarePlanetRequest& request);
     void contextVictory();
     void contextDefeat();
     void contextLogo();
@@ -453,17 +471,9 @@ private:
     Context contextBeforeFlic_;
     GuiBitmap* pBackdrop_;
     MachInGameScreen* pInGameScreen_;
-    // A planet asked for with no scenario, waiting for the next loop cycle.
-    struct BarePlanetRequest
-    {
-        std::string name{};
-        MachPhys::Race race{};
-    };
-
-    bool switchGuiRoot_;
+    RootChangeRequest pendingRootChange_{};
     bool finishApp_;
     bool skipIntroScreens_{};
-    std::optional<BarePlanetRequest> barePlanet_{};
     W4dRoot* pW4dRoot_;
     PhysAbsoluteTime contextTimer_;
     std::unique_ptr<AfxResourceLib> pStringResourceLib_; // The lib containing the app's string table
