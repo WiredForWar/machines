@@ -17,7 +17,6 @@
 #include "machgui/PlayerColour.hpp"
 #include "machgui/db/DbPlanet.hpp"
 #include "machgui/db/DbSystem.hpp"
-#include "machgui/ExitToInternetMessageBoxResponder.hpp"
 #include "machgui/internal/strings.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
@@ -633,9 +632,11 @@ bool MachGuiCtxImReady::okayToSwitchContext()
             {
                 pStartupScreens_->displayMsgBox(
                     IDS_MENUMSG_QUIT,
-                    new MachGuiExitToInternetMessageBoxResponder(
-                        pStartupScreens_,
-                        MachGuiExitToInternetMessageBoxResponder::DO_NOT_UNLOAD_GAME),
+                    {.onOk = [this] {
+                        sendCancelMessage();
+                        MachLogGameSession::instance().end();
+                        return true;
+                    }},
                     true);
 
                 NETWORK_STREAM("lobbied game so returning false\n");
@@ -643,22 +644,8 @@ bool MachGuiCtxImReady::okayToSwitchContext()
                 return false;
             }
 
-            if (startupData().isHost())
-            {
-                pStartupScreens_->messageBroker().sendHostCancelMessage();
-            }
-            else
-            {
-                pStartupScreens_->messageBroker().sendClientCancelMessage(startupData().playerName());
-            }
-            // Sleep to make sure that message gets sent
-            for (int i = 0; i < 10; ++i)
-            {
-                // Transmit the termination messages!
-                MachLogNetwork::instance().update();
-                SysWindowsAPI::sleep(100);
-                SysWindowsAPI::peekMessage();
-            }
+            sendCancelMessage();
+
             // if the game is lobbied and the host cancelled then we won't be displaying a msgbox
             // but simply doing the work.
             if (NetNetwork::instance().isLobbiedGame())
@@ -684,6 +671,26 @@ bool MachGuiCtxImReady::okayToSwitchContext()
     NETWORK_INDENT(-2);
     NETWORK_STREAM("MachGuiCtxImReady::okayToSwitchContext DONE this " << static_cast<const void*>(this) << "\n");
     return true;
+}
+
+void MachGuiCtxImReady::sendCancelMessage()
+{
+    if (startupData().isHost())
+    {
+        pStartupScreens_->messageBroker().sendHostCancelMessage();
+    }
+    else
+    {
+        pStartupScreens_->messageBroker().sendClientCancelMessage(startupData().playerName());
+    }
+    // Sleep to make sure that message gets sent
+    for (int i = 0; i < 10; ++i)
+    {
+        // Transmit the termination messages!
+        MachLogNetwork::instance().update();
+        SysWindowsAPI::sleep(100);
+        SysWindowsAPI::peekMessage();
+    }
 }
 
 MachGuiStartupData& MachGuiCtxImReady::startupData()

@@ -60,6 +60,8 @@ private:
     MachGuiCtxImReady(const MachGuiCtxImReady&) = delete;
     MachGuiCtxImReady& operator=(const MachGuiCtxImReady&) = delete;
 
+    void sendCancelMessage();
+
     MachGuiChatWindow* pChatWindow_;
     MachGuiSingleLineEditBox* pSingleLineEditBox_;
     GuiSimpleScrollableList* pPlayerList_;
