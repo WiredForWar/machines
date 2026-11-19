@@ -51,31 +51,28 @@ MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
 
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(83, 408, 255, 445) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::OK);
+        [this] { continueToScenario(); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(327, 408, 497, 445) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        [this] { cancel(); });
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(376, 40, 546, 77) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_NEW,
-        MachGui::ButtonEvent::NEW);
+        [this] { createPlayer(); });
     new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(376, 134, 546, 172) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_DELETE,
-        MachGui::ButtonEvent::DELETE);
+        [this] { confirmDelete(); });
 
     pCancelBtn->escapeControl(true);
     pOkBtn->defaultControl(true);
+    setKeyActions([this] { continueToScenario(); }, [this] { cancel(); });
 
     // Display current status heading
     const auto& font = MachGui::Menu::font();
@@ -165,76 +162,78 @@ void MachGuiCtxCampaign::updatePlayersList()
 }
 
 // virtual
-bool MachGuiCtxCampaign::okayToSwitchContext()
+bool MachGuiCtxCampaign::selectPlayer()
 {
-    if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::OK)
+    // Create new player...
+    if (pNewPlayerName_->isSelected())
     {
-        // Create new player...
-        if (pNewPlayerName_->isSelected())
+        if (pNewPlayerName_->inputText() != "")
         {
-            if (pNewPlayerName_->inputText() != "")
-            {
-                // Store the name of the last selected player in the registry
-                SysRegistry::instance().setStringValue("Misc", "Current Player Name", pNewPlayerName_->inputText());
+            // Store the name of the last selected player in the registry
+            SysRegistry::instance().setStringValue("Misc", "Current Player Name", pNewPlayerName_->inputText());
 
-                MachGuiDbPlayer& newPlayer = MachGuiDatabase::instance().addPlayer(pNewPlayerName_->inputText());
-                MachGuiDatabase::instance().currentPlayer(&newPlayer);
-                MachGuiDatabase::instance().writeDatabase();
+            MachGuiDbPlayer& newPlayer = MachGuiDatabase::instance().addPlayer(pNewPlayerName_->inputText());
+            MachGuiDatabase::instance().currentPlayer(&newPlayer);
+            MachGuiDatabase::instance().writeDatabase();
 
-                return true;
-            }
-            else
-            {
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
-                return false;
-            }
-        }
-        else // Select previously created player...
-        {
-            if (! pSelectedPlayer_)
-            {
-                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
-                return false;
-            }
-        }
-    }
-    else if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::EXIT)
-    {
-        MachGuiDatabase::instance().clearCurrentPlayer();
-    }
-
-    return true;
-}
-
-void MachGuiCtxCampaign::buttonEvent(MachGui::ButtonEvent be)
-{
-    if (be == MachGui::ButtonEvent::NEW)
-    {
-        pNewPlayerName_->selectThisItem();
-        pStartupScreens_->dialogs().notice(IDS_MENUMSG_NEWPLAYERNAME);
-    }
-    else if (be == MachGui::ButtonEvent::DELETE)
-    {
-        if (pSelectedPlayer_)
-        {
-            // Confirm deletion. Display players name in delete msg.
-            GuiStrings strings;
-            strings.push_back(pSelectedPlayer_->name());
-            pStartupScreens_->dialogs().confirm(
-                IDS_MENUMSG_DELETEPLAYER,
-                {.onOk = [this] {
-                    deletePlayer();
-                    return true;
-                }},
-                strings);
+            return true;
         }
         else
         {
-            if (pNewPlayerName_->isSelected())
-            {
-                // Reset new player name
-                pNewPlayerName_->setInputText({});
-            }
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
+            return false;
+        }
+    }
+    else // Select previously created player...
+    {
+        if (! pSelectedPlayer_)
+        {
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
+            return false;
+        }
+    }
+    return true;
+}
+
+void MachGuiCtxCampaign::continueToScenario()
+{
+    if (selectPlayer())
+        navigate(MachGui::CTX_SCENARIO);
+}
+
+void MachGuiCtxCampaign::cancel()
+{
+    MachGuiDatabase::instance().clearCurrentPlayer();
+    navigate(MachGui::CTX_SINGLEPLAYER);
+}
+
+void MachGuiCtxCampaign::createPlayer()
+{
+    pNewPlayerName_->selectThisItem();
+    pStartupScreens_->dialogs().notice(IDS_MENUMSG_NEWPLAYERNAME);
+}
+
+void MachGuiCtxCampaign::confirmDelete()
+{
+    if (pSelectedPlayer_)
+    {
+        // Confirm deletion. Display players name in delete msg.
+        GuiStrings strings;
+        strings.push_back(pSelectedPlayer_->name());
+        pStartupScreens_->dialogs().confirm(
+            IDS_MENUMSG_DELETEPLAYER,
+            {.onOk = [this] {
+                deletePlayer();
+                return true;
+            }},
+            strings);
+    }
+    else
+    {
+        if (pNewPlayerName_->isSelected())
+        {
+            // Reset new player name
+            pNewPlayerName_->setInputText({});
         }
     }
 }

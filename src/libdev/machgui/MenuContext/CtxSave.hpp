@@ -30,9 +30,7 @@ public:
 
     void update() override;
 
-    bool okayToSwitchContext() override;
 
-    void buttonEvent(MachGui::ButtonEvent) override;
 
 protected:
     void updateSaveGameList();
@@ -40,6 +38,10 @@ protected:
     bool saveGame(const std::string& saveDisplayName);
 
 private:
+    bool saveSelection();
+    void saveAndReturn();
+    void confirmDelete();
+
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxSave& t);
 
     MachGuiCtxSave(const MachGuiCtxSave&) = delete;

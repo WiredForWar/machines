@@ -70,22 +70,26 @@ MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sn", pStartupScreens)
     , draft_(MachGui::loadSkirmishDefaults())
 {
+#ifdef DEMO
+    constexpr MachGui::MenuScreen cancelScreen = MachGui::CTX_MAINMENU;
+#else
+    constexpr MachGui::MenuScreen cancelScreen = MachGui::CTX_SINGLEPLAYER;
+#endif
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
         pStartupScreens,
-        pStartupScreens,
         Gui::Box(302, 420, 444, 451) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_OK,
-        MachGui::ButtonEvent::DUMMY_OK);
+        [this] { navigate(MachGui::CTX_SKIRMISH_GAME, false); });
     MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-        pStartupScreens,
         pStartupScreens,
         Gui::Box(472, 420, 607, 451) * MachGui::menuScaleFactor(),
         IDS_MENUBTN_CANCEL,
-        MachGui::ButtonEvent::EXIT);
+        open(cancelScreen));
 
     pCancelBtn->escapeControl(true);
     pOkBtn->defaultControl(true);
+    setKeyActions(open(MachGui::CTX_SKIRMISH_GAME, false), open(cancelScreen));
 
     // Scenario description
     pScenarioDesc_ = MachGuiScrollableText::createWithScrollBar(
@@ -270,15 +274,6 @@ void MachGuiCtxSkirmish::updateMaxPlayersList(MachGuiDbScenario& scenario)
 
     const int chosen = chosenNumPlayers();
     pNumPlayersSelector_->setCurrentIndex(chosen >= 2 && chosen <= maxPlayers ? chosen - 2 : maxPlayers - 2);
-}
-
-// virtual
-void MachGuiCtxSkirmish::buttonEvent(MachGui::ButtonEvent buttonEvent)
-{
-    if (buttonEvent == MachGui::ButtonEvent::DUMMY_OK)
-    {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
-    }
 }
 
 // static
