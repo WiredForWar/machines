@@ -8,9 +8,9 @@
 #include "machgui/Network/SerialNetworkMode.hpp"
 
 #include "machgui/gui.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "gui/gui.hpp"
 #include "gui/Font.hpp"
+#include "gui/ResourceString.hpp"
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
@@ -92,8 +92,9 @@ T selectedValue(const MachGuiDropDownListBoxCreator* pDropDown, const Choice<T> 
 
 } // namespace
 
-MachGuiSerialNetworkMode::MachGuiSerialNetworkMode(GuiDisplayable* pParent, MachGuiStartupScreens* pStartupScreens)
-    : MachGuiNetworkProtocolMode(pParent, pStartupScreens)
+MachGuiSerialNetworkMode::MachGuiSerialNetworkMode(GuiDisplayable* pParent, MachGui::DialogHost& dialogs, MachGui::PopupHost& popups)
+    : MachGuiNetworkProtocolMode(pParent, dialogs)
+    , popups_(popups)
 {
     readNetworkDetails();
     TEST_INVARIANT;
@@ -149,14 +150,14 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
     const int textHeight = font.height() + 2 * MachGui::menuScaleFactor();
 
     MachGuiMenuText* pComPortText = new MachGuiMenuText(
-        &startupScreens(),
+        &parent(),
         Gui::Box(Gui::Coord(SNM_MINX, SNM_MINY), font.horizontalAdvance(comPortHeading.asString()), textHeight),
         IDS_MENU_COMPORT,
         MachGui::Menu::smallFontLight());
 
     pComPortSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        startupScreens().popups(),
+        popups_,
         Gui::Coord(SNM_MINX, SNM_MINY + textHeight),
         SNM_WIDTH,
         true,
@@ -166,14 +167,14 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
     GuiResourceString baudHeading(IDS_MENU_BAUD);
 
     MachGuiMenuText* pBaudText = new MachGuiMenuText(
-        &startupScreens(),
+        &parent(),
         Gui::Box(Gui::Coord(SNM_MINX, SNM_MINY2), font.horizontalAdvance(baudHeading.asString()), textHeight),
         IDS_MENU_BAUD,
         MachGui::Menu::smallFontLight());
 
     pBaudRateSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        startupScreens().popups(),
+        popups_,
         Gui::Coord(SNM_MINX, SNM_MINY2 + textHeight),
         SNM_WIDTH,
         true,
@@ -183,14 +184,14 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
     GuiResourceString parityHeading(IDS_MENU_PARITY);
 
     MachGuiMenuText* pParityText = new MachGuiMenuText(
-        &startupScreens(),
+        &parent(),
         Gui::Box(Gui::Coord(SNM_MINX2, SNM_MINY2), font.horizontalAdvance(parityHeading.asString()), textHeight),
         IDS_MENU_PARITY,
         MachGui::Menu::smallFontLight());
 
     pParitySelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        startupScreens().popups(),
+        popups_,
         Gui::Coord(SNM_MINX2, SNM_MINY2 + textHeight),
         SNM_WIDTH,
         true,
@@ -200,14 +201,14 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
     GuiResourceString stopBitsHeading(IDS_MENU_STOPBITS);
 
     MachGuiMenuText* pStopBitsText = new MachGuiMenuText(
-        &startupScreens(),
+        &parent(),
         Gui::Box(Gui::Coord(SNM_MINX, SNM_MINY3), font.horizontalAdvance(stopBitsHeading.asString()), textHeight),
         IDS_MENU_STOPBITS,
         MachGui::Menu::smallFontLight());
 
     pStopBitsSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        startupScreens().popups(),
+        popups_,
         Gui::Coord(SNM_MINX, SNM_MINY3 + textHeight),
         SNM_WIDTH,
         true,
@@ -217,14 +218,14 @@ void MachGuiSerialNetworkMode::readNetworkDetails()
     GuiResourceString flowHeading(IDS_MENU_FLOW);
 
     MachGuiMenuText* pFlowText = new MachGuiMenuText(
-        &startupScreens(),
+        &parent(),
         Gui::Box(Gui::Coord(SNM_MINX2, SNM_MINY3), font.horizontalAdvance(flowHeading.asString()), textHeight),
         IDS_MENU_FLOW,
         MachGui::Menu::smallFontLight());
 
     pFlowSelecter_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        startupScreens().popups(),
+        popups_,
         Gui::Coord(SNM_MINX2, SNM_MINY3 + textHeight),
         SNM_WIDTH,
         true,

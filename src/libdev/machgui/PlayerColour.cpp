@@ -10,8 +10,11 @@
 #include "machgui/DropDownListBox.hpp"
 #include "machgui/DropDownPlacement.hpp"
 #include "machgui/MessageBroker.hpp"
-#include "machgui/Network/LobbySetup.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
+#include "machgui/ui/DialogHost.hpp"
+#include "machgui/ui/PopupHost.hpp"
+
+#include "gui/Root.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/menus_helper.hpp"
 #include "machgui/ui/MenuStyle.hpp"
@@ -39,20 +42,22 @@ bool MachGuiColourList::containsMousePointer()
 }
 
 MachGuiColourSelector::MachGuiColourSelector(
-    MachGuiStartupScreens* pStartupScreens,
+    MachGui::MultiplayerSession& session,
+    MachGuiMessageBroker& broker,
     MachGuiColourList* pParent,
     const Gui::Box& box,
     MachPhys::Race race,
     MachGuiSharedPlayerInfo* pPlayerInfo)
     : GuiDisplayable(pParent, box)
     , highlighted_(false)
-    , pStartupScreens_(pStartupScreens)
+    , session_(session)
+    , broker_(broker)
     , race_(race)
     , pColourList_(pParent)
     , pPlayerInfo_(pPlayerInfo)
 {
     // Check to see if the colour is available ( i.e. hasn't been taken by another player ).
-    if (! pStartupScreens->multiplayerSession().isRaceAvailable(race) && race != pPlayerInfo->race_)
+    if (! session.isRaceAvailable(race) && race != pPlayerInfo->race_)
     {
         race_ = MachPhys::NORACE;
     }
@@ -202,18 +207,18 @@ void MachGuiColourSelector::doHandleMouseClickEvent(const GuiMouseEvent& rel)
 {
     if (rel.leftButton() == Gui::RELEASED)
     {
-        if (pStartupScreens_->multiplayerSession().isHost())
+        if (session_.isHost())
         {
             // Host doesn't need to request a race change, it just does
-            pStartupScreens_->multiplayerSession().receivedRaceChangeRequest(
+            session_.receivedRaceChangeRequest(
                 pPlayerInfo_->name_,
                 pPlayerInfo_->index_,
                 race_);
         }
-        else if (! pStartupScreens_->multiplayerSession().terminalMultiPlayerGameProblem())
+        else if (! session_.terminalMultiPlayerGameProblem())
         {
             // Clients need to ask for a race change, if the host agrees then it will update the race
-            pStartupScreens_->messageBroker().sendRaceChangeRequest(pPlayerInfo_->name_, pPlayerInfo_->index_, race_);
+            broker_.sendRaceChangeRequest(pPlayerInfo_->name_, pPlayerInfo_->index_, race_);
         }
 
         // Next line will cause this to be deleted also.
@@ -222,11 +227,11 @@ void MachGuiColourSelector::doHandleMouseClickEvent(const GuiMouseEvent& rel)
 }
 
 MachGuiColourList::MachGuiColourList(
-    MachGuiStartupScreens* pStartupScreens,
+    MachGui::LobbyPlayerControls controls,
     MachGuiPlayerColour* pParent,
     const Gui::Box& box,
     MachGuiSharedPlayerInfo* pPlayerInfo)
-    : MachGuiAutoDeleteDisplayable(pStartupScreens->popups())
+    : MachGuiAutoDeleteDisplayable(controls.popups)
     , GuiDisplayable(pParent, box)
 {
     constexpr MachPhys::Race colorOptions[]
@@ -236,7 +241,8 @@ MachGuiColourList::MachGuiColourList(
     for (const auto raceOption : colorOptions)
     {
         new MachGuiColourSelector(
-            pStartupScreens,
+            controls.session,
+            controls.broker,
             this,
             Gui::Box(Gui::Coord(xPos, 0) * MachGui::menuScaleFactor(), Gui::Size(13, 13) * MachGui::menuScaleFactor()),
             raceOption,
@@ -250,7 +256,7 @@ MachGuiColourList::~MachGuiColourList()
 }
 
 MachGuiPlayerListItem::MachGuiPlayerListItem(
-    MachGuiStartupScreens* pStartupScreens,
+    MachGui::LobbyPlayerControls controls,
     GuiSimpleScrollableList* pParentList,
     size_t width,
     const std::string& playerName,
@@ -266,7 +272,7 @@ MachGuiPlayerListItem::MachGuiPlayerListItem(
     , highlighted_(false)
     , colourHighlighted_(false)
     , pDropDownList_(nullptr)
-    , pStartupScreens_(pStartupScreens)
+    , controls_(controls)
 {
     PRE(playerIndex <= 3);
 
@@ -281,7 +287,7 @@ MachGuiPlayerListItem::MachGuiPlayerListItem(
     playerInfo_.ping_ = ping;
     playerInfo_.hasMachinesCD_ = playerHasMachinesCD;
 
-    pPlayerColour_ = new MachGuiPlayerColour(pStartupScreens, this, &playerInfo_);
+    pPlayerColour_ = new MachGuiPlayerColour(controls, this, &playerInfo_);
 }
 
 MachGuiPlayerListItem::~MachGuiPlayerListItem()
@@ -488,8 +494,8 @@ void MachGuiPlayerListItem::doHandleMouseExitEvent(const GuiMouseEvent& /*rel*/)
 
 bool MachGuiPlayerListItem::canInteract() const
 {
-    if (pStartupScreens_->multiplayerSession().isHost()
-        || (pStartupScreens_->lobbySetup()->playerName() == playerInfo_.name_ && ! playerInfo_.ready_))
+    if (controls_.session.isHost()
+        || (controls_.session.playerName() == playerInfo_.name_ && ! playerInfo_.ready_))
     {
         return true;
     }
@@ -514,7 +520,7 @@ void MachGuiPlayerListItem::updateInfo(
     playerInfo_.ping_ = ping;
     playerInfo_.hasMachinesCD_ = playerHasMachinesCD;
 
-    if (! pStartupScreens_->dialogs().isOpen())
+    if (! controls_.dialogs.isOpen())
     {
         changed();
         if (pDropDownList_)
@@ -556,12 +562,12 @@ std::ostream& operator<<(std::ostream& o, const MachGuiPlayerListItem& t)
 }
 
 MachGuiPlayerColour::MachGuiPlayerColour(
-    MachGuiStartupScreens* pStartupScreens,
+    MachGui::LobbyPlayerControls controls,
     MachGuiPlayerListItem* pParent,
     MachGuiSharedPlayerInfo* pPlayerInfo)
     : GuiDisplayable(pParent, getRelPos(pParent))
     , highlighted_(false)
-    , pStartupScreens_(pStartupScreens)
+    , controls_(controls)
     , pParent_(pParent)
     , pPlayerInfo_(pPlayerInfo)
 {
@@ -669,7 +675,7 @@ void MachGuiPlayerColour::doHandleMouseClickEvent(const GuiMouseEvent& rel)
     if (pParent_->canInteract() && rel.leftButton() == Gui::RELEASED && canInteract())
     {
         // Only allow colour selection for human and computer
-        new MachGuiColourList(pStartupScreens_, this, Gui::Box(0, 0, width(), height()), pPlayerInfo_);
+        new MachGuiColourList(controls_, this, Gui::Box(0, 0, width(), height()), pPlayerInfo_);
     }
 }
 
@@ -731,7 +737,7 @@ void selectPlayerForSlot(MachGui::MultiplayerSession& session, std::size_t slot,
 
 bool MachGuiPlayerListItem::canDisplayDropDownList() const
 {
-    MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
+    MachGui::MultiplayerSession& session = controls_.session;
 
     // Must be host...
     if (! session.isHost())
@@ -784,7 +790,7 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
         }
 
         // Add all available players names into drop down list
-        const std::vector<std::string>& availPlayers = pStartupScreens_->multiplayerSession().availablePlayers();
+        const std::vector<std::string>& availPlayers = controls_.session.availablePlayers();
 
         for (auto iter = availPlayers.begin(); iter != availPlayers.end(); ++iter)
         {
@@ -801,7 +807,7 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
         // are to choose from.
         const MachGui::DropDownPlacement placement = MachGui::dropDownPlacement(
             Gui::Box(dropDownPos, dropDownWidth, itemHeight),
-            Gui::Box(0, 0, pStartupScreens_->width(), pStartupScreens_->height()),
+            Gui::Box(0, 0, pRootParent_->width(), pRootParent_->height()),
             itemHeight,
             itemSpacing,
             strings.size());
@@ -810,10 +816,10 @@ void MachGuiPlayerListItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
             return;
 
         auto* pPopup = new MachGuiDropDownListBox(
-            pStartupScreens_->popups(), placement.box, 1000, itemSpacing, 1, dropDownWidth, strings);
+            controls_.popups, placement.box, 1000, itemSpacing, 1, dropDownWidth, strings);
         pPopup->setLayer(GuiDisplayable::LAYER5);
         pPopup->setSelectedCallback(
-            [&session = pStartupScreens_->multiplayerSession(), slot = playerInfo_.index_](const std::string& text) {
+            [&session = controls_.session, slot = playerInfo_.index_](const std::string& text) {
                 selectPlayerForSlot(session, slot, text);
             });
         pPopup->setClosedCallback([this] { pDropDownList_ = nullptr; });

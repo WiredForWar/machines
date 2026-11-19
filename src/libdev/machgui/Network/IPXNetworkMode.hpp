@@ -16,13 +16,12 @@
 #include "machgui/Network/NetworkProtocolMode.hpp"
 
 class GuiDisplayable;
-class MachGuiStartupScreens;
 
 class MachGuiIPXNetworkMode : public MachGuiNetworkProtocolMode
 // Canonical form revoked
 {
 public:
-    MachGuiIPXNetworkMode(GuiDisplayable*, MachGuiStartupScreens*);
+    MachGuiIPXNetworkMode(GuiDisplayable*, MachGui::DialogHost& dialogs);
     ~MachGuiIPXNetworkMode() override;
 
     void CLASS_INVARIANT;

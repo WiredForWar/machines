@@ -17,13 +17,17 @@
 #include "network/Network.hpp"
 
 class GuiDisplayable;
-class MachGuiStartupScreens;
+namespace MachGui
+{
+class DialogHost;
+class PopupHost;
+}
 
 class MachGuiNetworkProtocolMode
 // Canonical form revoked
 {
 public:
-    MachGuiNetworkProtocolMode(GuiDisplayable*, MachGuiStartupScreens*);
+    MachGuiNetworkProtocolMode(GuiDisplayable* parent, MachGui::DialogHost& dialogs);
     virtual ~MachGuiNetworkProtocolMode();
 
     void CLASS_INVARIANT;
@@ -43,7 +47,7 @@ public:
 
 protected:
     GuiDisplayable& parent();
-    MachGuiStartupScreens& startupScreens();
+    MachGui::DialogHost& dialogs();
 
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiNetworkProtocolMode& t);
@@ -54,7 +58,7 @@ private:
     bool connectionSetHelper(NetNetwork::NetNetworkStatus status);
 
     GuiDisplayable* pParent_;
-    MachGuiStartupScreens* pStartupScreens_;
+    MachGui::DialogHost& dialogs_;
 };
 
 #endif

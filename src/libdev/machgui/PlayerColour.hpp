@@ -18,7 +18,23 @@
 #include "machphys/machphys.hpp"
 #include "machgui/AutoDeleteDisplayable.hpp"
 
-class MachGuiStartupScreens;
+class MachGuiMessageBroker;
+
+namespace MachGui
+{
+
+class DialogHost;
+class MultiplayerSession;
+
+struct LobbyPlayerControls
+{
+    MultiplayerSession& session;
+    MachGuiMessageBroker& broker;
+    PopupHost& popups;
+    const DialogHost& dialogs;
+};
+
+} // namespace MachGui
 class GuiSimpleScrollableList;
 // GuiBmpFont is a using alias for Ren::BmpFont, declared in gui/gui.hpp
 class MachGuiPlayerListItem;
@@ -38,7 +54,7 @@ struct MachGuiSharedPlayerInfo
 class MachGuiPlayerColour : public GuiDisplayable
 {
 public:
-    MachGuiPlayerColour(MachGuiStartupScreens*, MachGuiPlayerListItem* pParent, MachGuiSharedPlayerInfo*);
+    MachGuiPlayerColour(MachGui::LobbyPlayerControls controls, MachGuiPlayerListItem* pParent, MachGuiSharedPlayerInfo*);
     ~MachGuiPlayerColour() override;
 
     static size_t reqWidth();
@@ -70,7 +86,7 @@ private:
     MachGuiPlayerColour& operator=(const MachGuiPlayerColour&) = delete;
 
     bool highlighted_;
-    MachGuiStartupScreens* pStartupScreens_;
+    MachGui::LobbyPlayerControls controls_;
     MachGuiPlayerListItem* pParent_;
     MachGuiSharedPlayerInfo* pPlayerInfo_;
 };
@@ -81,7 +97,7 @@ class MachGuiPlayerListItem : public GuiDisplayable
 public:
     // TODO: Removing MGSS. Many usages here. This "list item" updates the game state in startupData and more!
     MachGuiPlayerListItem(
-        MachGuiStartupScreens* pStartupScreens,
+        MachGui::LobbyPlayerControls controls,
         GuiSimpleScrollableList* pParentList,
         size_t width,
         const std::string& playerName,
@@ -130,7 +146,7 @@ private:
     bool highlighted_;
     bool colourHighlighted_;
     MachGuiDropDownListBox* pDropDownList_;
-    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_;
+    MachGui::LobbyPlayerControls controls_;
     MachGuiPlayerColour* pPlayerColour_;
     MachGuiSharedPlayerInfo playerInfo_;
 
@@ -144,7 +160,7 @@ class MachGuiColourList
 {
 public:
     MachGuiColourList(
-        MachGuiStartupScreens* pStartupScreens,
+        MachGui::LobbyPlayerControls controls,
         MachGuiPlayerColour* pParent,
         const Gui::Box& box,
         MachGuiSharedPlayerInfo*);
@@ -164,7 +180,8 @@ class MachGuiColourSelector : public GuiDisplayable
 {
 public:
     MachGuiColourSelector(
-        MachGuiStartupScreens* pStartupScreens,
+        MachGui::MultiplayerSession& session,
+        MachGuiMessageBroker& broker,
         MachGuiColourList* pParent,
         const Gui::Box& box,
         MachPhys::Race race,
@@ -184,7 +201,8 @@ private:
 
     // Data members
     bool highlighted_;
-    MachGuiStartupScreens* pStartupScreens_;
+    MachGui::MultiplayerSession& session_;
+    MachGuiMessageBroker& broker_;
     MachPhys::Race race_;
     MachGuiColourList* pColourList_;
     MachGuiSharedPlayerInfo* pPlayerInfo_;

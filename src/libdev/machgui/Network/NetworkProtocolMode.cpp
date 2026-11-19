@@ -8,12 +8,12 @@
 #include "machgui/Network/NetworkProtocolMode.hpp"
 #include "machgui/internal/strings.hpp"
 #include "network/Network.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/ui/DialogHost.hpp"
 #include "machlog/GameSession.hpp"
 
-MachGuiNetworkProtocolMode::MachGuiNetworkProtocolMode(GuiDisplayable* pParent, MachGuiStartupScreens* pStartupScreens)
+MachGuiNetworkProtocolMode::MachGuiNetworkProtocolMode(GuiDisplayable* pParent, MachGui::DialogHost& dialogs)
     : pParent_(pParent)
-    , pStartupScreens_(pStartupScreens)
+    , dialogs_(dialogs)
 {
 
     TEST_INVARIANT;
@@ -83,7 +83,7 @@ bool MachGuiNetworkProtocolMode::connectionSetHelper(NetNetwork::NetNetworkStatu
     }
     if (! valid)
     {
-        startupScreens().dialogs().notice(error);
+        dialogs().notice(error);
         // Set network to a valid state
         MachLogGameSession::instance().end();
     }
@@ -98,9 +98,9 @@ GuiDisplayable& MachGuiNetworkProtocolMode::parent()
     return *pParent_;
 }
 
-MachGuiStartupScreens& MachGuiNetworkProtocolMode::startupScreens()
+MachGui::DialogHost& MachGuiNetworkProtocolMode::dialogs()
 {
-    return *pStartupScreens_;
+    return dialogs_;
 }
 
 std::ostream& operator<<(std::ostream& o, const MachGuiNetworkProtocolMode& t)

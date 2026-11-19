@@ -6,14 +6,13 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/Network/InternetNetworkMode.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "gui/gui.hpp"
 #include "gui/Font.hpp"
+#include "gui/ResourceString.hpp"
 #include "gui/Manager.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/SingleLineEditBox.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "network/Network.hpp"
@@ -23,8 +22,8 @@
 #define INM_WIDTH 110
 #define INM_MAX_ADDRESS_NO 30
 
-MachGuiInternetNetworkMode::MachGuiInternetNetworkMode(GuiDisplayable* pParent, MachGuiStartupScreens* pStartupScreens)
-    : MachGuiNetworkProtocolMode(pParent, pStartupScreens)
+MachGuiInternetNetworkMode::MachGuiInternetNetworkMode(GuiDisplayable* pParent, MachGui::DialogHost& dialogs)
+    : MachGuiNetworkProtocolMode(pParent, dialogs)
 {
     GuiResourceString IPAddressHeading(IDS_MENU_IPADDRESS);
     GuiBmpFont font(Gui::getFont(MachGui::Menu::smallFontWhite()));
@@ -40,7 +39,7 @@ MachGuiInternetNetworkMode::MachGuiInternetNetworkMode(GuiDisplayable* pParent, 
         MachGui::Menu::smallFontLight());
 
     pIPAddressEntryBox_ = new MachGuiSingleLineEditBox(
-        &startupScreens(),
+        &parent(),
         Gui::Box(
             pIPAddressText->relativeBoundary().bottomLeft(),
             Gui::Size(INM_WIDTH * MachGui::menuScaleFactor(), textHeight + 4 * MachGui::menuScaleFactor())),

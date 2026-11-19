@@ -6,6 +6,8 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/Network/ModemNetworkMode.hpp"
+
+#include "machgui/ui/DialogHost.hpp"
 #include "gui/gui.hpp"
 #include "gui/Font.hpp"
 #include "gui/Manager.hpp"
@@ -13,13 +15,13 @@
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/SingleLineEditBox.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "network/Network.hpp"
 
-MachGuiModemNetworkMode::MachGuiModemNetworkMode(GuiDisplayable* pParent, MachGuiStartupScreens* pStartupScreens)
-    : MachGuiNetworkProtocolMode(pParent, pStartupScreens)
+MachGuiModemNetworkMode::MachGuiModemNetworkMode(GuiDisplayable* pParent, MachGui::DialogHost& dialogs, MachGui::PopupHost& popups)
+    : MachGuiNetworkProtocolMode(pParent, dialogs)
+    , popups_(popups)
 {
     readNetworkDetails();
 
@@ -55,7 +57,7 @@ bool MachGuiModemNetworkMode::validNetworkDetails(bool isHost)
 
     if ((pTelNoEntryBox_->text() == "") && (! isHost))
     {
-        startupScreens().dialogs().notice(IDS_MENUMSG_ENTERSERVERTELNO);
+        dialogs().notice(IDS_MENUMSG_ENTERSERVERTELNO);
         valid = false;
     }
     return valid;
@@ -98,7 +100,7 @@ void MachGuiModemNetworkMode::readNetworkDetails()
 
     pModemSelector_ = new MachGuiDropDownListBoxCreator(
         &parent(),
-        startupScreens().popups(),
+        popups_,
         Gui::Coord(MNM_MINX, MNM_MINY + textHeight),
         MNM_WIDTH,
         true,
@@ -114,7 +116,7 @@ void MachGuiModemNetworkMode::readNetworkDetails()
         MachGui::Menu::smallFontLight());
 
     pTelNoEntryBox_ = new MachGuiSingleLineEditBox(
-        &startupScreens(),
+        &parent(),
         Gui::Box(Gui::Coord(MNM_MINX, MNM_MINY2 + textHeight), MNM_WIDTH, textHeight + 4),
         font);
     pTelNoEntryBox_->ignoreSpaceAtBeginning(true);
