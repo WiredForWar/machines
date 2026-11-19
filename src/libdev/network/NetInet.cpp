@@ -269,9 +269,11 @@ void NetINetwork::resetHost()
     {
         enet_peer_disconnect(peer, 0);
     }
+    enet_host_flush(pHost_);
     peers_.clear();
     enet_host_destroy(pHost_);
     pHost_ = nullptr;
+    joinPeer_ = nullptr;
 
     isLogicalHost_ = false;
 }
@@ -540,6 +542,7 @@ void NetINetwork::updateJoin()
                     versionNumberToString(remoteVersion_));
             }
             enet_packet_destroy(event.packet);
+            peers_.push_back(event.peer);
             joinState_ = JoinState::Done;
             spdlog::info("NetINetwork: Async join completed successfully");
             return;
