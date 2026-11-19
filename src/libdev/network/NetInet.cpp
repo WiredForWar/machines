@@ -301,7 +301,8 @@ void NetINetwork::pollMessages()
         // in.
 
         ENetEvent event;
-        while (enet_host_service(pHost_, &event, 0) > 0)
+        // A disconnect handler can reset the session and destroy the host.
+        while (pHost_ && enet_host_service(pHost_, &event, 0) > 0)
         {
             // eventStatus = enet_host_service(client, &event, 50000);
             //  If we had some event that interested us
