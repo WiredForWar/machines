@@ -105,8 +105,6 @@ public:
         double ping,
         bool hasMachinesCD);
 
-    void dropDownListDisplayed(MachGuiDropDownListBox*);
-
 protected:
     static GuiBmpFont getFont();
     static GuiBmpFont getHighlightFont();
