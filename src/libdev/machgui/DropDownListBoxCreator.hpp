@@ -90,16 +90,6 @@ protected:
 
     void doDisplay() override;
 
-    virtual MachGuiDropDownListBox* createDropDownList(
-        MachGuiStartupScreens* pParent,
-        const Gui::Box& box,
-        size_t horizontalSpacing,
-        size_t verticalSpacing,
-        size_t scrollInc,
-        size_t itemWidth,
-        const ctl_vector<std::string>& itemText,
-        MachGuiDropDownListBoxCreator*);
-
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiDropDownListBoxCreator& t);
 
@@ -122,38 +112,6 @@ private:
     bool whiteFont_;
     bool popupWhiteFont_{};
     bool border_;
-};
-
-class MachGuiDropDownList : public MachGuiDropDownListBox
-{
-public:
-    // TODO: Eliminate entirely MachGuiStartupScreens from these constructors. Auto-delete
-    // is what it is still needed for.
-    MachGuiDropDownList(
-        MachGuiStartupScreens* pParent,
-        const Gui::Box& box,
-        size_t horizontalSpacing,
-        size_t verticalSpacing,
-        size_t scrollInc,
-        size_t itemWidth,
-        const ctl_vector<std::string>& itemText,
-        MachGuiDropDownListBoxCreator*);
-
-    MachGuiDropDownList(
-        MachGuiStartupScreens* pParent,
-        const Gui::Box& box,
-        size_t horizontalSpacing,
-        size_t verticalSpacing,
-        size_t scrollInc,
-        size_t itemWidth,
-        const ctl_vector<std::string>& itemText,
-        MachGuiDropDownListBoxCreator*,
-        bool whiteFont);
-
-    void itemSelected(const std::string& text) override;
-
-private:
-    MachGuiDropDownListBoxCreator* pCreator_;
 };
 
 #endif

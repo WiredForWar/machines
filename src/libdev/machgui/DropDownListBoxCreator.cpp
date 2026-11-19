@@ -222,7 +222,9 @@ void MachGuiDropDownListBoxCreator::doHandleMouseClickEvent(const GuiMouseEvent&
         }
     }
 
-    createDropDownList(pStartupScreens_, placement.box, 1000, itemSpacing, 1, width(), orderedStrings, this);
+    auto* pPopup = new MachGuiDropDownListBox(
+        pStartupScreens_, placement.box, 1000, itemSpacing, 1, width(), orderedStrings, popupWhiteFont_);
+    pPopup->setSelectedCallback([this](const std::string& text) { activateText(text); });
 }
 
 // virtual
@@ -304,22 +306,6 @@ void MachGuiDropDownListBoxCreator::doDisplay()
     }
 }
 
-MachGuiDropDownListBox* MachGuiDropDownListBoxCreator::createDropDownList(
-    MachGuiStartupScreens* pParent,
-    const Gui::Box& box,
-    size_t horizontalSpacing,
-    size_t verticalSpacing,
-    size_t scrollInc,
-    size_t itemWidth,
-    const ctl_vector<std::string>& itemText,
-    MachGuiDropDownListBoxCreator*)
-{
-    auto* pPopup = new MachGuiDropDownListBox(
-        pParent, box, horizontalSpacing, verticalSpacing, scrollInc, itemWidth, itemText, popupWhiteFont_);
-    pPopup->setSelectedCallback([this](const std::string& text) { activateText(text); });
-    return pPopup;
-}
-
 // static
 GuiBmpFont MachGuiDropDownListBoxCreator::getFont()
 {
@@ -351,51 +337,6 @@ GuiBmpFont MachGuiDropDownListBoxCreator::getDisabledFont()
     GuiBmpFont bmpFont = Gui::getFont(MachGui::Menu::smallFontWhite());
 
     return bmpFont;
-}
-
-MachGuiDropDownList::MachGuiDropDownList(
-    MachGuiStartupScreens* pParent,
-    const Gui::Box& box,
-    size_t horizontalSpacing,
-    size_t verticalSpacing,
-    size_t scrollInc,
-    size_t itemWidth,
-    const ctl_vector<std::string>& itemText,
-    MachGuiDropDownListBoxCreator* pCreator)
-    : MachGuiDropDownListBox(pParent, box, horizontalSpacing, verticalSpacing, scrollInc, itemWidth, itemText)
-    , pCreator_(pCreator)
-{
-}
-
-MachGuiDropDownList::MachGuiDropDownList(
-    MachGuiStartupScreens* pParent,
-    const Gui::Box& box,
-    size_t horizontalSpacing,
-    size_t verticalSpacing,
-    size_t scrollInc,
-    size_t itemWidth,
-    const ctl_vector<std::string>& itemText,
-    MachGuiDropDownListBoxCreator* pCreator,
-    bool whiteFont)
-    : MachGuiDropDownListBox(
-        pParent,
-        box,
-        horizontalSpacing,
-        verticalSpacing,
-        scrollInc,
-        itemWidth,
-        itemText,
-        whiteFont)
-    , pCreator_(pCreator)
-{
-}
-
-// virtual
-void MachGuiDropDownList::itemSelected(const std::string& text)
-{
-    pCreator_->setCurrentText(text);
-
-    MachGuiDropDownListBox::itemSelected(text);
 }
 
 // virtual

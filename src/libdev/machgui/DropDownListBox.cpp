@@ -175,7 +175,7 @@ void MachGuiDropDownListBox::update()
     {
         if (nextItem_ < itemText_.size())
         {
-            createListBoxItem(&startupScreens(), this, itemWidth_, itemText_[nextItem_], whiteFont_);
+            new MachGuiDropDownListBoxItem(&startupScreens(), this, itemWidth_, itemText_[nextItem_], whiteFont_);
 
             childAdded();
             ++nextItem_;
@@ -183,17 +183,6 @@ void MachGuiDropDownListBox::update()
 
         timeStart_ = DevTime::instance().time();
     }
-}
-
-// virtual
-MachGuiDropDownListBoxItem* MachGuiDropDownListBox::createListBoxItem(
-    MachGuiStartupScreens* pStartupScreens,
-    MachGuiDropDownListBox* pListBox,
-    size_t width,
-    const std::string& text,
-    bool whiteFont)
-{
-    return new MachGuiDropDownListBoxItem(pStartupScreens, pListBox, width, text, whiteFont);
 }
 
 void MachGuiDropDownListBox::CLASS_INVARIANT

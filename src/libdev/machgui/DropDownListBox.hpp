@@ -49,19 +49,12 @@ public:
 
 protected:
     void doDisplay() override;
-    virtual void itemSelected(const std::string& text);
-
-    virtual MachGuiDropDownListBoxItem* createListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
-        MachGuiDropDownListBox* pListBox,
-        size_t width,
-        const std::string& text,
-        bool whiteFont);
 
 private:
     friend class MachGuiDropDownListBoxItem;
     friend std::ostream& operator<<(std::ostream& o, const MachGuiDropDownListBox& t);
     void CLASS_INVARIANT;
+    void itemSelected(const std::string& text);
 
     // Data members...
     ctl_vector<std::string> itemText_;
