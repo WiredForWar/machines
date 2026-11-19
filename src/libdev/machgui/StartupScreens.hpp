@@ -476,7 +476,7 @@ private:
     MachGuiMessageBox* pMsgBox_; // Displays a message box with OK or OK/Cancel buttons
     MessageBoxActions messageBoxActions_{};
     GameType gameType_;
-    MachGui::GameMenuContext* pCurrContext_;
+    std::unique_ptr<MachGui::GameMenuContext> pCurrContext_{};
     MachGuiStartupData* pStartupData_;
     MachGuiMessageBroker* pMessageBroker_;
     MachGuiAutoDeleteDisplayable* pMustContainMouse_; // A gui displayable that is present only if the mouse if inside
