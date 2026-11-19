@@ -30,6 +30,8 @@
 #include "system/WindowsAPI.hpp"
 #include "world4d/Scene/SceneManager.hpp"
 
+#include <optional>
+
 namespace MachGui
 {
 
@@ -625,6 +627,40 @@ void GameLauncher::loadSavedGame(MachGuiDbSavedGame& savedGame, ProgressIndicato
     {
         gameType_ = SKIRMISHGAME;
     }
+}
+
+
+void GameLauncher::unloadGame()
+{
+    MachLogRaces::instance().unregisterDispositionChangeNotifiable(&dispositionNotifiable_);
+
+    // Clear any set flags in the database handler
+    MachGuiDatabase::instance().handler().clearSetFlags();
+
+    if (gameType_ != NOGAME)
+    {
+        if (gameType_ == MULTIGAME)
+        {
+            NetNetwork::instance().messageThrottlingActive(false);
+            // Disconnect from network ( keep connectionType!! )
+            const std::optional<ConnectionType> selectedConnectionType = startupData_.connectionType();
+            MachLogGameSession::instance().end();
+            ASSERT(selectedConnectionType.has_value(), "Invalid connection type");
+
+            startupData_.setConnectionType(*selectedConnectionType);
+        }
+
+        inGameScreen_.unloadGame();
+
+        MachLogRaces::instance().unloadGame();
+
+        // Clear the current scenario in the database
+        MachGuiDatabase::instance().currentScenario(nullptr);
+
+        gameType_ = NOGAME;
+    }
+
+    POST(gameType_ == NOGAME);
 }
 
 
