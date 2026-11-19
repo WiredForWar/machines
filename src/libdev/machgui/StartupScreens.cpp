@@ -26,7 +26,7 @@ inline constexpr bool cDemoVersion =
 #include "machgui/StartupData.hpp"
 #include "machgui/AutoDeleteDisplayable.hpp"
 #include "machgui/PlayerColour.hpp"
-#include "machgui/MessageBoxResponder.hpp"
+#include "machgui/MessageBox.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/db/DbScenario.hpp"
@@ -169,7 +169,6 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     pCurrContext_ = nullptr;
     pMustContainMouse_ = nullptr;
     pMsgBox_ = nullptr;
-    pMsgBoxResponder_ = nullptr;
     gameType_ = NOGAME;
     pCharFocus_ = nullptr;
     pDispositionNotifiable_ = new MachGuiDispositionChangeNotifiable(this);
@@ -2578,21 +2577,9 @@ void MachGuiStartupScreens::handleMessageBoxResponse(bool accepted)
     if (pCharFocus_)
         GuiManager::instance().charFocus(pCharFocus_);
 
-    if (pMsgBoxResponder_)
-    {
-        const bool close = accepted ? pMsgBoxResponder_->okPressed() : pMsgBoxResponder_->cancelPressed();
-        if (!close)
-            return;
-
-        delete pMsgBoxResponder_;
-        pMsgBoxResponder_ = nullptr;
-    }
-    else
-    {
-        std::function<bool()>& action = accepted ? messageBoxActions_.onOk : messageBoxActions_.onCancel;
-        if (action && !action())
-            return;
-    }
+    std::function<bool()>& action = accepted ? messageBoxActions_.onOk : messageBoxActions_.onCancel;
+    if (action && !action())
+        return;
 
     messageBoxActions_ = {};
     delete pMsgBox_;
@@ -2610,35 +2597,6 @@ void MachGuiStartupScreens::displayMsgBox(uint stringResId, const GuiStrings& st
     prepareMessageBox();
     pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK, strs);
     mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
-}
-
-void MachGuiStartupScreens::displayMsgBox(uint stringResId, MachGuiMessageBoxResponder* pResponder)
-{
-    displayMsgBox(stringResId, pResponder, false);
-}
-
-void MachGuiStartupScreens::displayMsgBox(uint stringResId, MachGuiMessageBoxResponder* pResponder, bool yesNo)
-{
-    PRE(pMsgBoxResponder_ == nullptr);
-    displayMsgBox(stringResId, MessageBoxActions{}, yesNo);
-    pMsgBoxResponder_ = pResponder;
-}
-
-void MachGuiStartupScreens::displayMsgBox(
-    uint stringResId,
-    MachGuiMessageBoxResponder* pResponder,
-    const GuiStrings& strs)
-{
-    PRE(pMsgBoxResponder_ == nullptr);
-    displayMsgBox(stringResId, MessageBoxActions{}, strs);
-    pMsgBoxResponder_ = pResponder;
-}
-
-void MachGuiStartupScreens::displayOKMsgBox(uint stringResId, MachGuiMessageBoxResponder* pResponder)
-{
-    PRE(pMsgBoxResponder_ == nullptr);
-    displayOKMsgBox(stringResId, MessageBoxActions{});
-    pMsgBoxResponder_ = pResponder;
 }
 
 void MachGuiStartupScreens::displayMsgBox(uint stringResId, MessageBoxActions actions, bool yesNo)
@@ -3278,8 +3236,6 @@ bool MachGuiStartupScreens::handleDestroyPlayerMessage(const std::string& name)
 
 bool MachGuiStartupScreens::handleSessionLostMessage()
 {
-    delete pMsgBoxResponder_;
-    pMsgBoxResponder_ = nullptr;
     displayMsgBox(IDS_MULTI_ERROR_SESSION_LOST_MENUS);
     return true;
 }

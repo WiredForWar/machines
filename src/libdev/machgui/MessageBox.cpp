@@ -5,38 +5,18 @@
 
 //  Definitions of non-inline non-template methods and global functions
 
-#include "machgui/MessageBoxResponder.hpp"
+#include "machgui/MessageBox.hpp"
 
 #include "machgui/StartupScreens.hpp"
+#include "machgui/gui.hpp"
+#include "machgui/internal/strings.hpp"
+#include "machgui/menus_helper.hpp"
 #include "machgui/ui/MenuButton.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/gui.hpp"
-#include "machgui/internal/strings.hpp"
-#include "gui/Manager.hpp"
+
 #include "gui/GuiPainter.hpp"
-#include "machgui/menus_helper.hpp"
-
-MachGuiMessageBoxResponder::MachGuiMessageBoxResponder()
-{
-}
-
-// virtual
-MachGuiMessageBoxResponder::~MachGuiMessageBoxResponder()
-{
-}
-
-// virtual
-bool MachGuiMessageBoxResponder::okPressed()
-{
-    return true;
-}
-
-// virtual
-bool MachGuiMessageBoxResponder::cancelPressed()
-{
-    return true;
-}
+#include "gui/Manager.hpp"
 
 MachGuiMessageBox::MachGuiMessageBox(MachGuiStartupScreens* pStartupScreens, uint stringResId, MBType mbType)
     : GuiDisplayable(pStartupScreens, Gui::Box(0, 0, 640, 480) * MachGui::menuScaleFactor(), GuiDisplayable::LAYER5)

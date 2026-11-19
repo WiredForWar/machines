@@ -63,8 +63,6 @@ set(MACHGUI_SOURCES
     DropDownPlacement.hpp
     EditBoxListBoxItem.cpp
     EditBoxListBoxItem.hpp
-    ExitToInternetMessageBoxResponder.cpp
-    ExitToInternetMessageBoxResponder.hpp
     FactoryBuffer.cpp
     FactoryBuffer.hpp
     FirstPerson.cpp
@@ -144,8 +142,8 @@ set(MACHGUI_SOURCES
     MenuContext/CtxSkirmish.hpp
     MenuContext/CtxStatistics.cpp
     MenuContext/CtxStatistics.hpp
-    MessageBoxResponder.cpp
-    MessageBoxResponder.hpp
+    MessageBox.cpp
+    MessageBox.hpp
     MessageBroker.cpp
     MessageBroker.hpp
     MessageDisplay.cpp

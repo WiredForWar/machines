@@ -38,7 +38,6 @@ class AniSmacker;
 class MachGuiStartupData;
 class MachGuiMessageBroker;
 class MachGuiAutoDeleteDisplayable;
-class MachGuiMessageBoxResponder;
 class MachGuiDbSavedGame;
 class MachLogGameCreationData;
 class MexTransform3d;
@@ -254,28 +253,14 @@ public:
         std::function<bool()> onCancel{};
     };
 
-    // Display a message on the screen. This will have to be dismissed before any other gui elements
-    // can be interacted with.
+    // Display a notice with one OK button.
     void displayMsgBox(uint stringResId);
     void displayMsgBox(uint stringResId, const GuiStrings&);
-    // PRE( pMsgBox_ == NULL )
+    void displayOKMsgBox(uint stringResId, MessageBoxActions actions);
 
-    // Display a message on the screen with OK and Cancel buttons. This will have to be dismissed before
-    // any other gui elements can be interacted with. The message box responder will be told about which
-    // button is pressed. The message box responder must be created on the heap.
-    void displayMsgBox(uint stringResId, MachGuiMessageBoxResponder*);
-    void displayMsgBox(uint stringResId, MachGuiMessageBoxResponder*, const GuiStrings&);
-    void displayMsgBox(uint stringResId, MachGuiMessageBoxResponder*, bool yesNo);
-    // PRE( pMsgBox_ == NULL );
-    // PRE( pMsgBoxResponder_ == NULL );
-
-    // Displays message box that can have a callback( responder ) attached to it but does not
-    // have a cancel button
-    void displayOKMsgBox(uint stringResId, MachGuiMessageBoxResponder*);
-
+    // Display a modal confirmation with OK/Cancel or Yes/No buttons.
     void displayMsgBox(uint stringResId, MessageBoxActions actions, bool yesNo = false);
     void displayMsgBox(uint stringResId, MessageBoxActions actions, const GuiStrings&);
-    void displayOKMsgBox(uint stringResId, MessageBoxActions actions);
 
     // Find out if message box is on the screen
     bool msgBoxIsBeingDisplayed() const;
@@ -530,7 +515,6 @@ private:
     MachGui::ButtonEvent lastButtonEvent_;
     MachGuiMessageBox* pMsgBox_; // Displays a message box with OK or OK/Cancel buttons
     MessageBoxActions messageBoxActions_{};
-    MachGuiMessageBoxResponder* pMsgBoxResponder_; // Is told about OK/Cancel button presses in a message box
     GameType gameType_;
     MachGui::GameMenuContext* pCurrContext_;
     MachGuiStartupData* pStartupData_;
