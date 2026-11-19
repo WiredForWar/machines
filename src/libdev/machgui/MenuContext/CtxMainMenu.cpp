@@ -13,32 +13,9 @@
 #include "machgui/ui/MenuText.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/Animation.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/internal/strings.hpp"
 #include "gui/Font.hpp"
 #include "system/PathName.hpp"
-
-///////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiMainMenuMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiMainMenuMessageBoxResponder(MachGuiCtxMainMenu* pMainMenuCtx)
-        : pMainMenuCtx_(pMainMenuCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pMainMenuCtx_->quit();
-        return true;
-    }
-
-private:
-    MachGuiCtxMainMenu* pMainMenuCtx_;
-};
-
-///////////////////////////////////////////////////////////////////////////////////////////
 
 MachGuiCtxMainMenu::MachGuiCtxMainMenu(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sa", pStartupScreens)
@@ -153,16 +130,17 @@ bool MachGuiCtxMainMenu::okayToSwitchContext()
 {
     if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::DUMMY_OK)
     {
-        pStartupScreens_->displayMsgBox(IDS_MENUMSG_QUIT, new MachGuiMainMenuMessageBoxResponder(this), true);
+        pStartupScreens_->displayMsgBox(
+            IDS_MENUMSG_QUIT,
+            {.onOk = [this] {
+                quit_ = true;
+                return true;
+            }},
+            true);
         return false;
     }
 
     return true;
-}
-
-void MachGuiCtxMainMenu::quit()
-{
-    quit_ = true;
 }
 
 /* End CTXMMENU.CPP *************************************************/

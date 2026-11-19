@@ -27,8 +27,6 @@ public:
 
     bool okayToSwitchContext() override;
 
-    void quit();
-
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxMainMenu& t);
 
