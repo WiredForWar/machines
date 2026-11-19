@@ -40,8 +40,6 @@ public:
     bool okayToSwitchContext() override;
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void autoLoadGame();
-
 protected:
     void updateMaxPlayersList(MachGuiDbScenario&);
 
@@ -69,7 +67,6 @@ private:
     MachGuiDropDownListBoxCreator* pNumPlayersSelector_{};
     MachGuiDropDownListBoxCreator* pTechLevelSelector_;
     MachGuiDropDownListBoxCreator* pColourSelector_;
-    bool autoLoadGame_;
 };
 
 #endif

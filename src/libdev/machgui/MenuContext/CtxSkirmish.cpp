@@ -8,7 +8,6 @@
 #include "machgui/MenuContext/CtxSkirmish.hpp"
 
 #include "machgui/DropDownListBoxCreator.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/StartupData.hpp"
@@ -67,7 +66,6 @@ std::string markedName(const std::string& name, bool completed)
 
 MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sn", pStartupScreens)
-    , autoLoadGame_(false)
 {
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
@@ -124,14 +122,7 @@ std::ostream& operator<<(std::ostream& o, const MachGuiCtxSkirmish& t)
 // virtual
 void MachGuiCtxSkirmish::update()
 {
-    if (autoLoadGame_)
-    {
-        pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
-    }
-    else
-    {
-        animations_.update();
-    }
+    animations_.update();
 }
 
 void MachGuiCtxSkirmish::updateMapSizeList()
@@ -330,28 +321,6 @@ void MachGuiCtxSkirmish::updateMaxPlayersList(MachGuiDbScenario& scenario)
     pNumPlayersSelector_->setCurrentIndex(chosen >= 2 && chosen <= maxPlayers ? chosen - 2 : maxPlayers - 2);
 }
 
-///////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiStartSkirmishMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiStartSkirmishMessageBoxResponder(MachGuiCtxSkirmish* pSkirmishCtx)
-        : pSkirmishCtx_(pSkirmishCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pSkirmishCtx_->autoLoadGame();
-        return true;
-    }
-
-private:
-    MachGuiCtxSkirmish* pSkirmishCtx_;
-};
-
-///////////////////////////////////////////////////////////////////////////////////////////
-
 // virtual
 void MachGuiCtxSkirmish::buttonEvent(MachGui::ButtonEvent buttonEvent)
 {
@@ -359,11 +328,6 @@ void MachGuiCtxSkirmish::buttonEvent(MachGui::ButtonEvent buttonEvent)
     {
         pStartupScreens_->buttonAction(MachGui::ButtonEvent::OK);
     }
-}
-
-void MachGuiCtxSkirmish::autoLoadGame()
-{
-    autoLoadGame_ = true;
 }
 
 // static
