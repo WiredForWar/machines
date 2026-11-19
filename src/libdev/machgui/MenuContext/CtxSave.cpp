@@ -112,7 +112,6 @@ void MachGuiCtxSave::updateSaveGameList()
     const int itemWidth = pSaveGameList_->width();
     GuiResourceString newSaveGameStr(IDS_MENU_NEWSAVEGAME);
     pNewSaveGameName_ = new MachGuiEditBoxListBoxItem(
-        pStartupScreens_,
         pSaveGameList_,
         itemWidth,
         newSaveGameStr.asString());
@@ -128,7 +127,7 @@ void MachGuiCtxSave::updateSaveGameList()
         if (savedGame.hasPlayer())
             label += " (" + savedGame.player().name() + ')';
 
-        auto* pItem = new MachGuiSingleSelectionListBoxItem(pStartupScreens_, pSaveGameList_, itemWidth, label);
+        auto* pItem = new MachGuiSingleSelectionListBoxItem(pSaveGameList_, itemWidth, label);
         pItem->setEnabled(
             !savedGame.hasPlayer() || !MachGuiDatabase::instance().hasCurrentPlayer()
             || &savedGame.player() == &MachGuiDatabase::instance().currentPlayer());

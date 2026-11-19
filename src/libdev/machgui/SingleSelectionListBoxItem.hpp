@@ -12,14 +12,11 @@
 #ifndef _MACHGUI_SSLISTIT_HPP
 #define _MACHGUI_SSLISTIT_HPP
 
-#include "base/base.hpp"
-#include "gui/Root.hpp"
 #include "gui/SingleSelectionListBoxItem.hpp"
+#include "gui/gui.hpp"
 
 #include <functional>
 
-// GuiBmpFont is a using alias for Ren::BmpFont, declared in gui/gui.hpp
-class MachGuiStartupScreens;
 class MachGuiSingleSelectionListBox;
 
 class MachGuiSingleSelectionListBoxItem : public GuiSingleSelectionListBoxItem
@@ -28,12 +25,9 @@ class MachGuiSingleSelectionListBoxItem : public GuiSingleSelectionListBoxItem
 public:
     using SelectionCallback = std::function<void()>;
 
-    // TODO: Find a suitable abstraction for getting handle to game state ("startupData" lol) so MGSS dependency can be
-    // removed
     MachGuiSingleSelectionListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
         MachGuiSingleSelectionListBox* pParentListBox,
-        size_t width,
+        std::size_t width,
         const std::string& text);
 
     ~MachGuiSingleSelectionListBoxItem() override;
@@ -52,13 +46,9 @@ public:
     void activate();
 
 protected:
-    // This variant utilized by MachGuiDropDownListBoxItem to initialize it. Hence, pMyListBox_ is null
-    // TODO: Find a suitable abstraction for getting handle to game state ("startupData" lol) so MGSS dependency can be
-    // removed
     MachGuiSingleSelectionListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
         GuiSingleSelectionListBox* pParentListBox,
-        size_t width,
+        std::size_t width,
         const std::string& text);
 
     void select() override;
@@ -70,8 +60,6 @@ protected:
 
     void doDisplay() override;
 
-    // TODO: Eliminate this. Subclasses in declared in ctxjoin.cpp and ctxmulti.cpp use this to join & name the MP game.
-    DECL_DEPRECATED MachGuiStartupScreens* startupScreens();
     MachGuiSingleSelectionListBox* myListBox();
 
     void doHandleMouseEnterEvent(const GuiMouseEvent& rel) override;
@@ -88,13 +76,8 @@ private:
     SelectionCallback selectedCallback_{};
     SelectionCallback unselectedCallback_{};
     SelectionCallback activationHandler_{};
-    bool highlighted_;
-    // TODO: Eliminate this. Subclasses in declared in ctxjoin.cpp and ctxmulti.cpp use this to join & name the MP game.
-    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_;
-    MachGuiSingleSelectionListBox* pMyListBox_;
-
-    // A GuiRoot such as MachGuiStartupScreens
-    GuiRoot* pRootParent_;
+    bool highlighted_{};
+    MachGuiSingleSelectionListBox* pMyListBox_{};
 };
 
 #endif

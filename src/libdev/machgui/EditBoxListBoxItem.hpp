@@ -24,9 +24,8 @@ public:
     using Callback = std::function<void()>;
 
     MachGuiEditBoxListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
         MachGuiSingleSelectionListBox* pListBox,
-        size_t width,
+        std::size_t width,
         const std::string& text);
     ~MachGuiEditBoxListBoxItem() override;
 

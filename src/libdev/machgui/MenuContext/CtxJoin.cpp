@@ -182,7 +182,7 @@ void MachGuiCtxJoin::addNewGameListItem()
     const int itemWidth = pGamesList_->width();
     // Setup edit box for new game name to be entered into...
     GuiResourceString enterName(IDS_MENU_ENTERGAMENAME);
-    pNewGameName_ = new MachGuiEditBoxListBoxItem(pStartupScreens_, pGamesList_, itemWidth, enterName.asString());
+    pNewGameName_ = new MachGuiEditBoxListBoxItem(pGamesList_, itemWidth, enterName.asString());
     pNewGameName_->maxChars(MAX_GAMENAME_LEN);
     pNewGameName_->setInputTextChangedCallback([this]() { onNewGameNameTextChanged(); });
     pGamesList_->childrenUpdated();
@@ -344,7 +344,6 @@ void MachGuiCtxJoin::update()
         for (std::size_t sessionIndex = numGamesInList(); sessionIndex < sessions.size(); ++sessionIndex)
         {
             new MachGuiSingleSelectionListBoxItem(
-                pStartupScreens_,
                 pGamesList_,
                 itemWidth,
                 sessions.at(sessionIndex).serverName);

@@ -71,9 +71,8 @@ class MachGuiDropDownListBoxItem : public MachGuiSingleSelectionListBoxItem
 {
 public:
     MachGuiDropDownListBoxItem(
-        MachGuiStartupScreens* pStartupScreens,
         MachGuiDropDownListBox* pListBox,
-        size_t width,
+        std::size_t width,
         const std::string& text,
         bool whiteFont);
 

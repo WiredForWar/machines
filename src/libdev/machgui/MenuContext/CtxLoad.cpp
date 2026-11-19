@@ -111,7 +111,7 @@ void MachGuiCtxLoad::updateSaveGameList()
             label += " (" + savedGame.player().name() + ')';
 
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pSaveGameList_, pSaveGameList_->width(), label);
+            pSaveGameList_, pSaveGameList_->width(), label);
         pItem->setSelectedCallback([this, pSavedGame = &savedGame] {
             pSelectedSaveGame_ = pSavedGame;
             pDeleteBtn_->setEnabled(true);
