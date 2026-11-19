@@ -28,6 +28,8 @@ public:
     void startMultiplayer(ProgressIndicator& progress);
     void startBarePlanet(ProgressIndicator& progress, const std::string& planet, MachPhys::Race race);
 
+    void loadSavedGame(MachGuiDbSavedGame& savedGame, ProgressIndicator& progress);
+
 private:
     void setVictoryCondition(MachLogGameCreationData& gameData);
 
