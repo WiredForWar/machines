@@ -5,15 +5,19 @@
 
 //  Definitions of non-inline non-template methods and global functions
 
-#include "gui/SingleSelectionListBoxItem.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
+
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
-#include "gui/Font.hpp"
-#include "gui/GuiPainter.hpp"
 #include "machgui/internal/SoundManager.hpp"
 #include "machgui/ui/MenuStyle.hpp"
+
+#include "gui/Event.hpp"
+#include "gui/Font.hpp"
+#include "gui/GuiPainter.hpp"
+
+#include <utility>
 
 MachGuiSingleSelectionListBoxItem::MachGuiSingleSelectionListBoxItem(
     MachGuiStartupScreens* pStartupScreens,
@@ -117,12 +121,42 @@ void MachGuiSingleSelectionListBoxItem::select()
     MachGuiSoundManager::instance().playSound("gui/sounds/listclik.wav");
 
     changed();
+
+    // Keep a copy: the callback can destroy this item and its list.
+    if (auto callback = selectedCallback_)
+        callback();
+}
+
+void MachGuiSingleSelectionListBoxItem::setSelectedCallback(SelectionCallback callback)
+{
+    selectedCallback_ = std::move(callback);
+}
+
+void MachGuiSingleSelectionListBoxItem::setUnselectedCallback(SelectionCallback callback)
+{
+    unselectedCallback_ = std::move(callback);
+}
+
+void MachGuiSingleSelectionListBoxItem::setActivationHandler(SelectionCallback handler)
+{
+    activationHandler_ = std::move(handler);
+}
+
+void MachGuiSingleSelectionListBoxItem::activate()
+{
+    if (auto handler = activationHandler_)
+        handler();
+    else
+        selectThisItem();
 }
 
 // virtual
 void MachGuiSingleSelectionListBoxItem::unselect()
 {
     changed();
+
+    if (auto callback = unselectedCallback_)
+        callback();
 }
 
 // virtual
@@ -160,12 +194,15 @@ void MachGuiSingleSelectionListBoxItem::doDisplay()
 
 bool MachGuiSingleSelectionListBoxItem::isHighlighted() const
 {
-    return highlighted_;
+    return isEnabled() && highlighted_;
 }
 
 // virtual
 void MachGuiSingleSelectionListBoxItem::doHandleMouseEnterEvent(const GuiMouseEvent& /*rel*/)
 {
+    if (!isEnabled())
+        return;
+
     // Play enter sound
     MachGuiSoundManager::instance().playSound("gui/sounds/listhigh.wav");
 
@@ -182,6 +219,12 @@ void MachGuiSingleSelectionListBoxItem::doHandleMouseExitEvent(const GuiMouseEve
 
     if (!isSelected())
         changed();
+}
+
+void MachGuiSingleSelectionListBoxItem::doHandleMouseClickEvent(const GuiMouseEvent& rel)
+{
+    if (isEnabled() && rel.leftButton() == Gui::PRESSED)
+        activate();
 }
 
 const std::string& MachGuiSingleSelectionListBoxItem::text() const

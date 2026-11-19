@@ -187,7 +187,7 @@ ctl_pvector<MachGuiSingleSelectionListBoxItem>& MachGuiSingleSelectionListBox::l
 // virtual
 void MachGuiSingleSelectionListBox::doNavSelectNewItem(MachGuiSingleSelectionListBoxItem* pItem)
 {
-    pItem->selectThisItem();
+    pItem->activate();
 }
 
 /* End SSLISTBX.CPP *************************************************/
