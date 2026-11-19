@@ -3,11 +3,13 @@
 #include "machgui/DispositionChangeNotifiable.hpp"
 #include "machgui/InGameChatMessages.hpp"
 #include "machgui/InGameScreen.hpp"
+#include "machgui/LoadSaveGameExtras.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/ProgressIndicator.hpp"
 #include "machgui/StartupData.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DatabaseHandler.hpp"
+#include "machgui/db/DbSavedGame.hpp"
 #include "machgui/db/DbScenario.hpp"
 
 #include "gui/Manager.hpp"
@@ -576,6 +578,55 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
     for (size_t i = 0; i < 10; ++i)
         SimManager::instance().cycle();
 }
+
+void GameLauncher::loadSavedGame(MachGuiDbSavedGame& savedGame, ProgressIndicator& progressIndicator)
+{
+    // Store the current scenario
+    startupData_.scenario(&savedGame.scenario());
+    MachGuiDatabase::instance().currentScenario(&savedGame.scenario());
+
+    // Clear the list of set flags in the database handler
+    MachGuiDatabase::instance().handler().clearSetFlags();
+
+    // Store current player
+    if (savedGame.hasPlayer())
+    {
+        MachGuiDatabase::instance().currentPlayer(&savedGame.player());
+    }
+    else
+    {
+        MachGuiDatabase::instance().clearCurrentPlayer();
+    }
+
+    progressIndicator.report(10, 100);
+
+    progressIndicator.setLimits(0.1, 1.0);
+
+    // Extract the planet name
+    const std::string& planetName = savedGame.scenario().planetFile();
+    std::string scenarioFileName = savedGame.scenario().name() + ".scn";
+
+    MachGuiLoadSaveGameExtras lsgExtras(&inGameScreen_);
+    MachLogRaces::instance().loadSavedGame(
+        &sceneManager_,
+        planetName,
+        scenarioFileName,
+        savedGame.externalFileName(),
+        &lsgExtras,
+        &progressIndicator);
+
+    MachLogRaces::instance().registerDispositionChangeNotifiable(&dispositionNotifiable_);
+
+    if (savedGame.isCampaignGame())
+    {
+        gameType_ = CAMPAIGNGAME;
+    }
+    else
+    {
+        gameType_ = SKIRMISHGAME;
+    }
+}
+
 
 void GameLauncher::setVictoryCondition(MachLogGameCreationData& gameData)
 {

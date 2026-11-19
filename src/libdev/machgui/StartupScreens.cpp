@@ -30,7 +30,6 @@
 #include "machgui/db/DbPlayer.hpp"
 #include "machgui/db/DbSavedGame.hpp"
 #include "machgui/db/DatabaseHandler.hpp"
-#include "machgui/LoadSaveGameExtras.hpp"
 #include "machgui/SystemMessageHandler.hpp"
 #include "machgui/InGameChatMessages.hpp"
 #include "machgui/DispositionChangeNotifiable.hpp"
@@ -1923,52 +1922,8 @@ void MachGuiStartupScreens::loadSavedGame(MachGuiDbSavedGame* pSavedGame)
 
     ProgressIndicator progressIndicator = makeLoadGameProgressIndicator(Gui::Coord(xMenuOffset(), yMenuOffset()));
 
-    // Store the current scenario
-    startupData()->scenario(&pSavedGame->scenario());
-    MachGuiDatabase::instance().currentScenario(&pSavedGame->scenario());
-
-    // Clear the list of set flags in the database handler
-    MachGuiDatabase::instance().handler().clearSetFlags();
-
-    // Store current player
-    if (pSavedGame->hasPlayer())
-    {
-        MachGuiDatabase::instance().currentPlayer(&pSavedGame->player());
-    }
-    else
-    {
-        MachGuiDatabase::instance().clearCurrentPlayer();
-    }
-
-    progressIndicator.report(10, 100);
-
-    progressIndicator.setLimits(0.1, 1.0);
-
-    // Extract the planet name
-    const std::string& planetName = pSavedGame->scenario().planetFile();
-    std::string scenarioFileName = pSavedGame->scenario().name() + ".scn";
-
-    MachGuiLoadSaveGameExtras lsgExtras(&inGameScreen());
-    MachLogRaces::instance().loadSavedGame(
-        pSceneManager_,
-        planetName,
-        scenarioFileName,
-        pSavedGame->externalFileName(),
-        &lsgExtras,
-        &progressIndicator);
-
-    MachLogRaces::instance().registerDispositionChangeNotifiable(pDispositionNotifiable_);
-
-    if (pSavedGame->isCampaignGame())
-    {
-        gameType(MachGuiStartupScreens::CAMPAIGNGAME);
-    }
-    else
-    {
-        gameType(MachGuiStartupScreens::SKIRMISHGAME);
-    }
+    gameLauncher().loadSavedGame(*pSavedGame, progressIndicator);
 }
-
 // static
 std::string MachGuiStartupScreens::getContextStrName(MachGuiStartupScreens::Context context)
 {
