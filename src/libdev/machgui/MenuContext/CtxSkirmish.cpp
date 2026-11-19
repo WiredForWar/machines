@@ -140,7 +140,7 @@ void MachGuiCtxSkirmish::updateMapSizeList()
         if (! system.nPlanets()) // skip user custom scenarios if empty
             continue;
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pMapSizeList_, pMapSizeList_->width(), markedName(system.menuString(), systemCompleted(system)));
+            pMapSizeList_, pMapSizeList_->width(), markedName(system.menuString(), systemCompleted(system)));
         pItem->setSelectedCallback([this, &system] { updateTerrainTypeList(system); });
         // Select first item in list
         if (firstItem)
@@ -167,7 +167,7 @@ void MachGuiCtxSkirmish::updateTerrainTypeList(MachGuiDbSystem& system)
         MachGuiDbPlanet& planet = system.planet(loop);
 
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pTerrainTypeList_, pTerrainTypeList_->width(), markedName(planet.menuString(), planetCompleted(planet)));
+            pTerrainTypeList_, pTerrainTypeList_->width(), markedName(planet.menuString(), planetCompleted(planet)));
         pItem->setSelectedCallback([this, &planet] { updateScenarioList(planet); });
         // Select first item in list
         if (firstItem)
@@ -194,7 +194,7 @@ void MachGuiCtxSkirmish::updateScenarioList(MachGuiDbPlanet& planet)
         MachGuiDbScenario& scenario = planet.scenario(loop);
 
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pScenarioList_, pScenarioList_->width(), markedName(scenario.menuString(), scenario.hasBeenWon()));
+            pScenarioList_, pScenarioList_->width(), markedName(scenario.menuString(), scenario.hasBeenWon()));
         pItem->setSelectedCallback([this, &scenario] { updateSelectedScenario(scenario); });
         // Select first item in list
         if (firstItem)

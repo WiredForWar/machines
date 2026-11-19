@@ -168,7 +168,7 @@ void MachGuiCtxScenario::updateSystemList()
         )
         {
             auto* pItem = new MachGuiSingleSelectionListBoxItem(
-                pStartupScreens_, pSystemList_, pSystemList_->width(),
+                pSystemList_, pSystemList_->width(),
                 markedName(system.menuString(), systemCompleted(system)));
             pItem->setSelectedCallback([this, &system] { updatePlanetList(system); });
             pItem->setActivationHandler([this, pItem, &system] {
@@ -263,7 +263,7 @@ void MachGuiCtxScenario::updatePlanetList(MachGuiDbSystem& system)
         )
         {
             auto* pItem = new MachGuiSingleSelectionListBoxItem(
-                pStartupScreens_, pPlanetList_, pPlanetList_->width(),
+                pPlanetList_, pPlanetList_->width(),
                 markedName(planet.menuString(), planetCompleted(planet)));
             pItem->setSelectedCallback([this, &planet] { updateScenarioList(planet); });
             pItem->setActivationHandler([this, pItem, &planet] {
@@ -332,7 +332,7 @@ void MachGuiCtxScenario::updateScenarioList(MachGuiDbPlanet& planet)
         )
         {
             auto* pItem = new MachGuiSingleSelectionListBoxItem(
-                pStartupScreens_, pScenarioList_, pScenarioList_->width(),
+                pScenarioList_, pScenarioList_->width(),
                 markedName(scenario.menuString(), scenarioCompleted(scenario)));
             pItem->setSelectedCallback([this, &scenario] { updateSelectedScenario(scenario); });
             pItem->setActivationHandler([this, pItem, &scenario] {

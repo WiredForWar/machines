@@ -50,11 +50,10 @@ private:
 };
 
 MachGuiEditBoxListBoxItem::MachGuiEditBoxListBoxItem(
-    MachGuiStartupScreens* pStartupScreens,
     MachGuiSingleSelectionListBox* pListBox,
-    size_t width,
+    std::size_t width,
     const std::string& text)
-    : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, text)
+    : MachGuiSingleSelectionListBoxItem(pListBox, width, text)
     , pSingleLineEditBox_(nullptr)
     , maxChars_(0)
 {

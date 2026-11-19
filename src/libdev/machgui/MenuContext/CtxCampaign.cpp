@@ -132,7 +132,7 @@ void MachGuiCtxCampaign::updatePlayersList()
     // Create special [new player name] entry in list box.
     ResolvedUiString newPlayerNameStr(IDS_MENU_NEWPLAYERNAME);
     pNewPlayerName_ = new MachGuiEditBoxListBoxItem(
-        pStartupScreens_, pPlayersList_, pPlayersList_->width(), newPlayerNameStr);
+        pPlayersList_, pPlayersList_->width(), newPlayerNameStr);
     pNewPlayerName_->maxChars(MAX_PLAYERNAME_LEN);
 
     // Add previously created players into list box.
@@ -142,7 +142,7 @@ void MachGuiCtxCampaign::updatePlayersList()
     {
         MachGuiDbPlayer& player = MachGuiDatabase::instance().player(loop);
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pPlayersList_, pPlayersList_->width(), player.name());
+            pPlayersList_, pPlayersList_->width(), player.name());
         pItem->setSelectedCallback([this, &player] {
             pSelectedPlayer_ = &player;
             displayCurrentStatus();

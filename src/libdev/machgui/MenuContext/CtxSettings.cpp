@@ -119,7 +119,7 @@ void MachGuiCtxSettings::updateMapSizeList()
         MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(loop);
 
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pMapSizeList_, pMapSizeList_->width(), system.menuString());
+            pMapSizeList_, pMapSizeList_->width(), system.menuString());
         pItem->setSelectedCallback([this, &system] { updateTerrainTypeList(system); });
         // Select first item in list or previously selected item
         if (firstItem)
@@ -153,7 +153,7 @@ void MachGuiCtxSettings::updateTerrainTypeList(MachGuiDbSystem& system)
         MachGuiDbPlanet& planet = system.planet(loop);
 
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pTerrainTypeList_, pTerrainTypeList_->width(), planet.menuString());
+            pTerrainTypeList_, pTerrainTypeList_->width(), planet.menuString());
         pItem->setSelectedCallback([this, &planet] { updateScenarioList(planet); });
         // Select first item in list or previously selected item
         if (firstItem)
@@ -187,7 +187,7 @@ void MachGuiCtxSettings::updateScenarioList(MachGuiDbPlanet& planet)
         MachGuiDbScenario& scenario = planet.scenario(loop);
 
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens_, pScenarioList_, pScenarioList_->width(), scenario.menuString());
+            pScenarioList_, pScenarioList_->width(), scenario.menuString());
         pItem->setSelectedCallback([this, &scenario] { updateSelectedScenario(scenario); });
         // Select first item in list or previously selected item
         if (firstItem)

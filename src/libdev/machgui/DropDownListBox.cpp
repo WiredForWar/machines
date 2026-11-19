@@ -20,12 +20,11 @@
 #include <utility>
 
 MachGuiDropDownListBoxItem::MachGuiDropDownListBoxItem(
-    MachGuiStartupScreens* pStartupScreens,
     MachGuiDropDownListBox* pListBox,
-    size_t width,
+    std::size_t width,
     const std::string& text,
     bool whiteFont)
-    : MachGuiSingleSelectionListBoxItem(pStartupScreens, pListBox, width, text)
+    : MachGuiSingleSelectionListBoxItem(pListBox, width, text)
     , pListBox_(pListBox)
     , whiteFont_(whiteFont)
 {
@@ -175,7 +174,7 @@ void MachGuiDropDownListBox::update()
     {
         if (nextItem_ < itemText_.size())
         {
-            new MachGuiDropDownListBoxItem(&startupScreens(), this, itemWidth_, itemText_[nextItem_], whiteFont_);
+            new MachGuiDropDownListBoxItem(this, itemWidth_, itemText_[nextItem_], whiteFont_);
 
             childAdded();
             ++nextItem_;

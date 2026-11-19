@@ -8,7 +8,6 @@
 #include "machgui/SingleSelectionListBoxItem.hpp"
 
 #include "machgui/SingleSelectionListBox.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/SoundManager.hpp"
 #include "machgui/ui/MenuStyle.hpp"
@@ -20,37 +19,25 @@
 #include <utility>
 
 MachGuiSingleSelectionListBoxItem::MachGuiSingleSelectionListBoxItem(
-    MachGuiStartupScreens* pStartupScreens,
     MachGuiSingleSelectionListBox* pParentListBox,
-    size_t width,
+    std::size_t width,
     const std::string& text)
     : GuiSingleSelectionListBoxItem(pParentListBox, width, reqHeight())
     , text_(text)
-    , highlighted_(false)
-    , pStartupScreens_(pStartupScreens)
     , pMyListBox_(pParentListBox)
 {
     pMyListBox_->addListItem(this);
 
-    pRootParent_ = static_cast<GuiRoot*>(pParentListBox->findRoot(this));
-
     TEST_INVARIANT;
 }
 
-// This variant utilized by MachGuiDropDownListBoxItem to initialize it. Hence, pMyListBox_ is null.
 MachGuiSingleSelectionListBoxItem::MachGuiSingleSelectionListBoxItem(
-    MachGuiStartupScreens* pStartupScreens,
     GuiSingleSelectionListBox* pParentListBox,
-    size_t width,
+    std::size_t width,
     const std::string& text)
     : GuiSingleSelectionListBoxItem(pParentListBox, width, reqHeight())
     , text_(text)
-    , highlighted_(false)
-    , pStartupScreens_(pStartupScreens)
-    , pMyListBox_(nullptr)
 {
-    pRootParent_ = static_cast<GuiRoot*>(pParentListBox->findRoot(this));
-
     TEST_INVARIANT;
 }
 
@@ -230,11 +217,6 @@ void MachGuiSingleSelectionListBoxItem::doHandleMouseClickEvent(const GuiMouseEv
 const std::string& MachGuiSingleSelectionListBoxItem::text() const
 {
     return text_;
-}
-
-MachGuiStartupScreens* MachGuiSingleSelectionListBoxItem::startupScreens()
-{
-    return pStartupScreens_;
 }
 
 MachGuiSingleSelectionListBox* MachGuiSingleSelectionListBoxItem::myListBox()

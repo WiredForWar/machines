@@ -75,7 +75,7 @@ MachGuiCtxMultiplayer::MachGuiCtxMultiplayer(MachGuiStartupScreens* pStartupScre
     for (ConnectionType type : AllConnectionTypes)
     {
         auto* pItem = new MachGuiSingleSelectionListBoxItem(
-            pStartupScreens, pListBox, pListBox->width(), toDisplayString(type));
+            pListBox, pListBox->width(), toDisplayString(type));
         pItem->setSelectedCallback([pStartupScreens, type] {
             pStartupScreens->startupData()->setConnectionType(type);
         });
