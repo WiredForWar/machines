@@ -1881,37 +1881,8 @@ void MachGuiStartupScreens::restartGame()
 
 void MachGuiStartupScreens::unloadGame()
 {
-    MachLogRaces::instance().unregisterDispositionChangeNotifiable(pDispositionNotifiable_);
-
-    // Clear any set flags in the database handler
-    MachGuiDatabase::instance().handler().clearSetFlags();
-
-    if (gameType() != NOGAME)
-    {
-        if (gameType() == MachGuiStartupScreens::MULTIGAME)
-        {
-            NetNetwork::instance().messageThrottlingActive(false);
-            // Disconnect from network ( keep connectionType!! )
-            const std::optional<ConnectionType> selectedConnectionType = startupData()->connectionType();
-            MachLogGameSession::instance().end();
-            ASSERT(selectedConnectionType.has_value(), "Invalid connection type");
-
-            startupData()->setConnectionType(*selectedConnectionType);
-        }
-
-        inGameScreen().unloadGame();
-
-        MachLogRaces::instance().unloadGame();
-
-        // Clear the current scenario in the database
-        MachGuiDatabase::instance().currentScenario(nullptr);
-
-        gameType(MachGuiStartupScreens::NOGAME);
-    }
-
-    POST(gameType_ == NOGAME);
+    gameLauncher().unloadGame();
 }
-
 void MachGuiStartupScreens::loadSavedGame(MachGuiDbSavedGame* pSavedGame)
 {
     PRE(gameType_ == NOGAME);

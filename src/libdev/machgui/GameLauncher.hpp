@@ -29,6 +29,7 @@ public:
     void startBarePlanet(ProgressIndicator& progress, const std::string& planet, MachPhys::Race race);
 
     void loadSavedGame(MachGuiDbSavedGame& savedGame, ProgressIndicator& progress);
+    void unloadGame();
 
 private:
     void setVictoryCondition(MachLogGameCreationData& gameData);
