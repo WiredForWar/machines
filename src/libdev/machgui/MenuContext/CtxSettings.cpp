@@ -7,12 +7,13 @@
 
 #include "machgui/MenuContext/CtxSettings.hpp"
 
+#include "machgui/GameSetupPreferences.hpp"
 #include "machgui/MenuContext/GameRuleChoices.hpp"
 
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
@@ -130,7 +131,7 @@ void MachGuiCtxSettings::updateMapSizeList()
             firstItem = false;
             pSelectItem = pItem;
         }
-        else if (&system == &pStartupScreens_->startupData()->scenario()->planet().system())
+        else if (&system == &pStartupScreens_->lobbySetup()->scenario()->planet().system())
         {
             pSelectItem = pItem;
         }
@@ -164,7 +165,7 @@ void MachGuiCtxSettings::updateTerrainTypeList(MachGuiDbSystem& system)
             firstItem = false;
             pSelectItem = pItem;
         }
-        else if (&planet == &pStartupScreens_->startupData()->scenario()->planet())
+        else if (&planet == &pStartupScreens_->lobbySetup()->scenario()->planet())
         {
             pSelectItem = pItem;
         }
@@ -198,7 +199,7 @@ void MachGuiCtxSettings::updateScenarioList(MachGuiDbPlanet& planet)
             firstItem = false;
             pSelectItem = pItem;
         }
-        else if (&scenario == pStartupScreens_->startupData()->scenario())
+        else if (&scenario == pStartupScreens_->lobbySetup()->scenario())
         {
             pSelectItem = pItem;
         }
@@ -223,10 +224,11 @@ bool MachGuiCtxSettings::okayToSwitchContext()
         ASSERT(pStartupScreens_->multiplayerSession().isHost(), "Only host should be able to change multiplayer settings");
 
         // Set scenario and settings before we send a message to all the players.
-        pStartupScreens_->startupData()->scenario(pSelectedScenario_);
+        pStartupScreens_->lobbySetup()->scenario(pSelectedScenario_);
         draft_.numPlayers_ = pSelectedScenario_->maxPlayers();
         MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
         session.setGameSettings(draft_);
+        MachGui::saveMultiplayerDefaults(draft_);
         session.setPlayerCapacity(pSelectedScenario_->maxPlayers(), false);
         session.sendUpdatePlayersMessage();
         session.sendUpdateGameSettingsMessage();

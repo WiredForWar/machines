@@ -10,7 +10,7 @@
 #include "machgui/EditBoxListBoxItem.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/MessageLimits.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlayer.hpp"

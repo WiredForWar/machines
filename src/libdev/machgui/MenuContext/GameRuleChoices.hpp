@@ -1,6 +1,6 @@
 #pragma once
 
-#include "machgui/Network/MultiplayerSession.hpp"
+#include "machgui/GameSetup.hpp"
 #include "machgui/internal/strings.hpp"
 
 #include "gui/ResourceString.hpp"
@@ -38,19 +38,19 @@ inline constexpr auto StartPositions = std::to_array<std::pair<MachLog::RandomSt
     { MachLog::RANDOM_START_LOCATIONS, IDS_MENU_STARTRANDOM },
 });
 
-inline constexpr auto Victory = std::to_array<std::pair<MultiplayerSession::VictoryCondition, Gui::StringId>>({
-    { MultiplayerSession::VC_DEFAULT, IDS_MENU_DEFAULT },
-    { MultiplayerSession::VC_TOTALANNIHILATION, IDS_MENU_VICTORYTANNIHILATION },
-    { MultiplayerSession::VC_DESTROYPOD, IDS_MENU_VICTORYDESTROYPOD },
-    { MultiplayerSession::VC_TIMED5, IDS_MENU_VICTORYTIMED5 },
-    { MultiplayerSession::VC_TIMED10, IDS_MENU_VICTORYTIMED10 },
-    { MultiplayerSession::VC_TIMED15, IDS_MENU_VICTORYTIMED15 },
-    { MultiplayerSession::VC_TIMED30, IDS_MENU_VICTORYTIMED30 },
-    { MultiplayerSession::VC_TIMED45, IDS_MENU_VICTORYTIMED45 },
-    { MultiplayerSession::VC_TIMED60, IDS_MENU_VICTORYTIMED60 },
-    { MultiplayerSession::VC_TIMED90, IDS_MENU_VICTORYTIMED90 },
-    { MultiplayerSession::VC_TIMED120, IDS_MENU_VICTORYTIMED120 },
-    { MultiplayerSession::VC_TIMED180, IDS_MENU_VICTORYTIMED180 },
+inline constexpr auto Victory = std::to_array<std::pair<VictoryCondition, Gui::StringId>>({
+    { VC_DEFAULT, IDS_MENU_DEFAULT },
+    { VC_TOTALANNIHILATION, IDS_MENU_VICTORYTANNIHILATION },
+    { VC_DESTROYPOD, IDS_MENU_VICTORYDESTROYPOD },
+    { VC_TIMED5, IDS_MENU_VICTORYTIMED5 },
+    { VC_TIMED10, IDS_MENU_VICTORYTIMED10 },
+    { VC_TIMED15, IDS_MENU_VICTORYTIMED15 },
+    { VC_TIMED30, IDS_MENU_VICTORYTIMED30 },
+    { VC_TIMED45, IDS_MENU_VICTORYTIMED45 },
+    { VC_TIMED60, IDS_MENU_VICTORYTIMED60 },
+    { VC_TIMED90, IDS_MENU_VICTORYTIMED90 },
+    { VC_TIMED120, IDS_MENU_VICTORYTIMED120 },
+    { VC_TIMED180, IDS_MENU_VICTORYTIMED180 },
 });
 
 inline constexpr auto TechLevel = std::to_array<std::pair<MachLog::TechnologyLevel, Gui::StringId>>({

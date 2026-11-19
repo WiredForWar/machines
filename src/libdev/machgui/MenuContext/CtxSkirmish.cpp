@@ -12,7 +12,7 @@
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/GameSetupPreferences.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
@@ -68,7 +68,7 @@ std::string markedName(const std::string& name, bool completed)
 
 MachGuiCtxSkirmish::MachGuiCtxSkirmish(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sn", pStartupScreens)
-    , draft_(pStartupScreens->multiplayerSession().gameSettings())
+    , draft_(MachGui::loadSkirmishDefaults())
 {
     // Regular menu buttons...
     MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
@@ -212,7 +212,7 @@ void MachGuiCtxSkirmish::updateScenarioList(MachGuiDbPlanet& planet)
 
 void MachGuiCtxSkirmish::updateSelectedScenario(MachGuiDbScenario& scenario)
 {
-    pStartupScreens_->startupData()->scenario(&scenario);
+    draft_.scenario = &scenario;
     pScenarioDesc_->setText(scenario.textData().campaignText());
     updateMaxPlayersList(scenario);
 }
@@ -222,16 +222,15 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
     std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
         std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
 
-    draft_.playerRace_ = pStartupScreens_->startupData()->playerRace();
     using namespace MachGui::Menu;
-    pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.fogOfWar_);
-    pGrid->addSetting(IDS_MENU_RESOURCES, Resources, draft_.resources_);
-    pGrid->addSetting(IDS_MENU_STARTINGRESOURCES, StartingResources, draft_.startingResources_);
-    pGrid->addSetting(IDS_MENU_STARTPOS, StartPositions, draft_.startingPosition_);
-    pGrid->addSetting(IDS_MENU_VICTORYCONDITION, Victory, draft_.victoryCondition_);
-    pGrid->addSetting(IDS_MENU_STARTINGTECHLEVEL, TechLevel, draft_.techLevel_);
-    pGrid->addSetting(IDS_MENU_SUPERWEAPONS, OnOff, draft_.superWeapons_);
-    pGrid->addSetting(IDS_MENU_PLAYERCOLOUR, PlayerColours, draft_.playerRace_);
+    pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.rules.fogOfWar_);
+    pGrid->addSetting(IDS_MENU_RESOURCES, Resources, draft_.rules.resources_);
+    pGrid->addSetting(IDS_MENU_STARTINGRESOURCES, StartingResources, draft_.rules.startingResources_);
+    pGrid->addSetting(IDS_MENU_STARTPOS, StartPositions, draft_.rules.startingPosition_);
+    pGrid->addSetting(IDS_MENU_VICTORYCONDITION, Victory, draft_.rules.victoryCondition_);
+    pGrid->addSetting(IDS_MENU_STARTINGTECHLEVEL, TechLevel, draft_.rules.techLevel_);
+    pGrid->addSetting(IDS_MENU_SUPERWEAPONS, OnOff, draft_.rules.superWeapons_);
+    pGrid->addSetting(IDS_MENU_PLAYERCOLOUR, PlayerColours, draft_.playerRace);
 
     pNumPlayersSelector_ = new MachGuiDropDownListBoxCreator(
         &settings, pStartupScreens_, pGrid->columnWidth(), true);
@@ -251,10 +250,9 @@ void MachGuiCtxSkirmish::initSettings(GuiContainer& settings)
 // virtual
 bool MachGuiCtxSkirmish::okayToSwitchContext()
 {
-    draft_.numPlayers_ = pNumPlayersSelector_->currentIndex() + 2;
-    pStartupScreens_->startupData()->playerRace(draft_.playerRace_);
-    draft_.playerRace_ = pStartupScreens_->multiplayerSession().gameSettings().playerRace_;
-    pStartupScreens_->multiplayerSession().setGameSettings(draft_);
+    draft_.numPlayers = pNumPlayersSelector_->currentIndex() + 2;
+    MachGui::saveSkirmishDefaults(draft_);
+    pStartupScreens_->setSkirmishSetup(draft_);
 
     return true;
 }

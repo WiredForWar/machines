@@ -6,7 +6,10 @@
 #include "machgui/LoadSaveGameExtras.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/ProgressIndicator.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/ConnectionType.hpp"
+#include "machgui/Network/LobbyConnection.hpp"
+#include "machgui/Network/LobbySetup.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DatabaseHandler.hpp"
 #include "machgui/db/DbSavedGame.hpp"
@@ -38,14 +41,12 @@ namespace MachGui
 GameLauncher::GameLauncher(
     W4dSceneManager& sceneManager,
     MachInGameScreen& inGameScreen,
-    MachGuiStartupData& startupData,
     MachGuiDispositionChangeNotifiable& dispositionNotifiable,
     MachGuiMessageBroker& messageBroker,
     RenCursor2d* pMenuCursor,
     GameType& gameType)
     : sceneManager_(sceneManager)
     , inGameScreen_(inGameScreen)
-    , startupData_(startupData)
     , dispositionNotifiable_(dispositionNotifiable)
     , messageBroker_(messageBroker)
     , pMenuCursor_(pMenuCursor)
@@ -53,20 +54,20 @@ GameLauncher::GameLauncher(
 {
 }
 
-void GameLauncher::startCampaign(ProgressIndicator& progressIndicator)
+void GameLauncher::startCampaign(ProgressIndicator& progressIndicator, const CampaignLaunch& launch)
 {
     progressIndicator.report(10, 100);
 
-    ASSERT(startupData_.scenario(), "no scenario has been selected for loading");
+    ASSERT(launch.scenario, "no scenario has been selected for loading");
 
     // Clear the list of set flags in the database handler
     MachGuiDatabase::instance().handler().clearSetFlags();
-    MachGuiDatabase::instance().currentScenario(startupData_.scenario());
+    MachGuiDatabase::instance().currentScenario(launch.scenario);
 
     progressIndicator.report(12, 100);
 
-    std::string planet = startupData_.scenario()->planetFile();
-    std::string scenario = startupData_.scenario()->name() + ".scn";
+    std::string planet = launch.scenario->planetFile();
+    std::string scenario = launch.scenario->name() + ".scn";
 
     DEBUG_STREAM(DIAG_NEIL, "load planet " << planet << std::endl);
     DEBUG_STREAM(DIAG_NEIL, "load scenario " << scenario << std::endl);
@@ -167,19 +168,19 @@ void GameLauncher::startBarePlanet(ProgressIndicator& progressIndicator, const s
     POST(gameType_ == SKIRMISHGAME);
 }
 
-void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
+void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator, const SkirmishLaunch& launch)
 {
-    ASSERT(startupData_.scenario(), "no scenario has been selected for loading");
+    ASSERT(launch.scenario, "no scenario has been selected for loading");
 
-    std::string planet = startupData_.scenario()->planetFile();
-    std::string scenario = startupData_.scenario()->name() + ".scn";
+    std::string planet = launch.scenario->planetFile();
+    std::string scenario = launch.scenario->name() + ".scn";
 
     DEBUG_STREAM(DIAG_NEIL, "load planet " << planet << std::endl);
     DEBUG_STREAM(DIAG_NEIL, "load scenario " << scenario << std::endl);
 
     // Clear the list of set flags in the database handler
     MachGuiDatabase::instance().handler().clearSetFlags();
-    MachGuiDatabase::instance().currentScenario(startupData_.scenario());
+    MachGuiDatabase::instance().currentScenario(launch.scenario);
 
     SimManager::instance().suspend();
     SimManager::instance().resetTime();
@@ -189,12 +190,12 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
     // Place user defined data in creation data arrays here
     MachLogGameCreationData gameData;
 
-    gameData.randomStarts(startupData_.startingPosition());
-    gameData.resourcesAvailable(startupData_.resources());
-    gameData.startingResources(startupData_.startingResources());
-    gameData.technologyLevel(startupData_.techLevel());
-    gameData.superWeapons(startupData_.superWeapons());
-    setVictoryCondition(gameData);
+    gameData.randomStarts(launch.rules.startingPosition_);
+    gameData.resourcesAvailable(launch.rules.resources_);
+    gameData.startingResources(launch.rules.startingResources_);
+    gameData.technologyLevel(launch.rules.techLevel_);
+    gameData.superWeapons(launch.rules.superWeapons_);
+    setVictoryCondition(gameData, launch.rules.victoryCondition_);
 
     // Setup info about players
     MachLogGameCreationData::PlayersCreationData creationData;
@@ -209,7 +210,7 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
         pcd.colour_ = i;
         creationData.push_back(pcd);
     }
-    int numberOfAIRaces = startupData_.numPlayers() - 1;
+    int numberOfAIRaces = launch.numPlayers - 1;
     // Setup AI races and PC race
     if (gameData.randomStarts() == MachLog::RANDOM_START_LOCATIONS)
     {
@@ -217,8 +218,8 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
         int playerNewColour = mexRandomInt(&random, 0, 4);
         bool usedColour[MachPhys::N_RACES] = { false, false, false, false };
         creationData[playerNewColour].type_ = MachLog::PC_LOCAL;
-        creationData[playerNewColour].colour_ = startupData_.playerRace();
-        usedColour[startupData_.playerRace()] = true;
+        creationData[playerNewColour].colour_ = launch.playerRace;
+        usedColour[launch.playerRace] = true;
         while (numberOfAIRaces != 0)
         {
             int AIRace = mexRandomInt(&random, 0, 4);
@@ -238,7 +239,7 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
     {
         for (int i = 0; i < 4; ++i)
         {
-            if ((MachPhys::Race)i == startupData_.playerRace())
+            if ((MachPhys::Race)i == launch.playerRace)
             {
                 creationData[i].type_ = MachLog::PC_LOCAL;
             }
@@ -269,7 +270,7 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
     progressIndicator.report(85, 100);
 
     // FOW is setable for skirmish games
-    inGameScreen_.fogOfWarOn(startupData_.fogOfWar());
+    inGameScreen_.fogOfWarOn(launch.rules.fogOfWar_);
 
     GuiManager::instance().keyboardFocus(&inGameScreen_);
 
@@ -294,9 +295,10 @@ void GameLauncher::startSkirmish(ProgressIndicator& progressIndicator)
         SimManager::instance().cycle();
 }
 
-void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
+void GameLauncher::startMultiplayer(
+    ProgressIndicator& progressIndicator, const MultiplayerLaunch& launch, MultiplayerSession& session)
 {
-    startupData_.multiplayerSession().initMachLogNetwork();
+    session.initMachLogNetwork();
 
     // Remove all chat messages from last multiplayer game
     MachGuiInGameChatMessages::instance().clearAllMessages();
@@ -306,8 +308,8 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
     SimManager::instance().suspend();
     SimManager::instance().resetTime();
 
-    std::string planet = startupData_.scenario()->planetFile();
-    std::string scenario = startupData_.scenario()->name() + ".scn";
+    std::string planet = launch.scenario->planetFile();
+    std::string scenario = launch.scenario->name() + ".scn";
 
     // Clear the list of set flags in the database handler
     MachGuiDatabase::instance().handler().clearSetFlags();
@@ -319,12 +321,12 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
     // Place user defined data in creation data arrays here
     MachLogGameCreationData gameData;
 
-    gameData.randomStarts(startupData_.startingPosition());
-    gameData.resourcesAvailable(startupData_.resources());
-    gameData.startingResources(startupData_.startingResources());
-    gameData.technologyLevel(startupData_.techLevel());
-    gameData.superWeapons(startupData_.superWeapons());
-    setVictoryCondition(gameData);
+    gameData.randomStarts(launch.settings.startingPosition_);
+    gameData.resourcesAvailable(launch.settings.resources_);
+    gameData.startingResources(launch.settings.startingResources_);
+    gameData.technologyLevel(launch.settings.techLevel_);
+    gameData.superWeapons(launch.settings.superWeapons_);
+    setVictoryCondition(gameData, launch.settings.victoryCondition_);
 
     // Setup info about players
     MachLogGameCreationData::PlayersCreationData creationData;
@@ -343,11 +345,11 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
     size_t numberOfPlayers = 0;
     for (int i = 0; i < 4; ++i)
     {
-        const MachGui::MultiplayerSession::PlayerInfo& playerInfo = startupData_.multiplayerSession().players()[i];
+        const MachGui::MultiplayerSession::PlayerInfo& playerInfo = session.players()[i];
         HAL_STREAM("Setting up with player element " << playerInfo << std::endl);
         switch (playerInfo.status_)
         {
-            case MachGuiStartupData::PlayerInfo::HUMAN:
+            case MachGui::MultiplayerSession::PlayerInfo::HUMAN:
                 {
                     numberOfPlayers++;
                     if (MachLogNetwork::instance().localRace() == playerInfo.race_)
@@ -362,7 +364,7 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
                     }
                 }
                 break;
-            case MachGuiStartupData::PlayerInfo::COMPUTER:
+            case MachGui::MultiplayerSession::PlayerInfo::COMPUTER:
                 {
                     numberOfPlayers++;
                     if (MachLogNetwork::instance().isNodeLogicalHost())
@@ -419,7 +421,7 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
             originalCreationData.push_back(creationData[i]);
         // seed the random number generator with the value from startup
         MexBasicRandom randomGen;
-        randomGen.seed(startupData_.randomStartSeed());
+        randomGen.seed(launch.settings.randomStartsSeed_);
         bool usedColour[4] = { false, false, false, false };
         // reassign the colours at random to give us random starting positions.
         for (int i = 0; i < 4; ++i)
@@ -466,9 +468,9 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
     progressIndicator.report(60, 100);
 
     // FOW is setable for multiplayer games
-    inGameScreen_.fogOfWarOn(startupData_.fogOfWar());
+    inGameScreen_.fogOfWarOn(launch.settings.fogOfWar_);
     // First person can be disabled in multiplayer games
-    inGameScreen_.disableFirstPerson(startupData_.disableFirstPerson());
+    inGameScreen_.disableFirstPerson(launch.settings.disableFirstPerson_);
 
     GuiManager::instance().keyboardFocus(&inGameScreen_);
 
@@ -582,7 +584,6 @@ void GameLauncher::startMultiplayer(ProgressIndicator& progressIndicator)
 void GameLauncher::loadSavedGame(MachGuiDbSavedGame& savedGame, ProgressIndicator& progressIndicator)
 {
     // Store the current scenario
-    startupData_.scenario(&savedGame.scenario());
     MachGuiDatabase::instance().currentScenario(&savedGame.scenario());
 
     // Clear the list of set flags in the database handler
@@ -641,11 +642,11 @@ void GameLauncher::unloadGame()
         {
             NetNetwork::instance().messageThrottlingActive(false);
             // Disconnect from network ( keep connectionType!! )
-            const std::optional<ConnectionType> selectedConnectionType = startupData_.connectionType();
+            const std::optional<ConnectionType> selectedConnectionType = lobbyConnectionType();
             MachLogGameSession::instance().end();
             ASSERT(selectedConnectionType.has_value(), "Invalid connection type");
 
-            startupData_.setConnectionType(*selectedConnectionType);
+            setLobbyConnectionType(*selectedConnectionType);
         }
 
         inGameScreen_.unloadGame();
@@ -662,52 +663,52 @@ void GameLauncher::unloadGame()
 }
 
 
-void GameLauncher::setVictoryCondition(MachLogGameCreationData& gameData)
+void GameLauncher::setVictoryCondition(MachLogGameCreationData& gameData, VictoryCondition condition)
 {
-    switch (startupData_.victoryCondition())
+    switch (condition)
     {
-        case MachGuiStartupData::VC_DEFAULT:
+        case VC_DEFAULT:
             gameData.victoryCondition(MachLog::VICTORY_DEFAULT);
             break;
-        case MachGuiStartupData::VC_TOTALANNIHILATION:
+        case VC_TOTALANNIHILATION:
             gameData.victoryCondition(MachLog::VICTORY_ANNIHILATION);
             break;
-        case MachGuiStartupData::VC_DESTROYPOD:
+        case VC_DESTROYPOD:
             gameData.victoryCondition(MachLog::VICTORY_POD);
             break;
-        case MachGuiStartupData::VC_TIMED5:
+        case VC_TIMED5:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(300);
             break;
-        case MachGuiStartupData::VC_TIMED10:
+        case VC_TIMED10:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(600);
             break;
-        case MachGuiStartupData::VC_TIMED15:
+        case VC_TIMED15:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(900);
             break;
-        case MachGuiStartupData::VC_TIMED30:
+        case VC_TIMED30:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(1800);
             break;
-        case MachGuiStartupData::VC_TIMED45:
+        case VC_TIMED45:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(2700);
             break;
-        case MachGuiStartupData::VC_TIMED60:
+        case VC_TIMED60:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(3600);
             break;
-        case MachGuiStartupData::VC_TIMED90:
+        case VC_TIMED90:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(5400);
             break;
-        case MachGuiStartupData::VC_TIMED120:
+        case VC_TIMED120:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(7200);
             break;
-        case MachGuiStartupData::VC_TIMED180:
+        case VC_TIMED180:
             gameData.victoryCondition(MachLog::VICTORY_TIMER);
             gameData.timerTickAt(10800);
             break;

@@ -22,8 +22,13 @@ class GuiSimpleScrollableList;
 class MachGuiPlayerListItem;
 class MachGuiMenuButton;
 class MachGuiImReadyButton;
-class MachGuiStartupData;
+
 class DevTimer;
+
+namespace MachGui
+{
+class LobbySetup;
+}
 
 class MachGuiCtxImReady : public MachGui::GameMenuContext
 // Canonical form revoked
@@ -51,10 +56,10 @@ protected:
 
     bool okayToSwitchContext() override;
 
-    MachGuiStartupData& startupData();
+    MachGui::LobbySetup& lobbySetup();
     MachGui::MultiplayerSession& session();
     // PRE( pStartupScreens_ );
-    // PRE( pStartupScreens_->startupData() );
+    // PRE( pStartupScreens_->lobbySetup() );
 
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiCtxImReady& t);

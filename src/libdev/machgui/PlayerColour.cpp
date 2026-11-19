@@ -10,7 +10,7 @@
 #include "machgui/DropDownListBox.hpp"
 #include "machgui/DropDownPlacement.hpp"
 #include "machgui/MessageBroker.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/menus_helper.hpp"
@@ -489,7 +489,7 @@ void MachGuiPlayerListItem::doHandleMouseExitEvent(const GuiMouseEvent& /*rel*/)
 bool MachGuiPlayerListItem::canInteract() const
 {
     if (pStartupScreens_->multiplayerSession().isHost()
-        || (pStartupScreens_->startupData()->playerName() == playerInfo_.name_ && ! playerInfo_.ready_))
+        || (pStartupScreens_->lobbySetup()->playerName() == playerInfo_.name_ && ! playerInfo_.ready_))
     {
         return true;
     }

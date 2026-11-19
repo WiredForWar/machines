@@ -13,7 +13,7 @@
 #define _MACHGUI_CTXSKIRM_HPP
 
 #include "machgui/GameMenuContext.hpp"
-#include "machgui/Network/MultiplayerSession.hpp"
+#include "machgui/GameSetup.hpp"
 
 class MachGuiScrollableText;
 class MachGuiSingleSelectionListBox;
@@ -55,7 +55,7 @@ private:
     static int& chosenNumPlayers();
 
     // Data members...
-    MachGui::MultiplayerSession::GameSettings draft_{};
+    MachGui::SkirmishLaunch draft_{};
     MachGuiScrollableText* pScenarioDesc_;
     MachGuiSingleSelectionListBox* pMapSizeList_;
     MachGuiSingleSelectionListBox* pTerrainTypeList_;

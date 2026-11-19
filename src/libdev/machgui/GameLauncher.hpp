@@ -1,5 +1,6 @@
 #pragma once
 
+#include "machgui/GameSetup.hpp"
 #include "machgui/GameType.hpp"
 
 #include "machphys/machphys.hpp"
@@ -9,7 +10,7 @@
 class MachGuiDbSavedGame;
 class MachGuiDispositionChangeNotifiable;
 class MachGuiMessageBroker;
-class MachGuiStartupData;
+
 class MachInGameScreen;
 class MachLogGameCreationData;
 class RenCursor2d;
@@ -19,6 +20,7 @@ namespace MachGui
 {
 
 class ProgressIndicator;
+class MultiplayerSession;
 
 class GameLauncher
 {
@@ -26,26 +28,24 @@ public:
     GameLauncher(
         W4dSceneManager& sceneManager,
         MachInGameScreen& inGameScreen,
-        MachGuiStartupData& startupData,
         MachGuiDispositionChangeNotifiable& dispositionNotifiable,
         MachGuiMessageBroker& messageBroker,
         RenCursor2d* pMenuCursor,
         GameType& gameType);
 
-    void startCampaign(ProgressIndicator& progress);
-    void startSkirmish(ProgressIndicator& progress);
-    void startMultiplayer(ProgressIndicator& progress);
+    void startCampaign(ProgressIndicator& progress, const CampaignLaunch& launch);
+    void startSkirmish(ProgressIndicator& progress, const SkirmishLaunch& launch);
+    void startMultiplayer(ProgressIndicator& progress, const MultiplayerLaunch& launch, MultiplayerSession& session);
     void startBarePlanet(ProgressIndicator& progress, const std::string& planet, MachPhys::Race race);
 
     void loadSavedGame(MachGuiDbSavedGame& savedGame, ProgressIndicator& progress);
     void unloadGame();
 
 private:
-    void setVictoryCondition(MachLogGameCreationData& gameData);
+    static void setVictoryCondition(MachLogGameCreationData& gameData, VictoryCondition condition);
 
     W4dSceneManager& sceneManager_;
     MachInGameScreen& inGameScreen_;
-    MachGuiStartupData& startupData_;
     MachGuiDispositionChangeNotifiable& dispositionNotifiable_;
     MachGuiMessageBroker& messageBroker_;
     RenCursor2d* pMenuCursor_{};

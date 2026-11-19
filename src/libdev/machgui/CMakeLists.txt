@@ -69,6 +69,9 @@ set(MACHGUI_SOURCES
     FirstPerson.hpp
     GameLauncher.cpp
     GameLauncher.hpp
+    GameSetup.hpp
+    GameSetupPreferences.cpp
+    GameSetupPreferences.hpp
     GameMenuContext.cpp
     GameMenuContext.hpp
     GeneralStatistics.cpp
@@ -167,6 +170,10 @@ set(MACHGUI_SOURCES
     Network/IPXNetworkMode.hpp
     Network/InternetNetworkMode.cpp
     Network/InternetNetworkMode.hpp
+    Network/LobbyConnection.cpp
+    Network/LobbyConnection.hpp
+    Network/LobbySetup.cpp
+    Network/LobbySetup.hpp
     Network/MessageLimits.hpp
     Network/ModemNetworkMode.cpp
     Network/ModemNetworkMode.hpp
@@ -211,8 +218,6 @@ set(MACHGUI_SOURCES
     SoundManager.cpp
     SquadronBank.cpp
     SquadronBank.hpp
-    StartupData.cpp
-    StartupData.hpp
     StartupScreenContext.cpp
     StartupScreenContext.hpp
     StartupScreens.cpp

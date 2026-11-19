@@ -9,7 +9,7 @@
 #include "machgui/PromptText.hpp"
 #include "machgui/Cameras.hpp"
 #include "machgui/ui/MenuText.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/MessageLimits.hpp"
 #include "machgui/InGameChatMessages.hpp"
 #include "machgui/InGameScreen.hpp"
 #include "machlog/Messaging/Network.hpp"

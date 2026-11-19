@@ -16,7 +16,7 @@
 #include "machgui/Network/SerialNetworkMode.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
-#include "machgui/StartupData.hpp"
+#include "machgui/Network/LobbySetup.hpp"
 #include "machgui/StartupScreens.hpp"
 #include "machgui/db/Database.hpp"
 #include "machgui/db/DbPlanet.hpp"
@@ -29,6 +29,7 @@
 
 #include "gui/Manager.hpp"
 #include "gui/ResourceString.hpp"
+#include "gui/ResolvedUiString.hpp"
 
 #include "base/Diag.hpp"
 #include "machlog/Messaging/Network.hpp"
@@ -82,7 +83,7 @@ MachGuiCtxJoin::MachGuiCtxJoin(MachGuiStartupScreens* pStartupScreens)
     });
 
     // Clear join game info.
-    pStartupScreens->startupData()->resetData();
+    pStartupScreens->lobbySetup()->resetData();
     addNewGameListItem();
 
     MachLogNetwork::instance().resetSession();
@@ -183,14 +184,14 @@ void MachGuiCtxJoin::addNewGameListItem()
     // Setup edit box for new game name to be entered into...
     GuiResourceString enterName(IDS_MENU_ENTERGAMENAME);
     pNewGameName_ = new MachGuiEditBoxListBoxItem(pGamesList_, itemWidth, enterName.asString());
-    pNewGameName_->maxChars(MAX_GAMENAME_LEN);
+    pNewGameName_->maxChars(30);
     pNewGameName_->setInputTextChangedCallback([this]() { onNewGameNameTextChanged(); });
     pGamesList_->childrenUpdated();
 }
 
 void MachGuiCtxJoin::onNewGameNameTextChanged()
 {
-    pStartupScreens_->startupData()->newGameName(pNewGameName_->inputText());
+    pStartupScreens_->lobbySetup()->newGameName(pNewGameName_->inputText());
 }
 
 void MachGuiCtxJoin::onGamesListSelectionChanged()
@@ -203,7 +204,7 @@ void MachGuiCtxJoin::onGamesListSelectionChanged()
     {
         if (editingGameName_)
         {
-            pStartupScreens_->startupData()->newGameName(pNewGameName_->inputText());
+            pStartupScreens_->lobbySetup()->newGameName(pNewGameName_->inputText());
 
             changeFocus();
             editingGameName_ = false;
@@ -251,7 +252,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
     MachGuiDbSystem& system = MachGuiDatabase::instance().multiPlayerSystem(MachGuiDatabase::SMALL);
     MachGuiDbPlanet& planet = system.planet(0);
     MachGuiDbScenario& scenario = planet.scenario(0);
-    pStartupScreens_->startupData()->scenario(&scenario);
+    pStartupScreens_->lobbySetup()->scenario(&scenario);
     pStartupScreens_->multiplayerSession().setPlayerCapacity(scenario.maxPlayers(), true);
 
     // Was CREATE pressed...
@@ -259,7 +260,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
     {
         bool isHost = true;
 
-        if (pStartupScreens_->startupData()->newGameName().empty())
+        if (pStartupScreens_->lobbySetup()->newGameName().empty())
         {
             // Display message box. Type in game name to create game.
             pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERGAMENAME);
@@ -273,8 +274,8 @@ bool MachGuiCtxJoin::okayToSwitchContext()
         {
             // Now pass through player name as input in gui to network library
             MachLogNetwork::instance().hostSession(
-                pStartupScreens_->startupData()->newGameName(),
-                pStartupScreens_->startupData()->playerName());
+                pStartupScreens_->lobbySetup()->newGameName(),
+                pStartupScreens_->lobbySetup()->playerName());
 
             if (NetNetwork::currentStatus() != NetNetwork::NETNET_OK)
             {
@@ -283,7 +284,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
                 return false;
             }
 
-            pStartupScreens_->startupData()->resetData();
+            pStartupScreens_->lobbySetup()->resetData();
             pStartupScreens_->multiplayerSession().hostGame(true);
 
             return true;
@@ -306,8 +307,8 @@ bool MachGuiCtxJoin::okayToSwitchContext()
         else
         {
             // Initiate non-blocking join — connection completes in CtxImReady::update
-            MachLogNetwork::instance().beginJoinSession(ipAddress, pStartupScreens_->startupData()->playerName());
-            pStartupScreens_->startupData()->resetData();
+            MachLogNetwork::instance().beginJoinSession(ipAddress, pStartupScreens_->lobbySetup()->playerName());
+            pStartupScreens_->lobbySetup()->resetData();
             pStartupScreens_->multiplayerSession().hostGame(false);
             return true;
         }
