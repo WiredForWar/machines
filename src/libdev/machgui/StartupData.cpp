@@ -135,63 +135,66 @@ void MachGuiStartupData::PlayerInfo::reset()
 }
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-MachGuiStartupData::GameSettings::GameSettings()
-    : mapSizeId_(0)
-    , terrainTypeId_(0)
-    , scenarioId_(0)
-    , playerRace_(MachPhys::Race::RED)
+namespace
 {
-    // Read game settings from registry (or default to initial values)
-    resources_ = (MachLog::ResourcesAvailable)SysRegistry::instance().queryIntegerValue(
+
+MachGuiStartupData::GameSettings loadGameSettings()
+{
+    MachGuiStartupData::GameSettings settings{};
+    settings.playerRace_ = MachPhys::RED;
+    // Read game settings from registry (or default to initial values) game settings from registry (or default to initial values)
+    settings.resources_ = (MachLog::ResourcesAvailable)SysRegistry::instance().queryIntegerValue(
         "Game Settings\\Resources",
         "Value",
         MachLog::RES_HIGH);
 
-    startingResources_ = static_cast<MachLog::StartingResources>(SysRegistry::instance().queryIntegerValue(
+    settings.startingResources_ = static_cast<MachLog::StartingResources>(SysRegistry::instance().queryIntegerValue(
         "Game Settings\\Starting Resources",
         "Value",
         MachLog::STARTING_RESOURCES_DEFAULT));
 
-    startingPosition_ = (MachLog::RandomStarts)SysRegistry::instance().queryIntegerValue(
+    settings.startingPosition_ = (MachLog::RandomStarts)SysRegistry::instance().queryIntegerValue(
         "Game Settings\\Starting Positions",
         "Value",
         MachLog::RANDOM_START_LOCATIONS);
 
-    victoryCondition_ = static_cast<VictoryCondition>(
-        SysRegistry ::instance().queryIntegerValue("Game Settings\\Victory Condition", "Value", VC_DEFAULT));
+    settings.victoryCondition_ = static_cast<MachGuiStartupData::VictoryCondition>(
+        SysRegistry ::instance().queryIntegerValue("Game Settings\\Victory Condition", "Value", MachGuiStartupData::VC_DEFAULT));
 
-    techLevel_ = static_cast<MachLog::TechnologyLevel>(
+    settings.techLevel_ = static_cast<MachLog::TechnologyLevel>(
         SysRegistry::instance().queryIntegerValue("Game Settings\\Tech Level", "Value", MachLog::TECH_LEVEL_DEFAULT));
 
-    fogOfWar_ = SysRegistry::instance().queryBooleanValue("Game Settings\\Fog Of War", "Value", true);
+    settings.fogOfWar_ = SysRegistry::instance().queryBooleanValue("Game Settings\\Fog Of War", "Value", true);
 
-    broadcastAlliances_
+    settings.broadcastAlliances_
         = SysRegistry::instance().queryBooleanValue("Game Settings\\Broadcast Alliances", "Value", false);
 
-    disableFirstPerson_
+    settings.disableFirstPerson_
         = SysRegistry::instance().queryBooleanValue("Game Settings\\Disable First Person", "Value", false);
 
-    superWeapons_ = SysRegistry::instance().queryBooleanValue("Game Settings\\Super Weapons", "Value", true);
+    settings.superWeapons_ = SysRegistry::instance().queryBooleanValue("Game Settings\\Super Weapons", "Value", true);
 
-    numPlayers_ = 4;
+    settings.numPlayers_ = 4;
 
     MexBasicRandom rng = MexBasicRandom::constructSeededFromTime();
-    randomStartsSeed_ = mexRandomInt(&rng, 0, 20000);
+    settings.randomStartsSeed_ = mexRandomInt(&rng, 0, 20000);
+    return settings;
 }
 
-MachGuiStartupData::GameSettings::~GameSettings()
+void saveGameSettings(const MachGuiStartupData::GameSettings& settings)
 {
-    // Update registry
-    SysRegistry::instance().setIntegerValue("Game Settings\\Resources", "Value", resources_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Starting Resources", "Value", startingResources_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Starting Positions", "Value", startingPosition_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Victory Condition", "Value", victoryCondition_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Tech Level", "Value", techLevel_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Fog Of War", "Value", fogOfWar_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Broadcast Alliances", "Value", broadcastAlliances_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Disable First Person", "Value", disableFirstPerson_);
-    SysRegistry::instance().setIntegerValue("Game Settings\\Super Weapons", "Value", superWeapons_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Resources", "Value", settings.resources_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Starting Resources", "Value", settings.startingResources_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Starting Positions", "Value", settings.startingPosition_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Victory Condition", "Value", settings.victoryCondition_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Tech Level", "Value", settings.techLevel_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Fog Of War", "Value", settings.fogOfWar_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Broadcast Alliances", "Value", settings.broadcastAlliances_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Disable First Person", "Value", settings.disableFirstPerson_);
+    SysRegistry::instance().setIntegerValue("Game Settings\\Super Weapons", "Value", settings.superWeapons_);
 }
+
+} // namespace
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -200,6 +203,7 @@ MachGuiStartupData::MachGuiStartupData(MachGuiStartupScreens* pStartupScreens)
     , host_(false)
     , pCtxImReady_(nullptr)
     , pStartupScreens_(pStartupScreens)
+    , gameSettings_(loadGameSettings())
     , playerRace_(MachPhys::RED)
     , terminalMultiPlayerGameProblem_(false)
     , includedInGame_(false)
@@ -226,6 +230,7 @@ MachGuiStartupData::MachGuiStartupData(MachGuiStartupScreens* pStartupScreens)
 MachGuiStartupData::~MachGuiStartupData()
 {
     TEST_INVARIANT;
+    saveGameSettings(gameSettings_);
     NETWORK_STREAM("MachGuiStartupData::~MachGuiStartupData " << static_cast<const void*>(this) << std::endl);
 }
 
