@@ -138,7 +138,6 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     console_ = console;
     pBackdrop_ = nullptr;
     finishApp_ = false;
-    switchGuiRoot_ = false;
     pW4dRoot_ = pRoot;
     pPlayingSmacker_ = nullptr;
     playingCdTrack_ = LOADING_MUSIC;
@@ -353,72 +352,57 @@ void MachGuiStartupScreens::requestExit()
 
 void MachGuiStartupScreens::checkSwitchGuiRoot()
 {
-    if (switchGuiRoot_)
+    const RootChangeRequest request = std::exchange(pendingRootChange_, {});
+    if (std::holds_alternative<std::monostate>(request))
     {
-        DEBUG_STREAM(DIAG_NEIL, "Switching GUI root" << std::endl);
+        if (isGameContext())
+            pInGameScreen_->checkSwitchGuiRoot();
+        return;
+    }
 
-        switchGuiRoot_ = false;
+    DEBUG_STREAM(DIAG_NEIL, "Switching GUI root" << std::endl);
 
-        if (context_ == CTX_GAME)
-        {
+    if (const BarePlanetRequest* pBarePlanet = std::get_if<BarePlanetRequest>(&request))
+    {
+        switchGuiRootToBarePlanet(*pBarePlanet);
+        return;
+    }
+
+    switch (std::get<RootChange>(request))
+    {
+        case RootChange::Campaign:
             switchGuiRootToGame();
-        }
-        else if (context_ == CTX_MULTI_GAME)
-        {
+            break;
+        case RootChange::Skirmish:
+            switchGuiRootToSkirmishGame();
+            break;
+        case RootChange::Multiplayer:
             switchGuiRootToMultiGame();
-        }
-        else if (context_ == CTX_SKIRMISH_GAME)
-        {
-            if (barePlanet_.has_value())
-                switchGuiRootToBarePlanet();
-            else
-                switchGuiRootToSkirmishGame();
-        }
-        else if (context_ == CTX_BACKTOGAME)
-        {
-            // Free up any cached memory used by menus.
+            break;
+        case RootChange::ResumeGame:
             releaseCachedMemory();
-
-            // Make the ingame screen or first person screen the gui root.
             pInGameScreen_->switchBackToInGame();
 
-            // Restart the sim manager to get all the machines moving again.
-            if (gameType_ != MULTIGAME)
-            {
-                // Resume sim if the game wasn't paused when we switched into the menu screens
-                if (! isGamePaused_)
-                    SimManager::instance().resume();
-
-                if (gameType_ == CAMPAIGNGAME)
-                    context_ = CTX_GAME;
-                else
-                    context_ = CTX_SKIRMISH_GAME;
-            }
-            else
+            if (gameType_ == MULTIGAME)
             {
                 context_ = CTX_MULTI_GAME;
             }
-        }
-        else
-        {
-            // Make startup screens the gui root so that it gets drawn on screen.
+            else
+            {
+                if (!isGamePaused_)
+                    SimManager::instance().resume();
+
+                context_ = gameType_ == CAMPAIGNGAME ? CTX_GAME : CTX_SKIRMISH_GAME;
+            }
+            break;
+        case RootChange::Menus:
             becomeRoot();
             GuiManager::instance().keyboardFocus(this);
 
-            // Don't suspend if playing multiplayer game otherwise your gonna get your ass
-            // kicked whilst your changing settings etc.
+            // The simulation continues while a multiplayer menu is open.
             if (gameType_ != MULTIGAME)
-            {
                 SimManager::instance().suspend();
-            }
-        }
-    }
-    else
-    {
-        if (isGameContext())
-        {
-            pInGameScreen_->checkSwitchGuiRoot();
-        }
+            break;
     }
 }
 
@@ -496,20 +480,14 @@ void MachGuiStartupScreens::requestBarePlanet(const std::string& planetName, Mac
 {
     PRE(gameType_ == NOGAME);
 
-    barePlanet_ = BarePlanetRequest{ .name = planetName, .race = race };
-
-    // The load itself happens where a skirmish load happens, at the top of a
-    // loop cycle rather than part way through whatever asked for it.
     switchContext(CTX_SKIRMISH_GAME);
+    if (context_ == CTX_SKIRMISH_GAME)
+        pendingRootChange_ = BarePlanetRequest{ .name = planetName, .race = race };
 }
 
-void MachGuiStartupScreens::switchGuiRootToBarePlanet()
+void MachGuiStartupScreens::switchGuiRootToBarePlanet(const BarePlanetRequest& request)
 {
     PRE(gameType_ == NOGAME);
-    PRE(barePlanet_.has_value());
-
-    const BarePlanetRequest request = barePlanet_.value();
-    barePlanet_.reset();
 
     LoadGameProgressIndicator progressIndicator(xMenuOffset(), yMenuOffset());
 
@@ -1195,21 +1173,13 @@ void MachGuiStartupScreens::switchContext(Context newContext)
         }
     }
 
-    switch (context_)
-    {
-        case CTX_GAME:
-        case CTX_MULTI_GAME:
-        case CTX_SKIRMISH_GAME:
-            switchGuiRoot_ = true;
-            isGamePaused_ = SimManager::instance().isSuspended();
-            break;
-        case CTX_LOADINGEXE:
-            // Blit picture on to backbuffer to stop horrible screen flash when
-            // post loading animation starts playing.
-            // No longer needed, caused some junk to appear on screen
-            //          RenDevice::current()->backSurface().simpleBlit( RenDevice::current()->frontSurface() );
-            break;
-    }
+    const bool leavingGame = isGameContext();
+    if (leavingGame)
+        isGamePaused_ = SimManager::instance().isSuspended();
+
+    // A later context change can replace a handover before the next frame.
+    if (leavingGame || !std::holds_alternative<std::monostate>(pendingRootChange_))
+        pendingRootChange_ = RootChange::Menus;
 
     // Detach the console dropdown before destroying children so it survives
     // context switches — it is owned by pConsoleDropDown_ (unique_ptr), not
@@ -1253,10 +1223,16 @@ void MachGuiStartupScreens::switchContext(Context newContext)
             }
             break;
         case CTX_GAME:
+            contextGame(RootChange::Campaign);
+            break;
         case CTX_MULTI_GAME:
+            contextGame(RootChange::Multiplayer);
+            break;
         case CTX_SKIRMISH_GAME:
+            contextGame(RootChange::Skirmish);
+            break;
         case CTX_BACKTOGAME:
-            contextGame();
+            contextGame(RootChange::ResumeGame);
             break;
         case CTX_PROBEACCLAIMLOGO:
         case CTX_CHARYBDISLOGO:
@@ -2169,9 +2145,9 @@ void MachGuiStartupScreens::contextFinish()
     clearBothBuffers();
 }
 
-void MachGuiStartupScreens::contextGame()
+void MachGuiStartupScreens::contextGame(RootChange request)
 {
-    switchGuiRoot_ = true;
+    pendingRootChange_ = request;
     cursorOn(false);
 
     // A game loaded straight from a planet has no scenario, and so no track of
