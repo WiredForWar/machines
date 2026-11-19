@@ -34,9 +34,6 @@ public:
 
     void buttonEvent(MachGui::ButtonEvent) override;
 
-    void deletePlayer();
-    // PRE( pSelectedPlayer_ );
-
 protected:
     void updatePlayersList();
 
@@ -46,6 +43,7 @@ private:
     MachGuiCtxCampaign(const MachGuiCtxCampaign&) = delete;
     MachGuiCtxCampaign& operator=(const MachGuiCtxCampaign&) = delete;
 
+    void deletePlayer();
     void displayCurrentStatus();
     // Data members...
     MachGuiSingleSelectionListBox* pPlayersList_;

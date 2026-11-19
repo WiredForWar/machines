@@ -8,7 +8,6 @@
 #include "machgui/MenuContext/CtxCampaign.hpp"
 
 #include "machgui/EditBoxListBoxItem.hpp"
-#include "machgui/MessageBoxResponder.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/StartupData.hpp"
@@ -41,28 +40,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-
-class MachGuiPlayerDeleteMessageBoxResponder : public MachGuiMessageBoxResponder
-{
-public:
-    MachGuiPlayerDeleteMessageBoxResponder(MachGuiCtxCampaign* pCampaignCtx)
-        : pCampaignCtx_(pCampaignCtx)
-    {
-    }
-
-    bool okPressed() override
-    {
-        pCampaignCtx_->deletePlayer();
-        return true;
-    }
-
-private:
-    MachGuiCtxCampaign* pCampaignCtx_;
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
 
 MachGuiCtxCampaign::MachGuiCtxCampaign(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sm", pStartupScreens)
@@ -245,7 +222,10 @@ void MachGuiCtxCampaign::buttonEvent(MachGui::ButtonEvent be)
             strings.push_back(pSelectedPlayer_->name());
             pStartupScreens_->displayMsgBox(
                 IDS_MENUMSG_DELETEPLAYER,
-                new MachGuiPlayerDeleteMessageBoxResponder(this),
+                {.onOk = [this] {
+                    deletePlayer();
+                    return true;
+                }},
                 strings);
         }
         else
