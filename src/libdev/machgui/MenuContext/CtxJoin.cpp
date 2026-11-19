@@ -263,7 +263,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
         if (pStartupScreens_->lobbySetup()->newGameName().empty())
         {
             // Display message box. Type in game name to create game.
-            pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERGAMENAME);
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERGAMENAME);
             return false;
         } // Can the network connection be established
         else if (! validNetworkSettings(isHost))
@@ -279,7 +279,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
 
             if (NetNetwork::currentStatus() != NetNetwork::NETNET_OK)
             {
-                pStartupScreens_->displayMsgBox(MachGui::convertNetworkError(NetNetwork::currentStatus()));
+                pStartupScreens_->dialogs().notice(MachGui::convertNetworkError(NetNetwork::currentStatus()));
                 NetNetwork::instance().resetStatus();
                 return false;
             }
@@ -296,7 +296,7 @@ bool MachGuiCtxJoin::okayToSwitchContext()
         if (ipAddress.empty())
         {
             // Display message box. Must choose game to join.
-            pStartupScreens_->displayMsgBox(IDS_MENUMSG_SELECTGAMETOJOIN);
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTGAMETOJOIN);
             return false;
         } // Can the network connection be established
         // Complete rubbish! the connection settings have already been set. Hal 19/11/98

@@ -150,11 +150,11 @@ void MachGuiCtxLoad::buttonEvent(MachGui::ButtonEvent be)
             {
                 GuiStrings strings;
                 strings.push_back(MachGuiDatabase::instance().currentPlayer().name());
-                pStartupScreens_->displayMsgBox(IDS_MENUMSG_SAVEDGAMENOTPLAYERS, strings);
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENOTPLAYERS, strings);
             }
             else
             {
-                pStartupScreens_->displayMsgBox(
+                pStartupScreens_->dialogs().confirm(
                     IDS_MENUMSG_DELETESAVEDGAME,
                     {.onOk = [this] {
                         deleteSavedGame();
@@ -167,7 +167,7 @@ void MachGuiCtxLoad::buttonEvent(MachGui::ButtonEvent be)
     {
         if (!pSelectedSaveGame_)
         {
-            pStartupScreens_->displayMsgBox(IDS_MENUMSG_SELECTSAVEDGAME);
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_SELECTSAVEDGAME);
         }
         else
         {

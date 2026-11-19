@@ -514,7 +514,7 @@ void MachGuiPlayerListItem::updateInfo(
     playerInfo_.ping_ = ping;
     playerInfo_.hasMachinesCD_ = playerHasMachinesCD;
 
-    if (! pStartupScreens_->msgBoxIsBeingDisplayed())
+    if (! pStartupScreens_->dialogs().isOpen())
     {
         changed();
         if (pDropDownList_)

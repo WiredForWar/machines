@@ -18,7 +18,6 @@
 #include "machgui/Network/LobbySetup.hpp"
 #include "machgui/Network/NetworkVariables.hpp"
 #include "machgui/PlayerColour.hpp"
-#include "machgui/MessageBox.hpp"
 #include "machgui/MessageBroker.hpp"
 #include "machgui/MenuTransitions.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
@@ -121,6 +120,7 @@ ProgressIndicator makeLoadGameProgressIndicator(const Gui::Coord& menuOffset)
 MachGuiStartupScreens::MachGuiStartupScreens(
     W4dSceneManager* pSceneManager, W4dRoot* pRoot, System::IConsole* console, IProgressReporter* pReporter)
     : GuiRoot(Gui::toSize(pSceneManager->pDevice()->windowSize()))
+    , dialogs_(*this)
     , popups_(*this)
 {
     pSceneManager_ = pSceneManager;
@@ -132,9 +132,7 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     playingCdTrack_ = LOADING_MUSIC;
     desiredCdTrack_ = LOADING_MUSIC;
     context_ = CTX_LEGALSCREEN;
-    pMsgBox_ = nullptr;
     gameType_ = NOGAME;
-    pCharFocus_ = nullptr;
     ignoreHostLostSystemMessage_ = false;
     cdCheckTime_ = 0.0;
 
@@ -207,6 +205,7 @@ MachGuiStartupScreens::~MachGuiStartupScreens()
         pConsoleDropDown_->detachFromParent();
 
     // Tear down the controls and context while their startup data and focus still exist.
+    dialogs_.dismiss();
     deleteAllChildren();
     pCurrContext_.reset();
 
@@ -467,9 +466,9 @@ void MachGuiStartupScreens::buttonAction(ButtonEvent be, const std::string& wavF
     MachGuiSoundManager::instance().playSound(wavFile);
 
     // Dismiss message box?
-    if (pMsgBox_ && (be == ButtonEvent::OK || be == ButtonEvent::CANCEL))
+    if (dialogs_.isOpen() && (be == ButtonEvent::OK || be == ButtonEvent::CANCEL))
     {
-        handleMessageBoxResponse(be == ButtonEvent::OK);
+        dialogs_.respond(be == ButtonEvent::OK);
         return;
     }
 
@@ -608,6 +607,7 @@ void MachGuiStartupScreens::switchContext(Context newContext)
     }
 
     // Clean up controls from last context
+    dialogs_.dismiss();
     deleteAllChildren();
     pCurrContext_.reset();
 
@@ -723,13 +723,12 @@ void MachGuiStartupScreens::update()
     popups_.update();
 
     // Update the current context if a message box is not being displayed.
-    if (pCurrContext_ && ! pMsgBox_)
+    if (pCurrContext_ && !dialogs_.isOpen())
     {
         pCurrContext_->update();
     }
 
-    if (pMsgBox_)
-        pMsgBox_->update();
+    dialogs_.update();
 
     updateConsoleDropDown();
 }
@@ -1093,12 +1092,12 @@ bool MachGuiStartupScreens::doHandleKeyEvent(const GuiKeyEvent& e)
         processed = processed || doHandleFocusNavigation(e);
 
         // Are we dismissing a message box?
-        if (! processed && pMsgBox_)
+        if (! processed && dialogs_.isOpen())
         {
             processed = true;
 
             if (e.key() == Device::KeyCode::ESCAPE || e.key() == Device::KeyCode::ENTER)
-                handleMessageBoxResponse(e.key() == Device::KeyCode::ENTER);
+                dialogs_.respond(e.key() == Device::KeyCode::ENTER);
         }
 
         if (!processed)
@@ -1744,65 +1743,9 @@ void MachGuiStartupScreens::releaseCachedMemory()
     MachGuiDatabase::instance().clearAllTextData();
 }
 
-void MachGuiStartupScreens::prepareMessageBox()
+DialogHost& MachGuiStartupScreens::dialogs()
 {
-    PRE(pMsgBox_ == nullptr);
-
-    // Save the control that receives typed input while the dialog has focus.
-    pCharFocus_ = GuiManager::instance().charFocusExists() ? &GuiManager::instance().charFocus() : nullptr;
-    GuiManager::instance().removeCharFocus();
-}
-
-void MachGuiStartupScreens::handleMessageBoxResponse(bool accepted)
-{
-    if (pCharFocus_)
-        GuiManager::instance().charFocus(pCharFocus_);
-
-    std::function<bool()>& action = accepted ? messageBoxActions_.onOk : messageBoxActions_.onCancel;
-    if (action && !action())
-        return;
-
-    messageBoxActions_ = {};
-    delete pMsgBox_;
-    pMsgBox_ = nullptr;
-    changed();
-}
-
-void MachGuiStartupScreens::displayMsgBox(uint stringResId)
-{
-    displayOKMsgBox(stringResId, MessageBoxActions{});
-}
-
-void MachGuiStartupScreens::displayMsgBox(uint stringResId, const GuiStrings& strs)
-{
-    prepareMessageBox();
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK, strs);
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
-}
-
-void MachGuiStartupScreens::displayMsgBox(uint stringResId, MessageBoxActions actions, bool yesNo)
-{
-    prepareMessageBox();
-    const MachGuiMessageBox::MBType type = yesNo ? MachGuiMessageBox::MBYESNO : MachGuiMessageBox::MBOKCANCEL;
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, type);
-    messageBoxActions_ = std::move(actions);
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox2.bmp", Gui::uiScaleFactor());
-}
-
-void MachGuiStartupScreens::displayMsgBox(uint stringResId, MessageBoxActions actions, const GuiStrings& strs)
-{
-    prepareMessageBox();
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOKCANCEL, strs);
-    messageBoxActions_ = std::move(actions);
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox2.bmp", Gui::uiScaleFactor());
-}
-
-void MachGuiStartupScreens::displayOKMsgBox(uint stringResId, MessageBoxActions actions)
-{
-    prepareMessageBox();
-    pMsgBox_ = new MachGuiMessageBox(this, stringResId, MachGuiMessageBox::MBOK);
-    messageBoxActions_ = std::move(actions);
-    mSharedBitmaps_.createUpdateNamedBitmap("msgbox", "gui/menu/msgbox.bmp", Gui::uiScaleFactor());
+    return dialogs_;
 }
 
 MachGuiStartupScreens::GameType MachGuiStartupScreens::gameType() const
@@ -1984,13 +1927,8 @@ bool MachGuiStartupScreens::handleDestroyPlayerMessage(const std::string& name)
 
 bool MachGuiStartupScreens::handleSessionLostMessage()
 {
-    displayMsgBox(IDS_MULTI_ERROR_SESSION_LOST_MENUS);
+    dialogs_.notice(IDS_MULTI_ERROR_SESSION_LOST_MENUS);
     return true;
-}
-
-bool MachGuiStartupScreens::msgBoxIsBeingDisplayed() const
-{
-    return (bool)pMsgBox_;
 }
 
 MachGui::MultiplayerSession& MachGuiStartupScreens::multiplayerSession()
@@ -2053,7 +1991,7 @@ void MachGuiStartupScreens::initializeMultiplayerSession()
         },
         .nameChanged = [this](const std::string& name, const std::string& previousName) {
             Config::netPlayerName.set(name);
-            displayMsgBox(IDS_MENUMSG_NAMECHANGE, GuiStrings{name, previousName});
+            dialogs_.notice(IDS_MENUMSG_NAMECHANGE, GuiStrings{name, previousName});
         },
         .settingsReceived = [this] { pLobbySetup_->resolveLobbyScenario(); },
         .prepareSettings = [this] { pLobbySetup_->prepareLobbySettings(); },
@@ -2357,18 +2295,6 @@ bool MachGuiStartupScreens::doHandleFocusNavigation(const GuiKeyEvent& e)
     return processed;
 }
 
-void MachGuiStartupScreens::messageBoxHasFocus(bool newValue)
-{
-    const GuiManager::FocusChain& focusChain = GuiManager::instance().focusChain();
-
-    for (GuiManager::FocusChain::const_iterator iter = focusChain.begin();
-         iter != focusChain.end();
-         ++iter)
-    {
-        (*iter)->suppressFocus(newValue);
-    }
-}
-
 MachGuiDbScenario* MachGuiStartupScreens::workOutWhichScenarioToDefaultTo()
 {
     PRE(MachGuiDatabase::instance().hasCurrentPlayer());
@@ -2421,6 +2347,7 @@ MachGuiDbScenario* MachGuiStartupScreens::workOutWhichScenarioToDefaultTo()
 
 void MachGuiStartupScreens::contextFinishFromLobby()
 {
+    dialogs_.dismiss();
     deleteAllChildren();
     contextFinish();
 }

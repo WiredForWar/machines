@@ -55,7 +55,7 @@ bool MachGuiModemNetworkMode::validNetworkDetails(bool isHost)
 
     if ((pTelNoEntryBox_->text() == "") && (! isHost))
     {
-        startupScreens().displayMsgBox(IDS_MENUMSG_ENTERSERVERTELNO);
+        startupScreens().dialogs().notice(IDS_MENUMSG_ENTERSERVERTELNO);
         valid = false;
     }
     return valid;

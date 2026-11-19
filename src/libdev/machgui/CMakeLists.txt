@@ -345,6 +345,8 @@ set(MACHGUI_SOURCES
     root.hpp
     ui/CheckBox.cpp
     ui/CheckBox.hpp
+    ui/DialogHost.cpp
+    ui/DialogHost.hpp
     ui/MenuButton.cpp
     ui/MenuButton.hpp
     ui/MenuStyle.cpp

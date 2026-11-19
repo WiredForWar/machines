@@ -83,7 +83,7 @@ bool MachGuiNetworkProtocolMode::connectionSetHelper(NetNetwork::NetNetworkStatu
     }
     if (! valid)
     {
-        startupScreens().displayMsgBox(error);
+        startupScreens().dialogs().notice(error);
         // Set network to a valid state
         MachLogGameSession::instance().end();
     }

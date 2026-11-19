@@ -17,6 +17,7 @@
 #include "machgui/MenuContext/ButtonEvent.hpp"
 #include "machgui/MenuContext/MenuScreen.hpp"
 #include "machgui/MusicTrack.hpp"
+#include "machgui/ui/DialogHost.hpp"
 #include "machgui/ui/PopupHost.hpp"
 
 #include "base/base.hpp"
@@ -36,7 +37,6 @@
 class AfxResourceLib;
 class MachGuiConsoleDropDown;
 class MachGuiDispositionChangeNotifiable;
-class MachGuiMessageBox;
 class RenCursor2d;
 class W4dSceneManager;
 class MachInGameScreen;
@@ -150,24 +150,7 @@ public:
 
     MachGui::PopupHost& popups();
 
-    struct MessageBoxActions
-    {
-        // An action returns false to leave the message box open.
-        std::function<bool()> onOk{};
-        std::function<bool()> onCancel{};
-    };
-
-    // Display a notice with one OK button.
-    void displayMsgBox(uint stringResId);
-    void displayMsgBox(uint stringResId, const GuiStrings&);
-    void displayOKMsgBox(uint stringResId, MessageBoxActions actions);
-
-    // Display a modal confirmation with OK/Cancel or Yes/No buttons.
-    void displayMsgBox(uint stringResId, MessageBoxActions actions, bool yesNo = false);
-    void displayMsgBox(uint stringResId, MessageBoxActions actions, const GuiStrings&);
-
-    // Find out if message box is on the screen
-    bool msgBoxIsBeingDisplayed() const;
+    MachGui::DialogHost& dialogs();
 
     // Get at the ingame screen gui root.
     MachInGameScreen& inGameScreen();
@@ -225,9 +208,6 @@ public:
     void initializeVolumes();
     void initializeCursorOptions();
     void initializeConsoleDropDown();
-
-    // Withhold the focus from the menu while a message box is up.
-    void messageBoxHasFocus(bool);
 
     // this is set to true when games are terminating due to loss of host
     // Slightly different flow (such as message boxes) are displayed.
@@ -308,8 +288,6 @@ private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiStartupScreens& t);
 
     void initializeMultiplayerSession();
-    void prepareMessageBox();
-    void handleMessageBoxResponse(bool accepted);
 
     void contextAnimation();
     // void contextFinish();
@@ -377,8 +355,7 @@ private:
     PhysAbsoluteTime cdCheckTime_; // Only check cd once every 60 seconds
     bool endGame_;
     MachGui::ButtonEvent lastButtonEvent_;
-    MachGuiMessageBox* pMsgBox_; // Displays a message box with OK or OK/Cancel buttons
-    MessageBoxActions messageBoxActions_{};
+    MachGui::DialogHost dialogs_;
     GameType gameType_;
     std::unique_ptr<MachGui::GameMenuContext> pCurrContext_{};
     MachGui::LobbySetup* pLobbySetup_;
@@ -388,7 +365,6 @@ private:
     MachGuiMessageBroker* pMessageBroker_;
     MachGui::PopupHost popups_;
     SmackerAnims smackerAnims_; // list of smacker animations to play
-    GuiDisplayable* pCharFocus_; // Store the char focus whilst the message box is displayed
     bool isGamePaused_{};
     bool pendingScreenShot_{};
     std::string pendingScreenShotName_{};

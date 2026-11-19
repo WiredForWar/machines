@@ -16,14 +16,16 @@
 #include "gui/Displayable.hpp"
 #include "gui/Root.hpp"
 
-class MachGuiStartupScreens;
+namespace MachGui
+{
+class DialogHost;
+}
 
 class MachGuiChatWindow : public GuiDisplayable
 // Canonical form revoked
 {
 public:
-    // TODO: Eliminate entirely MachGuiStartupScreens from this constructor
-    MachGuiChatWindow(GuiRoot* pRootParent, MachGuiStartupScreens* pStartupScreens, const Gui::Box& box);
+    MachGuiChatWindow(GuiRoot* pRootParent, const MachGui::DialogHost& dialogs, const Gui::Box& box);
     ~MachGuiChatWindow() override;
 
     static void addText(const std::string& text);
@@ -54,8 +56,7 @@ private:
     // A GuiRoot such as MachGuiStartupScreens
     GuiRoot* pRootParent_;
 
-    // TODO: Eliminate dependency. Still required for message box stuff >.<
-    DECL_DEPRECATED MachGuiStartupScreens* pStartupScreens_;
+    const MachGui::DialogHost& dialogs_;
 };
 
 #endif

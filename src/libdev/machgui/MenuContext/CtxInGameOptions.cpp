@@ -166,7 +166,7 @@ bool MachGuiCtxInGameOptions::okayToSwitchContext()
     {
         if (NetNetwork::instance().isLobbiedGame())
         {
-            pStartupScreens_->displayMsgBox(
+            pStartupScreens_->dialogs().confirm(
                 IDS_MENUMSG_QUIT,
                 {.onOk = [this] {
                     pStartupScreens_->unloadGame();
