@@ -73,3 +73,20 @@ TEST(MultiplayerSessionTests, DuplicateMaximumLengthNameFitsInTheRoster)
     EXPECT_EQ(session.availablePlayers().front(), assignedName);
     EXPECT_STREQ(session.players()[1].playerName_, assignedName.c_str());
 }
+
+TEST(MultiplayerSessionTests, DisconnectedGuestCanRejoinWithTheSameName)
+{
+    MultiplayerSession session("Host", 1, {});
+    session.hostGame(true);
+    session.receivedJoinMessage("Guest", 2);
+    session.removeLobbyPlayer("Guest");
+
+    EXPECT_TRUE(session.availablePlayers().empty());
+    EXPECT_EQ(session.players()[1].status_, MultiplayerSession::PlayerInfo::OPEN);
+
+    session.receivedJoinMessage("Guest", 2);
+
+    ASSERT_EQ(session.availablePlayers().size(), 1);
+    EXPECT_EQ(session.availablePlayers().front(), "Guest");
+    EXPECT_STREQ(session.players()[1].playerName_, "Guest");
+}
