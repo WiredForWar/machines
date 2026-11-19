@@ -67,6 +67,8 @@ set(MACHGUI_SOURCES
     FactoryBuffer.hpp
     FirstPerson.cpp
     FirstPerson.hpp
+    GameLauncher.cpp
+    GameLauncher.hpp
     GameMenuContext.cpp
     GameMenuContext.hpp
     GeneralStatistics.cpp
