@@ -138,7 +138,7 @@ bool MachGuiSingleSelectionListBox::doHandleNavigationKey(
         // Select the new item
         if (pPreviousItem)
         {
-            doNavSelectNewItem(pPreviousItem);
+            pPreviousItem->activate();
             retValue = true;
         }
     }
@@ -159,11 +159,11 @@ bool MachGuiSingleSelectionListBox::doHandleNavigationKey(
         {
             if (i != listItems_.end())
             {
-                doNavSelectNewItem((*i));
+                (*i)->activate();
             }
             else
             {
-                doNavSelectNewItem(listItems_.front());
+                listItems_.front()->activate();
             }
 
             retValue = true;
@@ -182,12 +182,6 @@ bool MachGuiSingleSelectionListBox::isFocusEnabled() const
 ctl_pvector<MachGuiSingleSelectionListBoxItem>& MachGuiSingleSelectionListBox::listItems()
 {
     return listItems_;
-}
-
-// virtual
-void MachGuiSingleSelectionListBox::doNavSelectNewItem(MachGuiSingleSelectionListBoxItem* pItem)
-{
-    pItem->activate();
 }
 
 /* End SSLISTBX.CPP *************************************************/

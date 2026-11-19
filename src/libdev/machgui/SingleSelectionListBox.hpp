@@ -51,7 +51,6 @@ public:
 protected:
     void doDisplay() override;
 
-    virtual void doNavSelectNewItem(MachGuiSingleSelectionListBoxItem*);
 
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiSingleSelectionListBox& t);
