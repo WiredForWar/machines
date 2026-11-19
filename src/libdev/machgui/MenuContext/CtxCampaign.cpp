@@ -185,7 +185,7 @@ bool MachGuiCtxCampaign::okayToSwitchContext()
             }
             else
             {
-                pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERPLAYERNAME);
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
                 return false;
             }
         }
@@ -193,7 +193,7 @@ bool MachGuiCtxCampaign::okayToSwitchContext()
         {
             if (! pSelectedPlayer_)
             {
-                pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERPLAYERNAME);
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERPLAYERNAME);
                 return false;
             }
         }
@@ -211,7 +211,7 @@ void MachGuiCtxCampaign::buttonEvent(MachGui::ButtonEvent be)
     if (be == MachGui::ButtonEvent::NEW)
     {
         pNewPlayerName_->selectThisItem();
-        pStartupScreens_->displayMsgBox(IDS_MENUMSG_NEWPLAYERNAME);
+        pStartupScreens_->dialogs().notice(IDS_MENUMSG_NEWPLAYERNAME);
     }
     else if (be == MachGui::ButtonEvent::DELETE)
     {
@@ -220,7 +220,7 @@ void MachGuiCtxCampaign::buttonEvent(MachGui::ButtonEvent be)
             // Confirm deletion. Display players name in delete msg.
             GuiStrings strings;
             strings.push_back(pSelectedPlayer_->name());
-            pStartupScreens_->displayMsgBox(
+            pStartupScreens_->dialogs().confirm(
                 IDS_MENUMSG_DELETEPLAYER,
                 {.onOk = [this] {
                     deletePlayer();

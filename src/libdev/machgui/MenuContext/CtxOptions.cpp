@@ -346,7 +346,7 @@ void MachGuiCtxOptions::applyOptions()
 
     if (notice)
     {
-        pStartupScreens_->displayOKMsgBox(
+        pStartupScreens_->dialogs().notice(
             *notice,
             {.onOk = [this] {
                 exitFromOptions_ = true;

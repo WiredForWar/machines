@@ -214,7 +214,7 @@ MachGuiCtxImReady::MachGuiCtxImReady(MachGuiStartupScreens* pStartupScreens)
     pCancelBtn->escapeControl(true);
 
     // Chat window...
-    pChatWindow_ = new MachGuiChatWindow(pStartupScreens, pStartupScreens, Gui::Box(31, 113, 345, 322) * MachGui::menuScaleFactor());
+    pChatWindow_ = new MachGuiChatWindow(pStartupScreens, pStartupScreens->dialogs(), Gui::Box(31, 113, 345, 322) * MachGui::menuScaleFactor());
 
     GuiBmpFont font(Gui::getFont(MachGui::Menu::smallFontLight()));
 
@@ -389,11 +389,11 @@ void MachGuiCtxImReady::update()
                 GuiStrings strs;
                 strs.push_back(versionNumberToString(NetNetwork::instance().remoteVersionNumber()));
                 strs.push_back(versionNumberToString(machinesVersionNumber()));
-                pStartupScreens_->displayMsgBox(IDS_MENUMSG_NETVERSIONMISMATCH, strs);
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_NETVERSIONMISMATCH, strs);
             }
             else
             {
-                pStartupScreens_->displayMsgBox(MachGui::convertNetworkError(failStatus));
+                pStartupScreens_->dialogs().notice(MachGui::convertNetworkError(failStatus));
             }
             return;
         }
@@ -640,7 +640,7 @@ bool MachGuiCtxImReady::okayToSwitchContext()
             // if we got into this screen via a lobby session then we need to terminate correctly at this point.
             if (NetNetwork::instance().isLobbiedGame() && ! pStartupScreens_->ignoreHostLostSystemMessage())
             {
-                pStartupScreens_->displayMsgBox(
+                pStartupScreens_->dialogs().confirm(
                     IDS_MENUMSG_QUIT,
                     {.onOk = [this] {
                         sendCancelMessage();

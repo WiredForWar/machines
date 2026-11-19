@@ -172,7 +172,7 @@ bool MachGuiCtxSave::okayToSwitchContext()
                     if (! saveSuccess)
                     {
                         // Display error message, game failed to save...
-                        pStartupScreens_->displayMsgBox(IDS_MENUMSG_SAVEFAIL);
+                        pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEFAIL);
                     }
 
                     return saveSuccess;
@@ -180,13 +180,13 @@ bool MachGuiCtxSave::okayToSwitchContext()
                 else
                 {
                     // Display error message, name is not unique...
-                    pStartupScreens_->displayMsgBox(IDS_MENUMSG_SAVEDGAMENAMEEXISTS);
+                    pStartupScreens_->dialogs().notice(IDS_MENUMSG_SAVEDGAMENAMEEXISTS);
                     return false;
                 }
             }
             else
             {
-                pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERSAVEGAMENAME);
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
                 return false;
             }
         }
@@ -194,7 +194,7 @@ bool MachGuiCtxSave::okayToSwitchContext()
         {
             if (! pSelectedSaveGame_)
             {
-                pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERSAVEGAMENAME);
+                pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERSAVEGAMENAME);
                 return false;
             }
             else
@@ -217,7 +217,7 @@ void MachGuiCtxSave::buttonEvent(MachGui::ButtonEvent be)
     {
         if (pSelectedSaveGame_)
         {
-            pStartupScreens_->displayMsgBox(
+            pStartupScreens_->dialogs().confirm(
                 IDS_MENUMSG_DELETESAVEDGAME,
                 {.onOk = [this] {
                     deleteSavedGame();

@@ -130,7 +130,7 @@ bool MachGuiCtxMainMenu::okayToSwitchContext()
 {
     if (pStartupScreens_->lastButtonEvent() == MachGui::ButtonEvent::DUMMY_OK)
     {
-        pStartupScreens_->displayMsgBox(
+        pStartupScreens_->dialogs().confirm(
             IDS_MENUMSG_QUIT,
             {.onOk = [this] {
                 quit_ = true;

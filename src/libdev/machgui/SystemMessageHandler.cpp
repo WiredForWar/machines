@@ -47,6 +47,7 @@ public:
         MachLogGameSession::instance().end();
         NETWORK_STREAM("MachGuiSessionLostGameTerminatorEvent::execute contextFinish\n");
         // Changed
+        pStartupScreens_->dialogs().dismiss();
         pStartupScreens_->deleteAllChildren();
         //      pStartupScreens_->contextFinishFromLobby();
         //      NETWORK_STREAM("MachGuiSessionLostGameTerminatorEvent::execute DONE\n" );

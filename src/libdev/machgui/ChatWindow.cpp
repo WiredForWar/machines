@@ -6,17 +6,19 @@
 //  Definitions of non-inline non-template methods and global functions
 
 #include "machgui/ChatWindow.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/ui/DialogHost.hpp"
+
+#include "gui/Root.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "machgui/ui/MenuText.hpp"
 #include "gui/Font.hpp"
 #include "gui/GuiPainter.hpp"
 #include "machgui/menus_helper.hpp"
 
-MachGuiChatWindow::MachGuiChatWindow(GuiRoot* pRootParent, MachGuiStartupScreens* pStartupScreens, const Gui::Box& box)
-    : GuiDisplayable(pStartupScreens, box)
+MachGuiChatWindow::MachGuiChatWindow(GuiRoot* pRootParent, const MachGui::DialogHost& dialogs, const Gui::Box& box)
+    : GuiDisplayable(pRootParent, box)
     , pRootParent_(pRootParent)
-    , pStartupScreens_(pStartupScreens)
+    , dialogs_(dialogs)
 {
     GuiBmpFont font(Gui::getFont(MachGui::Menu::smallFontLight()));
     // Work out how may lines we can display in the chat window
@@ -112,7 +114,7 @@ void MachGuiChatWindow::addText(const std::string& text)
     if (chatWindow())
     {
         // Don't update if message box is filling screen
-        if (! chatWindow()->pStartupScreens_->msgBoxIsBeingDisplayed())
+        if (! chatWindow()->dialogs_.isOpen())
         {
             chatWindow()->changed();
         }

@@ -7,7 +7,6 @@
 
 #include "machgui/MessageBox.hpp"
 
-#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "machgui/menus_helper.hpp"
@@ -17,79 +16,32 @@
 
 #include "gui/GuiPainter.hpp"
 #include "gui/Manager.hpp"
-
-MachGuiMessageBox::MachGuiMessageBox(MachGuiStartupScreens* pStartupScreens, uint stringResId, MBType mbType)
-    : GuiDisplayable(pStartupScreens, Gui::Box(0, 0, 640, 480) * MachGui::menuScaleFactor(), GuiDisplayable::LAYER5)
-    , mbType_(mbType)
-    , pStartupScreens_(pStartupScreens)
-{
-    animations_.init(this, animationFile(mbType), MachGui::menuScaleFactor());
-    // Disable focus on all non-message box controls
-    pStartupScreens->messageBoxHasFocus(true);
-
-    new MachGuiMenuText(
-        this,
-        Gui::Box(203, 157, 484, 293) * MachGui::menuScaleFactor(),
-        stringResId,
-        MachGui::Menu::font(),
-        MachGui::Menu::menuLightTextOptions(),
-        Gui::AlignLeft);
-
-    displayButtons(pStartupScreens);
-
-    changed();
-
-    useFastSecondDisplay(false);
-
-    TEST_INVARIANT;
-}
+#include "gui/Root.hpp"
 
 MachGuiMessageBox::MachGuiMessageBox(
-    MachGuiStartupScreens* pStartupScreens,
-    uint stringResId,
-    MBType mbType,
-    const GuiStrings& strs)
-    : GuiDisplayable(pStartupScreens, Gui::Box(0, 0, 640, 480) * MachGui::menuScaleFactor(), GuiDisplayable::LAYER5)
-    , mbType_(mbType)
-    , pStartupScreens_(pStartupScreens)
+    GuiRoot& parent, const std::string& text, MBType type, const Response& respond)
+    : GuiDisplayable(&parent, Gui::Box(0, 0, 640, 480) * MachGui::menuScaleFactor(), GuiDisplayable::LAYER5)
+    , mbType_(type)
+    , parent_(parent)
 {
-    animations_.init(this, animationFile(mbType), MachGui::menuScaleFactor());
-    // Disable focus on all non-message box controls
-    pStartupScreens->messageBoxHasFocus(true);
-
-    std::string wholeStr = Gui::formatResourceString(stringResId, strs);
-
+    animations_.init(this, animationFile(type), MachGui::menuScaleFactor());
     new MachGuiMenuText(
         this,
         Gui::Box(203, 157, 484, 293) * MachGui::menuScaleFactor(),
-        wholeStr,
+        text,
         MachGui::Menu::font(),
         MachGui::Menu::menuLightTextOptions(),
         Gui::AlignLeft);
 
-    displayButtons(pStartupScreens);
-
+    displayButtons(respond);
     changed();
-
     useFastSecondDisplay(false);
-
-    TEST_INVARIANT;
-}
-
-MachGuiMessageBox::~MachGuiMessageBox()
-{
-    TEST_INVARIANT;
-
-    //delete pAnimations_;
-
-    // Re-enable focus on all non-message box controls
-    pStartupScreens_->messageBoxHasFocus(false);
 }
 
 // virtual
 void MachGuiMessageBox::doDisplay()
 {
-    auto backdrop = pStartupScreens_->getSharedBitmaps()->getNamedBitmap("backdrop");
+    auto backdrop = parent_.getSharedBitmaps()->getNamedBitmap("backdrop");
     const auto backdropSize = backdrop->requestedSize().isNull() ? backdrop->size() : backdrop->requestedSize();
     using namespace machgui::helper::menus;
     // If the backdrop is the screen size, this would be the true top-left.
@@ -124,52 +76,24 @@ void MachGuiMessageBox::update()
     animations_.update();
 }
 
-void MachGuiMessageBox::displayButtons(MachGuiStartupScreens* pStartupScreens)
+void MachGuiMessageBox::displayButtons(const Response& respond)
 {
-    if (mbType_ == MBOKCANCEL)
+    const auto scale = MachGui::menuScaleFactor();
+    const Gui::Box right(348, 324, 491, 355);
+    const Gui::Box left(175, 324, 319, 355);
+
+    if (mbType_ != MBOK)
     {
-        MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-            pStartupScreens,
-            Gui::Box(348, 324, 491, 355) * MachGui::menuScaleFactor(),
-            IDS_MENUBTN_CANCEL,
-            MachGui::ButtonEvent::CANCEL,
-            this);
-        MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-            pStartupScreens,
-            Gui::Box(175, 324, 319, 355) * MachGui::menuScaleFactor(),
-            IDS_MENUBTN_OK,
-            MachGui::ButtonEvent::OK,
-            this);
-        pOkBtn->hasFocus(true);
-        pCancelBtn->escapeControl(true);
+        auto* cancel = new MachGuiMenuButton(
+            this, right * scale, mbType_ == MBYESNO ? IDS_MENUBTN_NO : IDS_MENUBTN_CANCEL,
+            [respond] { respond(false); });
+        cancel->escapeControl(true);
     }
-    else if (mbType_ == MBOK)
-    {
-        MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-            pStartupScreens,
-            Gui::Box(348, 324, 491, 355) * MachGui::menuScaleFactor(),
-            IDS_MENUBTN_OK,
-            MachGui::ButtonEvent::OK,
-            this);
-        pOkBtn->hasFocus(true);
-    }
-    else if (mbType_ == MBYESNO)
-    {
-        MachGuiMenuButton* pCancelBtn = new MachGuiMenuButton(
-            pStartupScreens,
-            Gui::Box(348, 324, 491, 355) * MachGui::menuScaleFactor(),
-            IDS_MENUBTN_NO,
-            MachGui::ButtonEvent::CANCEL,
-            this);
-        MachGuiMenuButton* pOkBtn = new MachGuiMenuButton(
-            pStartupScreens,
-            Gui::Box(175, 324, 319, 355) * MachGui::menuScaleFactor(),
-            IDS_MENUBTN_YES,
-            MachGui::ButtonEvent::OK,
-            this);
-        pOkBtn->hasFocus(true);
-        pCancelBtn->escapeControl(true);
-    }
+
+    auto* ok = new MachGuiMenuButton(
+        this, (mbType_ == MBOK ? right : left) * scale, mbType_ == MBYESNO ? IDS_MENUBTN_YES : IDS_MENUBTN_OK,
+        [respond] { respond(true); });
+    ok->hasFocus(true);
 }
 
 const GuiBitmap& MachGuiMessageBox::image() const

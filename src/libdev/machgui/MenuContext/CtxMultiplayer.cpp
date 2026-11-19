@@ -117,7 +117,7 @@ bool MachGuiCtxMultiplayer::okayToSwitchContext()
         if (playerName.empty()|| // No name entered
             pSingleLineEditBox_->clearTextOnNextChar())
         {
-            pStartupScreens_->displayMsgBox(IDS_MENUMSG_ENTERNAME);
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_ENTERNAME);
 
             return false;
         } // stricmp
@@ -128,13 +128,13 @@ bool MachGuiCtxMultiplayer::okayToSwitchContext()
             || strcasecmp(pSingleLineEditBox_->text().c_str(), MachGui::computerText().c_str()) == 0
             || strcasecmp(pSingleLineEditBox_->text().c_str(), MachGui::unavailableText().c_str()) == 0)
         {
-            pStartupScreens_->displayMsgBox(IDS_MENUMSG_INVALIDNAME);
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_INVALIDNAME);
 
             return false;
         }
         else if (!MachGui::lobbyConnectionType().has_value()) // No connection type specified
         {
-            pStartupScreens_->displayMsgBox(IDS_MENUMSG_CONNECTIONTYPE);
+            pStartupScreens_->dialogs().notice(IDS_MENUMSG_CONNECTIONTYPE);
 
             return false;
         }
@@ -160,7 +160,7 @@ bool MachGuiCtxMultiplayer::okayToSwitchContext()
                     errorId = IDS_MENUMSG_NETUNDEFINEDERROR;
                     break;
             }
-            pStartupScreens_->displayMsgBox(errorId);
+            pStartupScreens_->dialogs().notice(errorId);
 
             return false;
         }

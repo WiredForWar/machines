@@ -8,12 +8,12 @@
 #include "machgui/Animation.hpp"
 
 #include "gui/Displayable.hpp"
-#include "gui/ResourceString.hpp"
-
 #include "base/base.hpp"
 
-class MachGuiStartupScreens;
-class GuiImage;
+#include <functional>
+#include <string>
+
+class GuiRoot;
 
 class MachGuiMessageBox : public GuiDisplayable
 // Canonical form revoked
@@ -26,9 +26,9 @@ public:
         MBYESNO
     };
 
-    MachGuiMessageBox(MachGuiStartupScreens*, uint stringResId, MBType);
-    MachGuiMessageBox(MachGuiStartupScreens*, uint stringResId, MBType, const GuiStrings&);
-    ~MachGuiMessageBox() override;
+    using Response = std::function<void(bool)>;
+
+    MachGuiMessageBox(GuiRoot& parent, const std::string& text, MBType type, const Response& respond);
 
     void CLASS_INVARIANT;
 
@@ -44,13 +44,13 @@ private:
     MachGuiMessageBox(const MachGuiMessageBox&) = delete;
     MachGuiMessageBox& operator=(const MachGuiMessageBox&) = delete;
 
-    void displayButtons(MachGuiStartupScreens*);
+    void displayButtons(const Response& respond);
     static SysPathName animationFile(MBType);
 
     // Data members...
     MachGuiAnimations animations_;
     MBType mbType_;
-    MachGuiStartupScreens* pStartupScreens_;
+    GuiRoot& parent_;
 };
 
 /* End MSGBOX.HPP ***************************************************/
