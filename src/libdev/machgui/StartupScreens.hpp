@@ -207,6 +207,9 @@ public:
     // Change to new context. Note that a context can refuse to give up focus if mandatory info is missing for example.
     void switchContext(Context);
 
+    // Open a menu using its transition animation when enabled.
+    void navigateTo(Context destination, bool animate);
+
     static void releaseCachedMemory();
 
     // Get the context that we are currently in.
@@ -414,8 +417,6 @@ private:
 
     void prepareMessageBox();
     void handleMessageBoxResponse(bool accepted);
-
-    void navigateTo(Context destination, bool animate);
 
     void contextAnimation();
     // void contextFinish();
