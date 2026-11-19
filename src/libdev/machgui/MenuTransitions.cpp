@@ -8,8 +8,8 @@ namespace MachGui::MenuTransitions
 namespace
 {
 
-using Context = MachGuiStartupScreens::Context;
-using enum MachGuiStartupScreens::Context;
+using Context = MenuScreen;
+using enum MenuScreen;
 
 #ifdef DEMO
 constexpr bool cDemoVersion{true};

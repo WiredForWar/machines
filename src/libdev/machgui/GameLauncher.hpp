@@ -1,10 +1,19 @@
 #pragma once
 
-#include "machgui/StartupScreens.hpp"
+#include "machgui/GameType.hpp"
+
+#include "machphys/machphys.hpp"
 
 #include <string>
 
+class MachGuiDbSavedGame;
+class MachGuiDispositionChangeNotifiable;
+class MachGuiMessageBroker;
+class MachGuiStartupData;
+class MachInGameScreen;
 class MachLogGameCreationData;
+class RenCursor2d;
+class W4dSceneManager;
 
 namespace MachGui
 {
@@ -21,7 +30,7 @@ public:
         MachGuiDispositionChangeNotifiable& dispositionNotifiable,
         MachGuiMessageBroker& messageBroker,
         RenCursor2d* pMenuCursor,
-        MachGuiStartupScreens::GameType& gameType);
+        GameType& gameType);
 
     void startCampaign(ProgressIndicator& progress);
     void startSkirmish(ProgressIndicator& progress);
@@ -40,7 +49,7 @@ private:
     MachGuiDispositionChangeNotifiable& dispositionNotifiable_;
     MachGuiMessageBroker& messageBroker_;
     RenCursor2d* pMenuCursor_{};
-    MachGuiStartupScreens::GameType& gameType_;
+    GameType& gameType_;
 };
 
 } // namespace MachGui

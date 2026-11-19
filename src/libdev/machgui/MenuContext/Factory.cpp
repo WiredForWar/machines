@@ -21,9 +21,9 @@
 namespace MachGui
 {
 
-std::unique_ptr<GameMenuContext> makeMenuContext(MachGuiStartupScreens& screens, MachGuiStartupScreens::Context context)
+std::unique_ptr<GameMenuContext> makeMenuContext(MachGuiStartupScreens& screens, MenuScreen context)
 {
-    using enum MachGuiStartupScreens::Context;
+    using enum MenuScreen;
 
     switch (context)
     {

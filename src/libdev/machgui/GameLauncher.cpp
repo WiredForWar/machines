@@ -35,8 +35,6 @@
 namespace MachGui
 {
 
-using enum MachGuiStartupScreens::GameType;
-
 GameLauncher::GameLauncher(
     W4dSceneManager& sceneManager,
     MachInGameScreen& inGameScreen,
@@ -44,7 +42,7 @@ GameLauncher::GameLauncher(
     MachGuiDispositionChangeNotifiable& dispositionNotifiable,
     MachGuiMessageBroker& messageBroker,
     RenCursor2d* pMenuCursor,
-    MachGuiStartupScreens::GameType& gameType)
+    GameType& gameType)
     : sceneManager_(sceneManager)
     , inGameScreen_(inGameScreen)
     , startupData_(startupData)

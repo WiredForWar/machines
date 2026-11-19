@@ -11,6 +11,7 @@
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/StartupData.hpp"
+#include "machgui/StartupScreens.hpp"
 #include "machgui/gui.hpp"
 #include "machgui/internal/strings.hpp"
 #include "machgui/ui/MenuButton.hpp"

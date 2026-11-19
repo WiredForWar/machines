@@ -17,7 +17,6 @@
 #include "ctl/PtrVector.hpp"
 #include "ctl/CountedPtr.hpp"
 #include "ctl/Vector.hpp"
-#include "machgui/StartupScreens.hpp"
 #include "render/Display.hpp"
 
 class MachGuiSlideBar;

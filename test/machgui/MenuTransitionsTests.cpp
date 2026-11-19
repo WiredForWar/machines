@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 using namespace MachGui;
-using enum MachGuiStartupScreens::Context;
+using enum MachGui::MenuScreen;
 
 TEST(MenuTransitionsTests, LeavingMultiplayerOptionsReturnsToJoin)
 {

@@ -12,6 +12,11 @@
 #ifndef _MACHINES_STARTUP_HPP
 #define _MACHINES_STARTUP_HPP
 
+#include "machgui/GameType.hpp"
+#include "machgui/MenuContext/ButtonEvent.hpp"
+#include "machgui/MenuContext/MenuScreen.hpp"
+#include "machgui/MusicTrack.hpp"
+
 #include "base/base.hpp"
 #include "device/Keyboard.hpp"
 #include "gui/Root.hpp"
@@ -60,44 +65,6 @@ class IConsole;
 
 } // namespace System
 
-namespace MachGui
-{
-
-enum class ButtonEvent
-{
-    NO_IMP,
-    SINGLEPLAYER,
-    EXIT,
-    STARTGAME,
-    CAMPAIGN,
-    MOVIES,
-    MULTIPLAYER,
-    CONTINUE,
-    JOIN,
-    CREATE,
-    SHOWGAMES,
-    LOADGAME,
-    SAVEGAME,
-    OPTIONS,
-    SKIRMISH,
-    SETTINGS,
-    OK,
-    IMREADY,
-    START,
-    BRIEFING,
-    HOTKEYS,
-    RESTART,
-    NEW,
-    DELETE,
-    HINTS,
-    OBJECTIVES,
-    CANCEL,
-    STATISTICS,
-    DUMMY_OK
-};
-
-} // namespace MachGui
-
 class MachGuiStartupScreens : public GuiRoot
 // Canonical form revoked
 {
@@ -132,15 +99,8 @@ public:
     // Switch mouse cursor on/off
     void cursorOn(bool);
 
-    enum Music
-    {
-        DONT_PLAY_CD = -1,
-        MENU_MUSIC = 0,
-        VICTORY_MUSIC = 1,
-        DEFEAT_MUSIC = 2,
-        LOADING_MUSIC = 3,
-        DEFAULT_INGAME_MUSIC = 8
-    };
+    using Music = MachGui::MusicTrack;
+    using enum Music;
 
     // Indicate what music you'd like to hear.
     void desiredCdTrack(Music);
@@ -148,62 +108,8 @@ public:
     // Holdall for data setup by startup screens.
     MachGuiStartupData* startupData();
 
-    enum Context
-    {
-        CTX_LEGALSCREEN,
-        CTX_DEMO,
-        CTX_PROBEACCLAIMLOGO,
-        CTX_CHARYBDISLOGO,
-        CTX_INTROANIMATION,
-        // Standard contexts
-        CTX_MAINMENU,
-        CTX_SINGLEPLAYER,
-        CTX_CAMPAIGN,
-        CTX_VICTORY,
-        CTX_DEFEAT,
-        CTX_MULTIPLAYER,
-        CTX_JOIN,
-        CTX_IMREADY,
-        CTX_OPTIONS,
-        CTX_IGOPTIONS,
-        CTX_INGAMEOP,
-        CTX_HOTKEYS,
-        CTX_SAVE,
-        CTX_IGLOAD,
-        CTX_LOAD,
-        CTX_BRIEFING,
-        CTX_IGBRIEFING,
-        CTX_DEBRIEFING, // Switches to one of the 3 debriefing contexts below
-        CTX_CADEBRIEFING, // Campaign debrief
-        CTX_SKDEBRIEFING, // Skirmish debrief
-        CTX_MPDEBRIEFING, // Multiplayer debrief
-        CTX_SCENARIO,
-        CTX_SKIRMISH,
-        CTX_SETTINGS,
-        CTX_LOADINGEXE, // Initial context to indicate that exe is loading
-        CTX_VICTORYFLIC, // Flic played when you win
-        CTX_DEFEATFLIC, // Flic played when you lose
-        CTX_ENTRYFLIC, // Flic played just before the game starts
-        CTX_CASTATISTICS, // Campaign statistics
-        CTX_SKSTATISTICS, // Skirmish statistics
-        CTX_MPSTATISTICS, // Multi-player statistics
-        CTX_POSTLOADINGANIMATION, // Short animation played just after preload
-        // Special contexts
-        CTX_FINISH,
-        CTX_GAME,
-        CTX_MULTI_GAME,
-        CTX_SKIRMISH_GAME,
-        CTX_BACKTOGAME,
-        CTX_TRANSITION,
-        CTX_TRANSITIONEND,
-        // Context specifically for Demo version of game
-        CTX_SPLASH1, // Splash screen for Demo
-        CTX_SPLASH2, //   "      "      "    "
-        // New context, added here so file could be cheated
-        CTX_CAINGAMEOPTIONS, // Campaign ingame options screen
-        CTX_SKINGAMEOPTIONS, // Skirmish ingame options screen
-        CTX_MPINGAMEOPTIONS // Multiplayer ingame options screen
-    };
+    using Context = MachGui::MenuScreen;
+    using enum Context;
 
     // Change to new context. Note that a context can refuse to give up focus if mandatory info is missing for example.
     void switchContext(Context);
@@ -269,13 +175,8 @@ public:
     MachInGameScreen& inGameScreen();
 
     // Set/Get the type of game that is being played.
-    enum GameType
-    {
-        NOGAME,
-        CAMPAIGNGAME,
-        SKIRMISHGAME,
-        MULTIGAME
-    };
+    using GameType = MachGui::GameType;
+    using enum GameType;
     GameType gameType() const;
     void gameType(GameType);
 

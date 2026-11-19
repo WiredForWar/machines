@@ -7,13 +7,13 @@
 
 #include "machgui/db/internal/DbIScenario.hpp"
 #include "machgui/db/DbPlanet.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/MusicTrack.hpp"
 
 PER_DEFINE_PERSISTENT(MachGuiDbIScenario);
 
 MachGuiDbIScenario::MachGuiDbIScenario()
     : pPlanet_(nullptr)
-    , musicTrack_(MachGuiStartupScreens::DEFAULT_INGAME_MUSIC)
+    , musicTrack_(MachGui::DEFAULT_INGAME_MUSIC)
     , hasBeenWon_(false)
 {
     saveMachineRaces_.reserve(MachPhys::N_RACES);

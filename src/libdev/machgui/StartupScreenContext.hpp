@@ -13,9 +13,10 @@
 #define _MACHGUI_STARTCTX_HPP
 
 #include "base/base.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/MenuContext/ButtonEvent.hpp"
 
 class GuiKeyEvent;
+class MachGuiStartupScreens;
 
 class MachGuiStartupScreenContext
 // Canonical form revoked
