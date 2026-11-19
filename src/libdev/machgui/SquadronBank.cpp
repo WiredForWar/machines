@@ -337,6 +337,13 @@ void MachGuiSquadronBank::addToSquad(size_t squadIndex)
     update();
 }
 
+static void selectSquadronMembers(MachInGameScreen& screen, const MachLogSquadron& squadron)
+{
+    const auto& machines = squadron.machines();
+    if (!machines.empty())
+        screen.select(MachInGameScreen::Actors(machines.begin(), machines.end()));
+}
+
 void MachGuiSquadronBank::selectSquad(size_t squadIndex)
 {
     MachLogRaces& races = MachLogRaces::instance();
@@ -362,11 +369,7 @@ void MachGuiSquadronBank::selectSquad(size_t squadIndex)
     selectedSquad_ = squadIndex;
     squadSelectedTime_ = DevTime::instance().time();
 
-    MachLogSquadron::Machines& machines = races.squadrons(race)[squadIndex]->machines();
-    for (MachLogSquadron::Machines::iterator i = machines.begin(); i != machines.end(); ++i)
-    {
-        pInGameScreen_->select(*i);
-    }
+    selectSquadronMembers(*pInGameScreen_, *races.squadrons(race)[squadIndex]);
 
     // Dismiss squad menu
     // pInGameScreen_->currentContext( MachGui::MAIN_MENU );
@@ -560,11 +563,7 @@ void MachGuiSquadronBankIcon::doBeReleased(const GuiMouseEvent&)
                 // Select the squadron members
                 pInGameScreen_->deselectAll();
 
-                MachLogSquadron::Machines& machines = races.squadrons(race)[squadronIndex_]->machines();
-                for (MachLogSquadron::Machines::iterator i = machines.begin(); i != machines.end(); ++i)
-                {
-                    pInGameScreen_->select(*i);
-                }
+                selectSquadronMembers(*pInGameScreen_, *races.squadrons(race)[squadronIndex_]);
 
                 // Dismiss squad menu
                 pInGameScreen_->currentContext(MachGui::MAIN_MENU);
