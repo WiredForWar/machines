@@ -178,6 +178,7 @@ bool MultiplayerSession::removeLobbyPlayer(const std::string& name)
 {
     if (isHost())
     {
+        std::erase(availablePlayers_, name);
         for (PlayerInfo& player : players_)
             if (player.status_ == PlayerInfo::HUMAN && player.playerName_ == name)
                 player = {};
