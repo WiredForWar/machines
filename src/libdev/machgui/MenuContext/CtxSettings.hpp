@@ -13,6 +13,7 @@
 #define _MACHGUI_CTXSETNG_HPP
 
 #include "machgui/GameMenuContext.hpp"
+#include "machgui/Network/MultiplayerSession.hpp"
 
 class MachGuiScrollableText;
 class MachGuiSingleSelectionListBox;
@@ -49,20 +50,12 @@ private:
     void initSettings(GuiContainer& settings);
 
     // Data members...
+    MachGui::MultiplayerSession::GameSettings draft_{};
     MachGuiScrollableText* pScenarioDesc_;
     MachGuiSingleSelectionListBox* pMapSizeList_;
     MachGuiSingleSelectionListBox* pTerrainTypeList_;
     MachGuiSingleSelectionListBox* pScenarioList_;
     MachGuiDbScenario* pSelectedScenario_;
-    MachGuiDropDownListBoxCreator* pFogOfWarSelector_;
-    MachGuiDropDownListBoxCreator* pResourcesSelector_;
-    MachGuiDropDownListBoxCreator* pStartingResourcesSelector_;
-    MachGuiDropDownListBoxCreator* pStartingPosSelector_;
-    MachGuiDropDownListBoxCreator* pVictorySelector_;
-    MachGuiDropDownListBoxCreator* pTechLevelSelector_;
-    MachGuiDropDownListBoxCreator* pAlliancesSelector_;
-    MachGuiDropDownListBoxCreator* pDisableFirstPersonSelector_;
-    MachGuiDropDownListBoxCreator* pSuperWeaponsSelector_;
 };
 
 #endif

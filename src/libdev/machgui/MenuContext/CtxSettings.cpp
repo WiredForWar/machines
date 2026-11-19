@@ -7,6 +7,8 @@
 
 #include "machgui/MenuContext/CtxSettings.hpp"
 
+#include "machgui/MenuContext/GameRuleChoices.hpp"
+
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/SingleSelectionListBox.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
@@ -40,6 +42,7 @@
 
 MachGuiCtxSettings::MachGuiCtxSettings(MachGuiStartupScreens* pStartupScreens)
     : MachGui::GameMenuContext("sp", pStartupScreens)
+    , draft_(pStartupScreens->multiplayerSession().gameSettings())
 {
     // Regular menu buttons...
     MachGuiMenuButton* pOKBtn = new MachGuiMenuButton(
@@ -221,18 +224,9 @@ bool MachGuiCtxSettings::okayToSwitchContext()
 
         // Set scenario and settings before we send a message to all the players.
         pStartupScreens_->startupData()->scenario(pSelectedScenario_);
-        pStartupScreens_->startupData()->fogOfWar(pFogOfWarSelector_->currentText());
-        pStartupScreens_->startupData()->resources(pResourcesSelector_->currentText());
-        pStartupScreens_->startupData()->startingResources(pStartingResourcesSelector_->currentText());
-        pStartupScreens_->startupData()->startingPosition(pStartingPosSelector_->currentText());
-        pStartupScreens_->startupData()->victoryCondition(pVictorySelector_->currentText());
-        pStartupScreens_->startupData()->numPlayers(pSelectedScenario_->maxPlayers());
-        pStartupScreens_->startupData()->techLevel(pTechLevelSelector_->currentText());
-        pStartupScreens_->startupData()->superWeapons(pSuperWeaponsSelector_->currentText());
-        pStartupScreens_->startupData()->broadcastAlliances(pAlliancesSelector_->currentText());
-        pStartupScreens_->startupData()->disableFirstPerson(pDisableFirstPersonSelector_->currentText());
-
+        draft_.numPlayers_ = pSelectedScenario_->maxPlayers();
         MachGui::MultiplayerSession& session = pStartupScreens_->multiplayerSession();
+        session.setGameSettings(draft_);
         session.setPlayerCapacity(pSelectedScenario_->maxPlayers(), false);
         session.sendUpdatePlayersMessage();
         session.sendUpdateGameSettingsMessage();
@@ -246,55 +240,16 @@ void MachGuiCtxSettings::initSettings(GuiContainer& settings)
     std::unique_ptr<MachGui::Menu::SettingsLayout> pGrid =
         std::make_unique<MachGui::Menu::SettingsLayout>(settings, *pStartupScreens_);
 
-    const MachGuiStartupData& data = *pStartupScreens_->startupData();
-    pFogOfWarSelector_ = pGrid->addSetting(IDS_MENU_FOGOFWAR, {IDS_MENU_ON, IDS_MENU_OFF}, data.fogOfWarStr());
-    pResourcesSelector_ = pGrid->addSetting(
-        IDS_MENU_RESOURCES, {IDS_MENU_HIGH, IDS_MENU_MEDIUM, IDS_MENU_LOW}, data.resourcesStr());
-    pStartingResourcesSelector_ = pGrid->addSetting(
-        IDS_MENU_STARTINGRESOURCES,
-        {
-            IDS_MENU_DEFAULT,
-            IDS_MENU_RESOURCESLEVEL1,
-            IDS_MENU_RESOURCESLEVEL2,
-            IDS_MENU_RESOURCESLEVEL3,
-            IDS_MENU_RESOURCESLEVEL4,
-            IDS_MENU_RESOURCESLEVEL5,
-        },
-        data.startingResourcesStr());
-    pStartingPosSelector_ = pGrid->addSetting(
-        IDS_MENU_STARTPOS, {IDS_MENU_STARTFIXED, IDS_MENU_STARTRANDOM}, data.startingPositionStr());
-    pVictorySelector_ = pGrid->addSetting(
-        IDS_MENU_VICTORYCONDITION,
-        {
-            IDS_MENU_DEFAULT,
-            IDS_MENU_VICTORYTANNIHILATION,
-            IDS_MENU_VICTORYDESTROYPOD,
-            IDS_MENU_VICTORYTIMED5,
-            IDS_MENU_VICTORYTIMED10,
-            IDS_MENU_VICTORYTIMED15,
-            IDS_MENU_VICTORYTIMED30,
-            IDS_MENU_VICTORYTIMED45,
-            IDS_MENU_VICTORYTIMED60,
-            IDS_MENU_VICTORYTIMED90,
-            IDS_MENU_VICTORYTIMED120,
-            IDS_MENU_VICTORYTIMED180,
-        },
-        data.victoryConditionStr());
-    pTechLevelSelector_ = pGrid->addSetting(
-        IDS_MENU_STARTINGTECHLEVEL,
-        {
-            IDS_MENU_DEFAULT,
-            IDS_MENU_TECHLEVELLOW,
-            IDS_MENU_TECHLEVELMED,
-            IDS_MENU_TECHLEVELHIGH,
-        },
-        data.techLevelStr());
-    pSuperWeaponsSelector_ = pGrid->addSetting(
-        IDS_MENU_SUPERWEAPONS, {IDS_MENU_ON, IDS_MENU_OFF}, data.superWeaponsStr());
-    pAlliancesSelector_ = pGrid->addSetting(
-        IDS_MENU_BROADCAST_ALLIANCE, {IDS_MENU_ON, IDS_MENU_OFF}, data.broadcastAlliancesStr());
-    pDisableFirstPersonSelector_ = pGrid->addSetting(
-        IDS_MENU_DISABLE_FIRST_PERSON, {IDS_MENU_ON, IDS_MENU_OFF}, data.disableFirstPersonStr());
+    using namespace MachGui::Menu;
+    pGrid->addSetting(IDS_MENU_FOGOFWAR, OnOff, draft_.fogOfWar_);
+    pGrid->addSetting(IDS_MENU_RESOURCES, Resources, draft_.resources_);
+    pGrid->addSetting(IDS_MENU_STARTINGRESOURCES, StartingResources, draft_.startingResources_);
+    pGrid->addSetting(IDS_MENU_STARTPOS, StartPositions, draft_.startingPosition_);
+    pGrid->addSetting(IDS_MENU_VICTORYCONDITION, Victory, draft_.victoryCondition_);
+    pGrid->addSetting(IDS_MENU_STARTINGTECHLEVEL, TechLevel, draft_.techLevel_);
+    pGrid->addSetting(IDS_MENU_SUPERWEAPONS, OnOff, draft_.superWeapons_);
+    pGrid->addSetting(IDS_MENU_BROADCAST_ALLIANCE, OnOff, draft_.broadcastAlliances_);
+    pGrid->addSetting(IDS_MENU_DISABLE_FIRST_PERSON, OnOff, draft_.disableFirstPerson_);
 
     settings.setLayout(std::move(pGrid));
 }
