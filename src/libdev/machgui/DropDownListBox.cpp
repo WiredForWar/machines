@@ -7,7 +7,8 @@
 
 #include "machgui/DropDownListBox.hpp"
 
-#include "machgui/StartupScreens.hpp"
+#include "machgui/ui/PopupHost.hpp"
+
 #include "machgui/gui.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 
@@ -102,7 +103,7 @@ void MachGuiDropDownListBoxItem::doHandleMouseClickEvent(const GuiMouseEvent& re
 }
 
 MachGuiDropDownListBox::MachGuiDropDownListBox(
-    MachGuiStartupScreens* pParent,
+    MachGui::PopupHost& host,
     const Gui::Box& box,
     size_t horizontalSpacing,
     size_t verticalSpacing,
@@ -110,8 +111,8 @@ MachGuiDropDownListBox::MachGuiDropDownListBox(
     size_t itemWidth,
     const ctl_vector<std::string>& itemText,
     bool whiteFont)
-    : GuiSingleSelectionListBox(pParent, box, horizontalSpacing, verticalSpacing, scrollInc)
-    , MachGuiAutoDeleteDisplayable(pParent)
+    : GuiSingleSelectionListBox(&host.parent(), box, horizontalSpacing, verticalSpacing, scrollInc)
+    , MachGuiAutoDeleteDisplayable(host)
     , itemText_(itemText)
     , itemWidth_(itemWidth)
     , whiteFont_(whiteFont)
@@ -143,11 +144,11 @@ void MachGuiDropDownListBox::setClosedCallback(CloseCallback callback)
 
 void MachGuiDropDownListBox::itemSelected(const std::string& text)
 {
-    // Out of sight at once, but destroyed by the startup screens once the call
+    // Out of sight at once, but destroyed by the popup host once the call
     // that selected the item has returned: the item doing the selecting is a
     // child of this box and is still on the stack.
     setVisible(false);
-    startupScreens().closeAutoDeleteGuiElement();
+    closePopup();
 
     // The caller may change screens, destroying both the popup and the selected row.
     if (auto callback = selectedCallback_)

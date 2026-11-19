@@ -177,7 +177,7 @@ MachGuiCtxOptions::MachGuiCtxOptions(MachGuiStartupScreens* pStartupScreens)
     {
         addControlLabel(label);
 
-        auto* dropDown = new MachGuiDropDownListBoxCreator(pArea, pStartupScreens, controlWidth, false, true);
+        auto* dropDown = new MachGuiDropDownListBoxCreator(pArea, pStartupScreens->popups(), controlWidth, false, true);
         pGrid->add(dropDown, controlRow, CONTROL_COLUMN);
         ++controlRow;
         return dropDown;

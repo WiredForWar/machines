@@ -8,7 +8,7 @@
 #include "machgui/DropDownListBoxCreator.hpp"
 #include "machgui/DropDownPlacement.hpp"
 #include "machgui/gui.hpp"
-#include "machgui/StartupScreens.hpp"
+#include "machgui/ui/PopupHost.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/ui/MenuStyle.hpp"
 #include "gui/Font.hpp"
@@ -19,23 +19,23 @@
 
 MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     GuiDisplayable* pParent,
-    MachGuiStartupScreens* pStartupScreens,
+    MachGui::PopupHost& host,
     int width,
     bool whiteFont,
     bool border)
-    : MachGuiDropDownListBoxCreator(pParent, pStartupScreens, Gui::Coord{}, width, whiteFont, border)
+    : MachGuiDropDownListBoxCreator(pParent, host, Gui::Coord{}, width, whiteFont, border)
 {
 }
 
 MachGuiDropDownListBoxCreator::MachGuiDropDownListBoxCreator(
     GuiDisplayable* pParent,
-    MachGuiStartupScreens* pStartupScreens,
+    MachGui::PopupHost& host,
     const Gui::Coord& relCoord,
     int width,
     bool whiteFont,
     bool border)
     : GuiDisplayable(pParent, Gui::Box(relCoord, width, reqHeight(border)))
-    , pStartupScreens_(pStartupScreens)
+    , popupHost_(host)
     , whiteFont_(whiteFont)
     , popupWhiteFont_(whiteFont)
     , border_(border)
@@ -192,14 +192,14 @@ void MachGuiDropDownListBoxCreator::doHandleMouseClickEvent(const GuiMouseEvent&
 
     // The list becomes a child of the menu root, so it has to be placed, and kept,
     // in that root's own space.
-    const Gui::Coord rootOrigin = pStartupScreens_->absoluteCoord();
+    const Gui::Coord rootOrigin = popupHost_.parent().absoluteCoord();
     const Gui::Box anchor(
         Gui::Coord(
             absoluteBoundary().minCorner().x() - rootOrigin.x(),
             absoluteBoundary().minCorner().y() - rootOrigin.y()),
         width(),
         height());
-    const Gui::Box bounds(0, 0, pStartupScreens_->width(), pStartupScreens_->height());
+    const Gui::Box bounds(0, 0, popupHost_.parent().width(), popupHost_.parent().height());
 
     // A list too long for the space shows as much of itself as fits, and the rest is
     // reached by scrolling.
@@ -223,7 +223,7 @@ void MachGuiDropDownListBoxCreator::doHandleMouseClickEvent(const GuiMouseEvent&
     }
 
     auto* pPopup = new MachGuiDropDownListBox(
-        pStartupScreens_, placement.box, 1000, itemSpacing, 1, width(), orderedStrings, popupWhiteFont_);
+        popupHost_, placement.box, 1000, itemSpacing, 1, width(), orderedStrings, popupWhiteFont_);
     pPopup->setSelectedCallback([this](const std::string& text) { activateText(text); });
 }
 

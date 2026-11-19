@@ -17,6 +17,7 @@
 #include "machgui/MenuContext/ButtonEvent.hpp"
 #include "machgui/MenuContext/MenuScreen.hpp"
 #include "machgui/MusicTrack.hpp"
+#include "machgui/ui/PopupHost.hpp"
 
 #include "base/base.hpp"
 #include "device/Keyboard.hpp"
@@ -44,7 +45,6 @@ class GuiKeyEvent;
 class AniSmacker;
 
 class MachGuiMessageBroker;
-class MachGuiAutoDeleteDisplayable;
 class MachGuiDbSavedGame;
 class MexTransform3d;
 class GuiDisplayable;
@@ -148,15 +148,7 @@ public:
     MachGuiMessageBroker& messageBroker();
     // PRE( pMessageBroker_ );
 
-    // Register a gui displayable that is present only if the mouse if inside it's
-    // boundary ( generally drop-down list boxes ). If the mouse moves outside
-    // the boundary then it is automatically deleted.
-    void registerAutoDeleteGuiElement(MachGuiAutoDeleteDisplayable*);
-    void unregisterAutoDeleteGuiElement(MachGuiAutoDeleteDisplayable*);
-
-    // Take the registered element away. It is destroyed at the top of the next
-    // loop cycle, so that the call which asked for it to go can unwind first.
-    void closeAutoDeleteGuiElement();
+    MachGui::PopupHost& popups();
 
     struct MessageBoxActions
     {
@@ -394,9 +386,7 @@ private:
     MachGui::SkirmishLaunch skirmishSetup_{};
     std::optional<BarePlanetRequest> activeBarePlanet_{};
     MachGuiMessageBroker* pMessageBroker_;
-    MachGuiAutoDeleteDisplayable* pMustContainMouse_; // A gui displayable that is present only if the mouse if inside
-                                                      // it's boundary ( generally drop-down list boxes )
-    MachGuiAutoDeleteDisplayable* pPendingAutoDeleteClose_{};
+    MachGui::PopupHost popups_;
     SmackerAnims smackerAnims_; // list of smacker animations to play
     GuiDisplayable* pCharFocus_; // Store the char focus whilst the message box is displayed
     bool isGamePaused_{};

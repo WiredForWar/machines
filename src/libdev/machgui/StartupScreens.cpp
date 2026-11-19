@@ -17,7 +17,6 @@
 #include "machgui/Cameras.hpp"
 #include "machgui/Network/LobbySetup.hpp"
 #include "machgui/Network/NetworkVariables.hpp"
-#include "machgui/AutoDeleteDisplayable.hpp"
 #include "machgui/PlayerColour.hpp"
 #include "machgui/MessageBox.hpp"
 #include "machgui/MessageBroker.hpp"
@@ -122,6 +121,7 @@ ProgressIndicator makeLoadGameProgressIndicator(const Gui::Coord& menuOffset)
 MachGuiStartupScreens::MachGuiStartupScreens(
     W4dSceneManager* pSceneManager, W4dRoot* pRoot, System::IConsole* console, IProgressReporter* pReporter)
     : GuiRoot(Gui::toSize(pSceneManager->pDevice()->windowSize()))
+    , popups_(*this)
 {
     pSceneManager_ = pSceneManager;
     console_ = console;
@@ -132,7 +132,6 @@ MachGuiStartupScreens::MachGuiStartupScreens(
     playingCdTrack_ = LOADING_MUSIC;
     desiredCdTrack_ = LOADING_MUSIC;
     context_ = CTX_LEGALSCREEN;
-    pMustContainMouse_ = nullptr;
     pMsgBox_ = nullptr;
     gameType_ = NOGAME;
     pCharFocus_ = nullptr;
@@ -234,8 +233,7 @@ void MachGuiStartupScreens::loopCycle()
 {
     pendingDropDownDelete_.reset();
 
-    delete pPendingAutoDeleteClose_;
-    pPendingAutoDeleteClose_ = nullptr;
+    popups_.discardClosedPopup();
 
     // Trace memory every minute if CB_MINMEM set
     static bool traceMemoryPerMinute = getenv("CB_MINMEM") != nullptr;
@@ -722,20 +720,7 @@ void MachGuiStartupScreens::switchContext(Context newContext)
 // virtual
 void MachGuiStartupScreens::update()
 {
-    // Check that mouse is contained within the auto delete gui. See header for description
-    // of this functionality.
-    if (pMustContainMouse_)
-    {
-        if (! pMustContainMouse_->containsMousePointer())
-        {
-            delete pMustContainMouse_;
-            pMustContainMouse_ = nullptr;
-        }
-        else
-        {
-            pMustContainMouse_->update();
-        }
-    }
+    popups_.update();
 
     // Update the current context if a message box is not being displayed.
     if (pCurrContext_ && ! pMsgBox_)
@@ -1715,32 +1700,9 @@ MachGuiMessageBroker& MachGuiStartupScreens::messageBroker()
     return *pMessageBroker_;
 }
 
-void MachGuiStartupScreens::registerAutoDeleteGuiElement(MachGuiAutoDeleteDisplayable* pMustContainMouse)
+MachGui::PopupHost& MachGuiStartupScreens::popups()
 {
-    pMustContainMouse_ = pMustContainMouse;
-}
-
-void MachGuiStartupScreens::unregisterAutoDeleteGuiElement(MachGuiAutoDeleteDisplayable* pElement)
-{
-    if (pMustContainMouse_ == pElement)
-        pMustContainMouse_ = nullptr;
-
-    if (pPendingAutoDeleteClose_ == pElement)
-        pPendingAutoDeleteClose_ = nullptr;
-}
-
-void MachGuiStartupScreens::closeAutoDeleteGuiElement()
-{
-    if (pMustContainMouse_ == nullptr)
-        return;
-
-    delete pPendingAutoDeleteClose_;
-    pPendingAutoDeleteClose_ = pMustContainMouse_;
-    pMustContainMouse_ = nullptr;
-
-    // Put back whatever it was covering. There is no telling what that was, so
-    // redraw the lot.
-    changed();
+    return popups_;
 }
 
 void MachGuiStartupScreens::addSmackerAnimation(AniSmacker* animation)
@@ -2389,8 +2351,7 @@ bool MachGuiStartupScreens::doHandleFocusNavigation(const GuiKeyEvent& e)
     // If a drop down list was displayed and keyboard navigation was used then delete the drop down list
     if (processed)
     {
-        delete pMustContainMouse_;
-        pMustContainMouse_ = nullptr;
+        popups_.dismiss();
     }
 
     return processed;

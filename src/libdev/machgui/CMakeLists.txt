@@ -355,6 +355,8 @@ set(MACHGUI_SOURCES
     ui/ScrollArea.hpp
     ui/ScrollableText.cpp
     ui/ScrollableText.hpp
+    ui/PopupHost.cpp
+    ui/PopupHost.hpp
     ui/SettingsLayout.cpp
     ui/SettingsLayout.hpp
     ui/SlideBar.cpp
