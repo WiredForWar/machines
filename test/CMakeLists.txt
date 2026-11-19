@@ -78,6 +78,7 @@ append_test(GuiScrollableListTests gui/GuiScrollableListTests.cpp)
 append_test(ScreenshotsTests gui/ScreenshotsTests.cpp)
 #~:machgui
 append_test(DropDownPlacementTests machgui/DropDownPlacementTests.cpp)
+append_test(MenuTransitionsTests machgui/MenuTransitionsTests.cpp)
 append_test(MouseLookTests machgui/MouseLookTests.cpp)
 append_test(ScaleFactorTests machgui/ScaleFactorTests.cpp)
 #~:machphys

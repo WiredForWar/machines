@@ -9,14 +9,6 @@
 #include "machgui/gui.hpp"
 #include "system/IConsole.hpp"
 
-inline constexpr bool cDemoVersion =
-#ifdef DEMO
-    true
-#else
-    false
-#endif
-    ;
-
 //  Definitions of non-inline non-template methods and global functions
 
 #include <stdlib.h>
@@ -28,6 +20,7 @@ inline constexpr bool cDemoVersion =
 #include "machgui/PlayerColour.hpp"
 #include "machgui/MessageBox.hpp"
 #include "machgui/MessageBroker.hpp"
+#include "machgui/MenuTransitions.hpp"
 #include "machgui/SingleSelectionListBoxItem.hpp"
 #include "machgui/db/DbScenario.hpp"
 #include "machgui/db/DbSystem.hpp"
@@ -1100,37 +1093,23 @@ void MachGuiStartupScreens::buttonAction(ButtonEvent be, const std::string& wavF
         return;
     }
 
-    // General processing, transitions between screens.
-    bool found = false;
-    size_t loop = 0;
-
-    while (! found && getContextSwitchInfo()[loop].curContext_ != CTX_FINISH)
-    {
-        const ContextSwitchInfo& csi = getContextSwitchInfo()[loop];
-
-        if (csi.curContext_ == context_ && csi.buttonEvent_ == be)
-        {
-            if (csi.playTransition_ && pStartupData_->transitionFlicsOn())
-            {
-                contextBeforeFlic_ = context_;
-                contextAfterFlic_ = csi.newContext_;
-                switchContext(CTX_TRANSITION);
-            }
-            else
-            {
-                switchContext(csi.newContext_);
-            }
-            found = true;
-        }
-
-        ++loop;
-    }
-
-    // Default processing did not make use of the button event therefore allow current
-    // context to process it.
-    if (! found && pCurrContext_)
-    {
+    if (const std::optional<MenuTransitions::Transition> transition = MenuTransitions::forButton(context_, be))
+        navigateTo(transition->destination, transition->animate);
+    else if (pCurrContext_)
         pCurrContext_->buttonEvent(be);
+}
+
+void MachGuiStartupScreens::navigateTo(Context destination, bool animate)
+{
+    if (animate && pStartupData_->transitionFlicsOn())
+    {
+        contextBeforeFlic_ = context_;
+        contextAfterFlic_ = destination;
+        switchContext(CTX_TRANSITION);
+    }
+    else
+    {
+        switchContext(destination);
     }
 }
 
@@ -1574,24 +1553,6 @@ void MachGuiStartupScreens::loopCycleStartupScreens()
     MachGuiSoundManager::instance().update();
 }
 
-// static
-bool MachGuiStartupScreens::isIntroScreen(Context context)
-{
-    switch (context)
-    {
-        case CTX_POSTLOADINGANIMATION:
-        case CTX_LEGALSCREEN:
-        case CTX_PROBEACCLAIMLOGO:
-        case CTX_CHARYBDISLOGO:
-        case CTX_INTROANIMATION:
-            return true;
-        default:
-            break;
-    }
-
-    return false;
-}
-
 void MachGuiStartupScreens::skipIntroScreens()
 {
     skipIntroScreens_ = true;
@@ -1613,49 +1574,10 @@ void MachGuiStartupScreens::requestScreenShot(std::string fileName)
 
 void MachGuiStartupScreens::checkContextTimeout()
 {
-    PhysAbsoluteTime newTime = Phys::time();
-
-    bool found = false;
-    size_t loop = 0;
-
-    while (! found && getContextTimeoutInfo()[loop].curContext_ != CTX_FINISH)
-    {
-        // Have we found the correct entry in the timeout table...
-        if (getContextTimeoutInfo()[loop].curContext_ == context_)
-        {
-            const Context newContext = getContextTimeoutInfo()[loop].newContext_;
-
-            // The intro screens lead to the main menu, and the menu leads back
-            // to them once it has been left alone long enough. Asked to skip
-            // them, go to the menu directly and then stay there.
-            if (skipIntroScreens_ && isIntroScreen(newContext))
-            {
-                if (context_ != CTX_MAINMENU)
-                    switchContext(CTX_MAINMENU);
-            }
-            // Are we dealing with a TIMEOUT event?
-            else if (getContextTimeoutInfo()[loop].type_ == ContextTimeoutInfo::TIMEOUT)
-            {
-                if (newTime - contextTimer_ > getContextTimeoutInfo()[loop].timeInfo_)
-                {
-                    // Switch to new context if timeout has occured
-                    switchContext(newContext);
-                }
-            }
-            // Are we dealing with a FLIC_FINISHED event ( animation ended )?
-            else if (getContextTimeoutInfo()[loop].type_ == ContextTimeoutInfo::FLIC_FINISHED)
-            {
-                if (animationFinished())
-                {
-                    // Switch to new context if animation has ended
-                    switchContext(newContext);
-                }
-            }
-            found = true;
-        }
-
-        ++loop;
-    }
+    const std::optional<Context> destination = MenuTransitions::afterTimeout(
+        context_, Phys::time() - contextTimer_, animationFinished(), skipIntroScreens_);
+    if (destination)
+        switchContext(*destination);
 }
 
 bool MachGuiStartupScreens::isGameContext() const
@@ -1865,63 +1787,20 @@ bool MachGuiStartupScreens::doHandleKeyEvent(const GuiKeyEvent& e)
                 handleMessageBoxResponse(e.key() == Device::KeyCode::ENTER);
         }
 
-        size_t loop = 0;
-
-        // General processing for flics. Space and Escape cause flic to abort ( forced timeout!! )
-        if ((isContextFlic() && e.key() == Device::KeyCode::ESCAPE) || (isContextFlic() && e.key() == Device::KeyCode::SPACE))
+        if (!processed)
         {
-            while (! processed && getContextTimeoutInfo()[loop].curContext_ != CTX_FINISH)
+            if (const std::optional<MenuTransitions::KeyTransition> route = MenuTransitions::forKey(context_, e.key()))
             {
-                // Have we found the correct entry in the timeout table...
-                if (getContextTimeoutInfo()[loop].curContext_ == context_)
+                if (route->buttonEvent)
                 {
-                    // Switch to new context
-                    switchContext(getContextTimeoutInfo()[loop].newContext_);
-                    processed = true;
+                    lastButtonEvent_ = *route->buttonEvent;
+                    if (lastButtonEvent_ != ButtonEvent::NO_IMP)
+                        MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
                 }
 
-                ++loop;
-            }
-        }
-
-        // More specific processing...
-        loop = 0;
-
-        while (! processed && getContextKeypressInfo()[loop].curContext_ != CTX_FINISH)
-        {
-            const ContextKeypressInfo& cki = getContextKeypressInfo()[loop];
-
-            // Have we found the correct entry in the keypress table...
-            if (cki.curContext_ == context_ && e.key() == cki.scanCode_)
-            {
-                // Switch to new context if correct keypress has occured...
-                // When pressing a key we are simulating an on screen button being pressed,
-                // store the button value that we are pressing.
-                lastButtonEvent_ = cki.simButtonEvent_;
-
-                if (lastButtonEvent_ != ButtonEvent::NO_IMP)
-                {
-                    // Set up the sound to be played. Only play sound if keypress is equivalent
-                    // to pressing an onscreen button
-                    MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
-                }
-
-                // Are we going to play a screen transition? If so store info so that when flic ends
-                // we know what context to switch to.
-                if (cki.playTransition_ && pStartupData_->transitionFlicsOn())
-                {
-                    contextBeforeFlic_ = context_;
-                    contextAfterFlic_ = cki.newContext_;
-                    switchContext(CTX_TRANSITION);
-                }
-                else
-                {
-                    switchContext(cki.newContext_);
-                }
+                navigateTo(route->transition.destination, route->transition.animate);
                 processed = true;
             }
-
-            ++loop;
         }
     }
 
@@ -2823,342 +2702,6 @@ std::string MachGuiStartupScreens::getContextStrName(MachGuiStartupScreens::Cont
     };
 
     return "notfound";
-}
-
-// static
-const MachGuiStartupScreens::ContextSwitchInfo* MachGuiStartupScreens::getContextSwitchInfo() {
-    if constexpr (cDemoVersion)
-    {
-        static constexpr ContextSwitchInfo csi[] = {
-            { CTX_MULTIPLAYER, ButtonEvent::JOIN, CTX_JOIN, false },
-            { CTX_MULTIPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_JOIN, ButtonEvent::EXIT, CTX_MULTIPLAYER, false },
-            { CTX_JOIN, ButtonEvent::CREATE, CTX_IMREADY, false },
-            { CTX_JOIN, ButtonEvent::JOIN, CTX_IMREADY, false },
-            { CTX_IMREADY, ButtonEvent::EXIT, CTX_JOIN, false },
-            { CTX_IMREADY, ButtonEvent::SETTINGS, CTX_SETTINGS, false },
-            { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, false },
-            { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, false },
-            { CTX_MAINMENU, ButtonEvent::EXIT, CTX_SPLASH1, false },
-            { CTX_MAINMENU, ButtonEvent::DUMMY_OK, CTX_SPLASH1, false },
-            { CTX_MAINMENU, ButtonEvent::CAMPAIGN, CTX_SCENARIO, false },
-            { CTX_MAINMENU, ButtonEvent::SKIRMISH, CTX_SKIRMISH, false },
-            { CTX_MAINMENU, ButtonEvent::OPTIONS, CTX_OPTIONS, false },
-            { CTX_MAINMENU, ButtonEvent::MULTIPLAYER, CTX_MULTIPLAYER, false },
-            { CTX_SCENARIO, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_SCENARIO, ButtonEvent::OK, CTX_BRIEFING, false },
-            { CTX_BRIEFING, ButtonEvent::EXIT, CTX_SCENARIO, false },
-            { CTX_BRIEFING, ButtonEvent::STARTGAME, CTX_GAME, false },
-            { CTX_IGBRIEFING, ButtonEvent::EXIT, CTX_INGAMEOP, false },
-            { CTX_IGBRIEFING, ButtonEvent::STARTGAME, CTX_BACKTOGAME, false },
-            { CTX_SKIRMISH, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_SKIRMISH, ButtonEvent::OK, CTX_SKIRMISH_GAME, false },
-
-            { CTX_OPTIONS, ButtonEvent::OK, CTX_MAINMENU, false },
-            { CTX_OPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, false },
-
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SCENARIO, false },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, false },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
-
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SKIRMISH, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
-
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::EXIT, CTX_JOIN, false },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, false },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
-
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
-
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, false },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, false },
-
-            { CTX_IGOPTIONS, ButtonEvent::OK, CTX_INGAMEOP, false },
-            { CTX_IGOPTIONS, ButtonEvent::EXIT, CTX_INGAMEOP, false },
-            { CTX_CADEBRIEFING, ButtonEvent::CONTINUE, CTX_SCENARIO, false },
-            { CTX_SKDEBRIEFING, ButtonEvent::CONTINUE, CTX_SKIRMISH, false },
-            { CTX_MPDEBRIEFING, ButtonEvent::CONTINUE, CTX_JOIN, false },
-            /*This line must come last*/
-            { CTX_FINISH, ButtonEvent::EXIT, CTX_FINISH, false },
-        };
-
-        return csi;
-    }
-    else
-    {
-        static constexpr ContextSwitchInfo csi[] = {
-            { CTX_SINGLEPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, true },
-            { CTX_SINGLEPLAYER, ButtonEvent::CAMPAIGN, CTX_CAMPAIGN, true },
-            { CTX_SINGLEPLAYER, ButtonEvent::SKIRMISH, CTX_SKIRMISH, true },
-            { CTX_SINGLEPLAYER, ButtonEvent::LOADGAME, CTX_LOAD, true },
-            { CTX_MULTIPLAYER, ButtonEvent::JOIN, CTX_JOIN, true },
-            { CTX_MULTIPLAYER, ButtonEvent::EXIT, CTX_MAINMENU, true },
-            { CTX_JOIN, ButtonEvent::EXIT, CTX_MULTIPLAYER, true },
-            { CTX_JOIN, ButtonEvent::CREATE, CTX_IMREADY, true },
-            { CTX_JOIN, ButtonEvent::JOIN, CTX_IMREADY, true },
-            { CTX_IMREADY, ButtonEvent::EXIT, CTX_JOIN, true },
-            { CTX_IMREADY, ButtonEvent::SETTINGS, CTX_SETTINGS, true },
-            { CTX_SETTINGS, ButtonEvent::EXIT, CTX_IMREADY, true },
-            { CTX_SETTINGS, ButtonEvent::OK, CTX_IMREADY, true },
-            { CTX_MAINMENU, ButtonEvent::EXIT, CTX_FINISH, true },
-            { CTX_MAINMENU, ButtonEvent::DUMMY_OK, CTX_FINISH, true },
-            { CTX_MAINMENU, ButtonEvent::SINGLEPLAYER, CTX_SINGLEPLAYER, true },
-            { CTX_MAINMENU, ButtonEvent::OPTIONS, CTX_OPTIONS, true },
-            { CTX_MAINMENU, ButtonEvent::MULTIPLAYER, CTX_MULTIPLAYER, true },
-            { CTX_CAMPAIGN, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
-            { CTX_CAMPAIGN, ButtonEvent::OK, CTX_SCENARIO, true },
-            { CTX_SCENARIO, ButtonEvent::EXIT, CTX_CAMPAIGN, true },
-            { CTX_SCENARIO, ButtonEvent::OK, CTX_BRIEFING, true },
-            { CTX_BRIEFING, ButtonEvent::EXIT, CTX_SCENARIO, true },
-            { CTX_BRIEFING, ButtonEvent::STARTGAME, CTX_ENTRYFLIC, false },
-            { CTX_IGBRIEFING, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_IGBRIEFING, ButtonEvent::STARTGAME, CTX_BACKTOGAME, false },
-            { CTX_SKIRMISH, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
-            { CTX_SKIRMISH, ButtonEvent::OK, CTX_SKIRMISH_GAME, false },
-
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SCENARIO, true },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, true },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::LOADGAME, CTX_IGLOAD, true },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::SAVEGAME, CTX_SAVE, true },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, true },
-            { CTX_CAINGAMEOPTIONS, ButtonEvent::HOTKEYS, CTX_HOTKEYS, true },
-
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::EXIT, CTX_SKIRMISH, true },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, true },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::LOADGAME, CTX_IGLOAD, true },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::SAVEGAME, CTX_SAVE, true },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, true },
-            { CTX_SKINGAMEOPTIONS, ButtonEvent::HOTKEYS, CTX_HOTKEYS, true },
-
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::EXIT, CTX_JOIN, true },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::CONTINUE, CTX_BACKTOGAME, false },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::OPTIONS, CTX_IGOPTIONS, true },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::LOADGAME, CTX_IGLOAD, true },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::SAVEGAME, CTX_SAVE, true },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::BRIEFING, CTX_IGBRIEFING, true },
-            { CTX_MPINGAMEOPTIONS, ButtonEvent::HOTKEYS, CTX_HOTKEYS, true },
-
-            { CTX_OPTIONS, ButtonEvent::OK, CTX_MAINMENU, true },
-            { CTX_OPTIONS, ButtonEvent::EXIT, CTX_MAINMENU, true },
-            { CTX_IGOPTIONS, ButtonEvent::OK, CTX_INGAMEOP, true },
-            { CTX_IGOPTIONS, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_HOTKEYS, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_LOAD, ButtonEvent::EXIT, CTX_SINGLEPLAYER, true },
-            { CTX_LOAD, ButtonEvent::OK, CTX_BACKTOGAME, false },
-            { CTX_IGLOAD, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_IGLOAD, ButtonEvent::OK, CTX_BACKTOGAME, false },
-            { CTX_SAVE, ButtonEvent::EXIT, CTX_INGAMEOP, true },
-            { CTX_SAVE, ButtonEvent::OK, CTX_INGAMEOP, true },
-            { CTX_CADEBRIEFING, ButtonEvent::CONTINUE, CTX_SCENARIO, true },
-            { CTX_SKDEBRIEFING, ButtonEvent::CONTINUE, CTX_SKIRMISH, true },
-            { CTX_MPDEBRIEFING, ButtonEvent::CONTINUE, CTX_JOIN, true },
-            { CTX_CADEBRIEFING, ButtonEvent::STATISTICS, CTX_CASTATISTICS, true },
-            { CTX_SKDEBRIEFING, ButtonEvent::STATISTICS, CTX_SKSTATISTICS, true },
-            { CTX_MPDEBRIEFING, ButtonEvent::STATISTICS, CTX_MPSTATISTICS, true },
-            { CTX_CASTATISTICS, ButtonEvent::EXIT, CTX_CADEBRIEFING, true },
-            { CTX_SKSTATISTICS, ButtonEvent::EXIT, CTX_SKDEBRIEFING, true },
-            { CTX_MPSTATISTICS, ButtonEvent::EXIT, CTX_MPDEBRIEFING, true },
-            /*This line must come last*/
-            { CTX_FINISH, ButtonEvent::EXIT, CTX_FINISH, false },
-        };
-
-        return csi;
-    }
-}
-
-// static
-const MachGuiStartupScreens::ContextTimeoutInfo* MachGuiStartupScreens::getContextTimeoutInfo()
-{
-    if constexpr (cDemoVersion)
-    {
-        static constexpr ContextTimeoutInfo cti[] = {
-            { CTX_LEGALSCREEN, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_PROBEACCLAIMLOGO, CTX_INTROANIMATION, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_INTROANIMATION, CTX_MAINMENU, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_MAINMENU, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 300 },
-            { CTX_DEMO, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 2 },
-            { CTX_TRANSITION, CTX_TRANSITIONEND, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_SPLASH1, CTX_SPLASH2, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_SPLASH2, CTX_FINISH, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_LOADINGEXE, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 0 },
-            { CTX_VICTORYFLIC, CTX_DEBRIEFING, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_DEFEATFLIC, CTX_DEBRIEFING, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            /*This line must come last*/
-            { CTX_FINISH, CTX_FINISH, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-        };
-
-        return cti;
-    }
-    else
-    {
-        static constexpr ContextTimeoutInfo cti[] = {
-            { CTX_LEGALSCREEN, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_PROBEACCLAIMLOGO, CTX_CHARYBDISLOGO, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_CHARYBDISLOGO, CTX_INTROANIMATION, ContextTimeoutInfo::TIMEOUT, 5 },
-            { CTX_INTROANIMATION, CTX_MAINMENU, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_MAINMENU, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 300 },
-            { CTX_DEMO, CTX_PROBEACCLAIMLOGO, ContextTimeoutInfo::TIMEOUT, 2 },
-            { CTX_VICTORY, CTX_DEBRIEFING, ContextTimeoutInfo::TIMEOUT, 19 },
-            { CTX_DEFEAT, CTX_DEBRIEFING, ContextTimeoutInfo::TIMEOUT, 14 },
-            { CTX_TRANSITION, CTX_TRANSITIONEND, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_POSTLOADINGANIMATION, CTX_LEGALSCREEN, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_LOADINGEXE, CTX_POSTLOADINGANIMATION, ContextTimeoutInfo::TIMEOUT, 0 },
-            { CTX_VICTORYFLIC, CTX_DEBRIEFING, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_DEFEATFLIC, CTX_DEBRIEFING, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            { CTX_ENTRYFLIC, CTX_GAME, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-            /*This line must come last*/
-            { CTX_FINISH, CTX_FINISH, ContextTimeoutInfo::FLIC_FINISHED, 0 },
-        };
-
-        return cti;
-    }
-}
-
-bool MachGuiStartupScreens::isContextFlic() const
-{
-    switch (context_)
-    {
-        case CTX_INTROANIMATION:
-        case CTX_TRANSITION:
-        case CTX_POSTLOADINGANIMATION:
-        case CTX_VICTORYFLIC:
-        case CTX_DEFEATFLIC:
-        case CTX_ENTRYFLIC:
-            return true;
-        default:
-            break;
-    }
-
-    return false;
-}
-
-// static
-const MachGuiStartupScreens::ContextKeypressInfo* MachGuiStartupScreens::getContextKeypressInfo()
-{
-    if constexpr (cDemoVersion)
-    {
-        static constexpr ContextKeypressInfo cki[] = {
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::NO_IMP },
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::SPACE, CTX_MAINMENU, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::ESCAPE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::SPACE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_MULTIPLAYER, Device::KeyCode::ENTER, CTX_JOIN, false, ButtonEvent::JOIN },
-            { CTX_MULTIPLAYER, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::EXIT },
-            { CTX_IGOPTIONS, Device::KeyCode::ENTER, CTX_INGAMEOP, false, ButtonEvent::OK },
-            { CTX_IGOPTIONS, Device::KeyCode::ESCAPE, CTX_INGAMEOP, false, ButtonEvent::EXIT },
-            { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, false, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, false, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, false, ButtonEvent::OK },
-            { CTX_SKIRMISH, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::EXIT },
-            { CTX_SKIRMISH, Device::KeyCode::ENTER, CTX_SKIRMISH_GAME, false, ButtonEvent::OK },
-            { CTX_SCENARIO, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::EXIT },
-            { CTX_SCENARIO, Device::KeyCode::ENTER, CTX_BRIEFING, false, ButtonEvent::OK },
-            { CTX_BRIEFING, Device::KeyCode::ESCAPE, CTX_SCENARIO, false, ButtonEvent::EXIT },
-            { CTX_BRIEFING, Device::KeyCode::ENTER, CTX_GAME, false, ButtonEvent::STARTGAME },
-            { CTX_IGBRIEFING, Device::KeyCode::ESCAPE, CTX_INGAMEOP, false, ButtonEvent::EXIT },
-            { CTX_IGBRIEFING, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::STARTGAME },
-            { CTX_IMREADY, Device::KeyCode::ESCAPE, CTX_JOIN, false, ButtonEvent::EXIT },
-            { CTX_CADEBRIEFING, Device::KeyCode::ENTER, CTX_SCENARIO, false, ButtonEvent::CONTINUE },
-            { CTX_SKDEBRIEFING, Device::KeyCode::ENTER, CTX_SKIRMISH, false, ButtonEvent::CONTINUE },
-            { CTX_MPDEBRIEFING, Device::KeyCode::ENTER, CTX_JOIN, false, ButtonEvent::CONTINUE },
-            { CTX_CASTATISTICS, Device::KeyCode::ENTER, CTX_CADEBRIEFING, false, ButtonEvent::EXIT },
-            { CTX_CASTATISTICS, Device::KeyCode::ESCAPE, CTX_CADEBRIEFING, false, ButtonEvent::EXIT },
-            { CTX_SKSTATISTICS, Device::KeyCode::ENTER, CTX_SKDEBRIEFING, false, ButtonEvent::EXIT },
-            { CTX_SKSTATISTICS, Device::KeyCode::ESCAPE, CTX_SKDEBRIEFING, false, ButtonEvent::EXIT },
-            { CTX_MPSTATISTICS, Device::KeyCode::ENTER, CTX_MPDEBRIEFING, false, ButtonEvent::EXIT },
-            { CTX_MPSTATISTICS, Device::KeyCode::ESCAPE, CTX_MPDEBRIEFING, false, ButtonEvent::EXIT },
-            { CTX_CAINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
-            { CTX_CAINGAMEOPTIONS, Device::KeyCode::ESCAPE, CTX_SCENARIO, false, ButtonEvent::EXIT },
-            { CTX_SKINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
-            { CTX_SKINGAMEOPTIONS, Device::KeyCode::ESCAPE, CTX_SKIRMISH, false, ButtonEvent::EXIT },
-            { CTX_MPINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
-            { CTX_MPINGAMEOPTIONS, Device::KeyCode::ESCAPE, CTX_JOIN, false, ButtonEvent::EXIT },
-            { CTX_MAINMENU, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::DUMMY_OK },
-            { CTX_SPLASH1, Device::KeyCode::ESCAPE, CTX_SPLASH2, false, ButtonEvent::EXIT },
-            { CTX_SPLASH1, Device::KeyCode::SPACE, CTX_SPLASH2, false, ButtonEvent::EXIT },
-            { CTX_SPLASH1, Device::KeyCode::ENTER, CTX_SPLASH2, false, ButtonEvent::EXIT },
-            { CTX_SPLASH2, Device::KeyCode::ESCAPE, CTX_FINISH, false, ButtonEvent::EXIT },
-            { CTX_SPLASH2, Device::KeyCode::ENTER, CTX_FINISH, false, ButtonEvent::EXIT },
-            { CTX_SPLASH2, Device::KeyCode::SPACE, CTX_FINISH, false, ButtonEvent::EXIT },
-            /*This line must come last*/
-            { CTX_FINISH, Device::KeyCode::SPACE, CTX_FINISH, false, ButtonEvent::NO_IMP },
-        };
-
-        return cki;
-    }
-    else
-    {
-        static constexpr ContextKeypressInfo cki[] = {
-            { CTX_DEFEAT, Device::KeyCode::ESCAPE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_VICTORY, Device::KeyCode::ESCAPE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::ESCAPE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_LEGALSCREEN, Device::KeyCode::SPACE, CTX_PROBEACCLAIMLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::ESCAPE, CTX_CHARYBDISLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_CHARYBDISLOGO, Device::KeyCode::ESCAPE, CTX_INTROANIMATION, false, ButtonEvent::NO_IMP },
-            { CTX_DEFEAT, Device::KeyCode::SPACE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_VICTORY, Device::KeyCode::SPACE, CTX_DEBRIEFING, false, ButtonEvent::NO_IMP },
-            { CTX_PROBEACCLAIMLOGO, Device::KeyCode::SPACE, CTX_CHARYBDISLOGO, false, ButtonEvent::NO_IMP },
-            { CTX_CHARYBDISLOGO, Device::KeyCode::SPACE, CTX_INTROANIMATION, false, ButtonEvent::NO_IMP },
-            { CTX_MULTIPLAYER, Device::KeyCode::ENTER, CTX_JOIN, true, ButtonEvent::JOIN },
-            { CTX_MULTIPLAYER, Device::KeyCode::ESCAPE, CTX_MAINMENU, true, ButtonEvent::EXIT },
-            { CTX_OPTIONS, Device::KeyCode::ENTER, CTX_MAINMENU, true, ButtonEvent::OK },
-            { CTX_OPTIONS, Device::KeyCode::ESCAPE, CTX_MAINMENU, true, ButtonEvent::EXIT },
-            { CTX_IGOPTIONS, Device::KeyCode::ENTER, CTX_INGAMEOP, true, ButtonEvent::OK },
-            { CTX_IGOPTIONS, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_SINGLEPLAYER, Device::KeyCode::ESCAPE, CTX_MAINMENU, true, ButtonEvent::EXIT },
-            { CTX_JOIN, Device::KeyCode::ESCAPE, CTX_MULTIPLAYER, true, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ESCAPE, CTX_IMREADY, true, ButtonEvent::EXIT },
-            { CTX_SETTINGS, Device::KeyCode::ENTER, CTX_IMREADY, true, ButtonEvent::OK },
-            { CTX_SKIRMISH, Device::KeyCode::ESCAPE, CTX_SINGLEPLAYER, true, ButtonEvent::EXIT },
-            { CTX_SKIRMISH, Device::KeyCode::ENTER, CTX_SKIRMISH_GAME, false, ButtonEvent::OK },
-            { CTX_CAMPAIGN, Device::KeyCode::ESCAPE, CTX_SINGLEPLAYER, true, ButtonEvent::EXIT },
-            { CTX_CAMPAIGN, Device::KeyCode::ENTER, CTX_SCENARIO, true, ButtonEvent::OK },
-            { CTX_SCENARIO, Device::KeyCode::ESCAPE, CTX_CAMPAIGN, true, ButtonEvent::EXIT },
-            { CTX_SCENARIO, Device::KeyCode::ENTER, CTX_BRIEFING, true, ButtonEvent::OK },
-            { CTX_BRIEFING, Device::KeyCode::ESCAPE, CTX_SCENARIO, true, ButtonEvent::EXIT },
-            { CTX_BRIEFING, Device::KeyCode::ENTER, CTX_ENTRYFLIC, false, ButtonEvent::STARTGAME },
-            { CTX_IGBRIEFING, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_IGBRIEFING, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::STARTGAME },
-            { CTX_IMREADY, Device::KeyCode::ESCAPE, CTX_JOIN, true, ButtonEvent::EXIT },
-            { CTX_IGLOAD, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_IGLOAD, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::OK },
-            { CTX_LOAD, Device::KeyCode::ESCAPE, CTX_SINGLEPLAYER, true, ButtonEvent::EXIT },
-            { CTX_LOAD, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::OK },
-            { CTX_SAVE, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_SAVE, Device::KeyCode::ENTER, CTX_INGAMEOP, true, ButtonEvent::OK },
-            { CTX_CADEBRIEFING, Device::KeyCode::ENTER, CTX_SCENARIO, true, ButtonEvent::CONTINUE },
-            { CTX_SKDEBRIEFING, Device::KeyCode::ENTER, CTX_SKIRMISH, true, ButtonEvent::CONTINUE },
-            { CTX_MPDEBRIEFING, Device::KeyCode::ENTER, CTX_JOIN, true, ButtonEvent::CONTINUE },
-            { CTX_CASTATISTICS, Device::KeyCode::ENTER, CTX_CADEBRIEFING, true, ButtonEvent::EXIT },
-            { CTX_CASTATISTICS, Device::KeyCode::ESCAPE, CTX_CADEBRIEFING, true, ButtonEvent::EXIT },
-            { CTX_SKSTATISTICS, Device::KeyCode::ENTER, CTX_SKDEBRIEFING, true, ButtonEvent::EXIT },
-            { CTX_SKSTATISTICS, Device::KeyCode::ESCAPE, CTX_SKDEBRIEFING, true, ButtonEvent::EXIT },
-            { CTX_MPSTATISTICS, Device::KeyCode::ENTER, CTX_MPDEBRIEFING, true, ButtonEvent::EXIT },
-            { CTX_MPSTATISTICS, Device::KeyCode::ESCAPE, CTX_MPDEBRIEFING, true, ButtonEvent::EXIT },
-            { CTX_CAINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
-            { CTX_SKINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
-            { CTX_MPINGAMEOPTIONS, Device::KeyCode::ENTER, CTX_BACKTOGAME, false, ButtonEvent::CONTINUE },
-            { CTX_HOTKEYS, Device::KeyCode::ENTER, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_HOTKEYS, Device::KeyCode::ESCAPE, CTX_INGAMEOP, true, ButtonEvent::EXIT },
-            { CTX_MAINMENU, Device::KeyCode::ESCAPE, CTX_MAINMENU, false, ButtonEvent::DUMMY_OK },
-            /*This line must come last*/
-            { CTX_FINISH, Device::KeyCode::ESCAPE, CTX_FINISH, false, ButtonEvent::NO_IMP },
-        };
-
-        return cki;
-    }
 }
 
 // if the host has been lost and directX is asking me to be the host

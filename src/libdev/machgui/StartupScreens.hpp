@@ -212,10 +212,6 @@ public:
     // Get the context that we are currently in.
     Context currentContext() const;
 
-    // True for the legal screen, the logos and the animations either side of
-    // them -- the screens between starting the game and the main menu.
-    static bool isIntroScreen(Context);
-
     // Go to the main menu without showing the intro screens, and stay there
     // rather than returning to them once the menu has been left alone.
     void skipIntroScreens();
@@ -389,8 +385,6 @@ protected:
 
     void updateCdAudio();
 
-    bool isContextFlic() const;
-
     // True while the game itself is on screen rather than a menu over it, which
     // is what decides between the two loop cycles and the two viewports.
     bool isGameContext() const;
@@ -421,42 +415,7 @@ private:
     void prepareMessageBox();
     void handleMessageBoxResponse(bool accepted);
 
-    struct ContextSwitchInfo
-    {
-        Context curContext_;
-        MachGui::ButtonEvent buttonEvent_;
-        Context newContext_;
-        bool playTransition_;
-    };
-    struct ContextTimeoutInfo
-    {
-        enum Type
-        {
-            TIMEOUT,
-            FLIC_FINISHED
-        };
-        Context curContext_;
-        Context newContext_;
-        Type type_;
-        size_t timeInfo_;
-    };
-    struct ContextKeypressInfo
-    {
-        Context curContext_;
-        Device::KeyCode scanCode_;
-        Context newContext_;
-        bool playTransition_;
-        MachGui::ButtonEvent simButtonEvent_;
-    };
-    struct ContextFlic
-    {
-        Context context_;
-        const char* flicPath_;
-    };
-
-    static const ContextSwitchInfo* getContextSwitchInfo();
-    static const ContextTimeoutInfo* getContextTimeoutInfo();
-    static const ContextKeypressInfo* getContextKeypressInfo();
+    void navigateTo(Context destination, bool animate);
 
     void contextAnimation();
     // void contextFinish();
