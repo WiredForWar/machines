@@ -454,7 +454,6 @@ private:
     void displayLoadingScreen();
 
     // Get the X & Y Coordinates of the Menu's BG Image Top Left Corner.
-    friend class LoadGameProgressIndicator;
     int xMenuOffset();
     int yMenuOffset();
 
