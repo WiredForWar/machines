@@ -900,7 +900,11 @@ void GuiDisplayable::setAcceptsFocus(bool accepts)
     if (accepts)
         GuiManager::instance().addToFocusChain(this);
     else
+    {
         GuiManager::instance().removeFromFocusChain(this);
+        if (hasFocusSet())
+            hasFocus(false);
+    }
 }
 
 bool GuiDisplayable::isFocusEnabled() const
@@ -910,7 +914,7 @@ bool GuiDisplayable::isFocusEnabled() const
 
 bool GuiDisplayable::isFocusControl() const
 {
-    return hasFocus_ && !focusSuppressed_;
+    return hasFocus_ && !focusSuppressed_ && GuiManager::instance().isFocusInScope(*this);
 }
 
 bool GuiDisplayable::hasFocusSet() const
@@ -925,7 +929,7 @@ void GuiDisplayable::hasFocus(bool newValue)
 
 bool GuiDisplayable::executeControl()
 {
-    PRE(isFocusControl());
+    PRE(isFocusControl() || isDefaultControl() || isEscapeControl());
     PRE(isFocusEnabled());
 
     return false;

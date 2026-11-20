@@ -124,16 +124,13 @@ void MachGuiConsoleDropDown::doDisplay()
 
 void MachGuiConsoleDropDown::focusInput()
 {
-    GuiManager::instance().charFocus(inputBox_.get());
+    GuiManager::instance().setCharFocusOverride(*inputBox_);
     inputBox_->setCursorPosition(inputBox_->text().size());
 }
 
 void MachGuiConsoleDropDown::blurInput()
 {
-    if (GuiManager::instance().charFocusExists() && &GuiManager::instance().charFocus() == inputBox_.get())
-    {
-        GuiManager::instance().removeCharFocus();
-    }
+    GuiManager::instance().clearCharFocusOverride(*inputBox_);
 }
 
 void MachGuiConsoleDropDown::updateInput()

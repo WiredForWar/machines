@@ -37,6 +37,7 @@ public:
 
 protected:
     void doDisplay() override;
+    bool doHandleKeyEvent(const GuiKeyEvent& event) override;
 
 private:
     friend std::ostream& operator<<(std::ostream& o, const MachGuiMessageBox& t);
@@ -44,13 +45,14 @@ private:
     MachGuiMessageBox(const MachGuiMessageBox&) = delete;
     MachGuiMessageBox& operator=(const MachGuiMessageBox&) = delete;
 
-    void displayButtons(const Response& respond);
+    void displayButtons();
     static SysPathName animationFile(MBType);
 
     // Data members...
     MachGuiAnimations animations_;
     MBType mbType_;
     GuiRoot& parent_;
+    Response respond_{};
 };
 
 /* End MSGBOX.HPP ***************************************************/

@@ -235,11 +235,10 @@ void MachGuiCtxJoin::onGamesListSelectionChanged()
     pJoinBtn_->defaultControl(anotherSessionSelected);
     pShowGamesBtn_->defaultControl(!newGameSelected && !anotherSessionSelected);
 
-    if(pCreateBtn_->hasFocusSet() || pJoinBtn_->hasFocusSet() || pShowGamesBtn_->hasFocusSet())
+    if (pCreateBtn_->hasFocusSet() || pJoinBtn_->hasFocusSet() || pShowGamesBtn_->hasFocusSet())
     {
-        pCreateBtn_->hasFocus(pCreateBtn_->isDefaultControl());
-        pJoinBtn_->hasFocus(pJoinBtn_->isDefaultControl());
-        pShowGamesBtn_->hasFocus(pShowGamesBtn_->isDefaultControl());
+        GuiDisplayable* defaultButton = newGameSelected ? pCreateBtn_ : anotherSessionSelected ? pJoinBtn_ : pShowGamesBtn_;
+        GuiManager::instance().setFocus(defaultButton);
     }
 }
 

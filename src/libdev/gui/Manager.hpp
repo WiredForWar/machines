@@ -9,6 +9,8 @@
 #include "gui/Event.hpp"
 #include "gui/Root.hpp"
 
+#include <vector>
+
 //////////////////////////////////////////////////////////////////////
 class GuiDisplayable;
 
@@ -71,7 +73,7 @@ public:
 
     // Get GuiDisplayables to respond to keyboard and mouse events. As a result of this
     // a GuiDisplayable may indicate that it needs redrawing.
-    bool update();
+    void update();
 
     // Redraw any GuiDisplayables modified during the update phase.
     void display();
@@ -83,33 +85,28 @@ public:
 
     void changeRoot(GuiRoot* pNewRoot);
 
-    bool keyboardFocusExists() const;
-
-    GuiDisplayable& keyboardFocus();
-    // PRE( keyboardFocusExists() );
-
     void keyboardFocus(GuiDisplayable* pNewKeyboardFocus);
-    // PRE( pNewKeyboardFocus != NULL );
-    // POST( keyboardFocusExists() );
-    // POST( &keyboardFocus() == pNewKeyboardFocus );
 
     bool charFocusExists() const;
-
     GuiDisplayable& charFocus();
-    // PRE( charFocusExists() );
-
     void charFocus(GuiDisplayable* pNewCharFocus);
-    // PRE( pNewCharFocus != NULL );
-    // POST( charFocusExists() );
-
     void removeCharFocus();
-    // POST( not charFocusExists() );
 
-    // The displayables that accept the keyboard focus, in the order they said so.
-    // Keyboard navigation walks it, and the first to join takes the focus.
-    using FocusChain = ctl_vector<GuiDisplayable*>;
+    // An overlay can receive text input ahead of the current scope.
+    void setCharFocusOverride(GuiDisplayable& displayable);
+    void clearCharFocusOverride(const GuiDisplayable& displayable);
 
-    const FocusChain& focusChain() const;
+    // Register the subtree that owns keyboard navigation for its root.
+    void setFocusScope(GuiDisplayable& scope);
+
+    // The modal subtree receives input until it is destroyed. The containing
+    // scope retains its navigation and text focus while the modal is active.
+    void setModalFocusScope(GuiDisplayable& scope);
+
+    // Dispatch device events independently of polling. Mouse coordinates are absolute.
+    bool dispatchKeyEvent(const GuiKeyEvent& event);
+    bool dispatchCharEvent(const GuiCharEvent& event);
+    bool dispatchMouseWheelEvent(const GuiMouseEvent& event);
 
     // True while the keys may be given to pDisplayable. Navigation asks this
     // rather than each displayable answering for itself, so that being disabled
@@ -121,8 +118,7 @@ public:
     bool canTakeFocus(const GuiDisplayable* pDisplayable) const;
     // PRE( pDisplayable != nullptr );
 
-    // Move the keys to pDisplayable, taking them from whoever in the chain holds
-    // them. Asking for the one that already holds them changes nothing.
+    // Select a navigation control within its own scope.
     void setFocus(GuiDisplayable* pDisplayable);
     // PRE( pDisplayable != nullptr );
     // POST( pDisplayable->hasFocusSet() );
@@ -132,8 +128,6 @@ private:
     bool operator==(const GuiManager&) const = delete;
     GuiManager& operator=(const GuiManager&) = delete;
 
-    // Called by the framework when pDisplayable is being created
-    void isBeingCreated(GuiDisplayable* pDisplayable);
     // Called by the framework when pDisplayable is being destructed
     void isBeingDeleted(GuiDisplayable* pDisplayable);
 
@@ -145,6 +139,11 @@ private:
     void processEvents();
     void processMouseEvent(const GuiMouseEvent&);
     void updateMouseFocus();
+    bool navigateFocus(const GuiKeyEvent& event, const GuiDisplayable& scope);
+    GuiDisplayable* activeModalScope() const;
+    GuiDisplayable* activeCharFocus() const;
+    GuiDisplayable* focusScopeFor(GuiDisplayable* displayable) const;
+    bool isFocusInScope(const GuiDisplayable& displayable) const;
 
     static Gui::ScrollState getScrollDirection(DevButtonEvent::Action act);
 
@@ -159,7 +158,12 @@ private:
     GuiDisplayable* pMouseFocus_{};
     GuiDisplayable* pKeyboardFocus_{};
     GuiDisplayable* pCharacterFocus_{};
-    FocusChain focusChain_{};
+    GuiDisplayable* pCharacterFocusOverride_{};
+    GuiDisplayable* pModalCharacterFocus_{};
+    GuiDisplayable* pFocusScope_{};
+    GuiDisplayable* pModalFocusScope_{};
+    GuiDisplayable* pWheelTarget_{};
+    std::vector<GuiDisplayable*> focusChain_{};
 
     friend class GuiDisplayable;
     friend void GuiRoot::becomeRoot();

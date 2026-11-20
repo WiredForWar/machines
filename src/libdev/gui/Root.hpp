@@ -25,6 +25,10 @@ public:
 
     virtual void update() = 0;
 
+    // Application shortcuts run before dispatch to the active focus scope.
+    virtual bool doHandleShortcutKeyEvent(const GuiKeyEvent& event) { return false; }
+    virtual void didHandleFocusNavigation() {}
+
     // True if the root is handling right mouse clicks, and they should not
     //  be dispatched according to location
     virtual bool doHandleRightClickEvent(const GuiMouseEvent&) = 0;

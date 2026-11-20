@@ -1,6 +1,6 @@
 // #include <windows.h>
 #include <algorithm>
-#include <functional>
+#include <optional>
 
 // #include "ctl/Algorithm.hpp"
 #include "ctl/List.hpp"
@@ -179,91 +179,124 @@ GuiRoot& GuiManager::root()
 
 //////////////////////////////////////////////////////////////////////
 
-bool GuiManager::keyboardFocusExists() const
+namespace
 {
-    return pKeyboardFocus_ != nullptr;
+
+bool isInSubtree(const GuiDisplayable* displayable, const GuiDisplayable* subtree)
+{
+    for (const GuiDisplayable* ancestor = displayable; ancestor; ancestor = ancestor->parent())
+    {
+        if (ancestor == subtree)
+            return true;
+    }
+    return false;
 }
+
+} // namespace
 
 void GuiManager::keyboardFocus(GuiDisplayable* pNewKeyboardFocus)
 {
     PRE(pNewKeyboardFocus != nullptr);
-
     pKeyboardFocus_ = pNewKeyboardFocus;
-    POST(keyboardFocusExists());
-    POST(&keyboardFocus() == pNewKeyboardFocus);
 }
 
-GuiDisplayable& GuiManager::keyboardFocus()
+void GuiManager::setFocusScope(GuiDisplayable& scope)
 {
-    PRE(keyboardFocusExists());
-
-    return *pKeyboardFocus_;
+    pFocusScope_ = &scope;
 }
 
-const GuiManager::FocusChain& GuiManager::focusChain() const
+void GuiManager::setModalFocusScope(GuiDisplayable& scope)
 {
-    return focusChain_;
+    PRE(pModalFocusScope_ == nullptr);
+    pModalFocusScope_ = &scope;
+
+    GuiDisplayable* initial = nullptr;
+    for (GuiDisplayable* control : focusChain_)
+    {
+        if (isInSubtree(control, &scope) && control->isEnabled() && control->isFocusEnabled())
+        {
+            if (!initial || control->isDefaultControl())
+                initial = control;
+        }
+    }
+
+    if (initial)
+        setFocus(initial);
+}
+
+GuiDisplayable* GuiManager::activeModalScope() const
+{
+    return isInSubtree(pModalFocusScope_, pRoot_) ? pModalFocusScope_ : nullptr;
+}
+
+GuiDisplayable* GuiManager::focusScopeFor(GuiDisplayable* displayable) const
+{
+    if (isInSubtree(displayable, pModalFocusScope_))
+        return pModalFocusScope_;
+    if (isInSubtree(displayable, pFocusScope_))
+        return pFocusScope_;
+
+    while (displayable->parent())
+        displayable = displayable->parent();
+    return displayable;
+}
+
+bool GuiManager::isFocusInScope(const GuiDisplayable& displayable) const
+{
+    if (const GuiDisplayable* modal = activeModalScope())
+        return isInSubtree(&displayable, modal);
+    if (isInSubtree(pFocusScope_, pRoot_))
+        return isInSubtree(&displayable, pFocusScope_);
+    return !pRoot_ || isInSubtree(&displayable, pRoot_);
 }
 
 bool GuiManager::canTakeFocus(const GuiDisplayable* pDisplayable) const
 {
-    PRE(pDisplayable != nullptr);
-
-    return pDisplayable->acceptsFocus() && pDisplayable->isEnabled() && pDisplayable->isFocusEnabled();
+    return std::ranges::find(focusChain_, pDisplayable) != focusChain_.end()
+        && isFocusInScope(*pDisplayable) && pDisplayable->isEnabled() && pDisplayable->isFocusEnabled();
 }
 
 void GuiManager::setFocus(GuiDisplayable* pDisplayable)
 {
     PRE(pDisplayable != nullptr);
+    GuiDisplayable* scope = focusScopeFor(pDisplayable);
 
-    for (GuiDisplayable* pInChain : focusChain_)
+    for (GuiDisplayable* control : focusChain_)
     {
-        if (pInChain != pDisplayable && pInChain->hasFocusSet())
-            pInChain->hasFocus(false);
+        if (control != pDisplayable && control->hasFocusSet() && focusScopeFor(control) == scope)
+            control->hasFocus(false);
     }
 
     if (!pDisplayable->hasFocusSet())
         pDisplayable->hasFocus(true);
-
-    POST(pDisplayable->hasFocusSet());
 }
 
 void GuiManager::addToFocusChain(GuiDisplayable* pDisplayable)
 {
-    PRE(pDisplayable != nullptr);
-
+    GuiDisplayable* scope = focusScopeFor(pDisplayable);
+    const bool hasFocus = std::ranges::any_of(focusChain_, [this, scope](GuiDisplayable* control) {
+        return control->hasFocusSet() && focusScopeFor(control) == scope;
+    });
     focusChain_.push_back(pDisplayable);
-
-    // The first to join is the one the keys go to until something moves them.
-    if (focusChain_.size() == 1)
+    if (!hasFocus)
         pDisplayable->hasFocus(true);
 }
 
 void GuiManager::removeFromFocusChain(GuiDisplayable* pDisplayable)
 {
-    FocusChain::iterator i = std::find(focusChain_.begin(), focusChain_.end(), pDisplayable);
-
-    ASSERT(i != focusChain_.end(), "Removing a displayable that is not in the focus chain");
-
-    focusChain_.erase(i);
+    std::erase(focusChain_, pDisplayable);
 }
 
-//////////////////////////////////////////////////////////////////////
-
-bool GuiManager::update()
+void GuiManager::update()
 {
     if (hasRoot())
-    {
         processEvents();
 
+    if (hasRoot())
+    {
         updateMouseFocus();
-
-        // Call update on GuiRoot
         root().update();
     }
-
-    bool finished = DevKeyboard::instance().keyCode(Device::KeyCode::KEY_Q);
-    return ! finished;
 }
 
 void GuiManager::display()
@@ -329,6 +362,7 @@ Gui::Vec unaryMinus(const Gui::Coord& c)
 void GuiManager::changeRoot(GuiRoot* pNewRoot)
 {
     pMouseFocus_ = nullptr;
+    pWheelTarget_ = nullptr;
 
     pRoot_ = pNewRoot;
 
@@ -346,7 +380,10 @@ void GuiManager::updateMouseFocus()
     RenDisplay* pDisplay = RenDevice::current()->display();
     // If there is a mouse cursor on screen then find out what it's pointing at
     if (pDisplay->currentCursor() != nullptr)
-        pFocus = pRoot_->innermostContainingCheckProcessesMouseEvents(p);
+    {
+        GuiDisplayable* modal = activeModalScope();
+        pFocus = (modal ? modal : pRoot_)->innermostContainingCheckProcessesMouseEvents(p);
+    }
 
     ASSERT(implies(pFocus, pFocus->processesMouseEvents()), "logic error");
 
@@ -390,41 +427,61 @@ void GuiManager::updateMouseFocus()
     }
 }
 
-void GuiManager::processMouseEvent(const GuiMouseEvent& me)
+bool GuiManager::dispatchMouseWheelEvent(const GuiMouseEvent& event)
 {
-    GuiMouseEvent mrel = me;
-    mrel.translate(unaryMinus(root().absoluteCoord()));
+    GuiDisplayable* boundary = activeModalScope();
+    if (!boundary)
+        boundary = pRoot_;
+    if (!boundary || event.scrollDirection() == Gui::ScrollState::NO_SCROLL)
+        return false;
 
-    // If we have a right click, give the current root the opportunity to handle it.
-    // Many applications will treat right clicks irrespective of location.
-    bool handledRightClick
-        = (me.rightButton() != Gui::NO_CHANGE) && hasRoot() && root().doHandleRightClickEvent(mrel);
-
-    bool isMouseWheelEvent = (me.scrollDirection() != Gui::ScrollState::NO_SCROLL);
-
-    if (pMouseFocus_ != nullptr)
+    pWheelTarget_ = boundary->innermostContainingCheckProcessesMouseEvents(event.coord());
+    while (pWheelTarget_)
     {
-        if (isMouseWheelEvent)
+        GuiMouseEvent local = event;
+        local.translate(unaryMinus(pWheelTarget_->absoluteCoord()));
+        pWheelTarget_->doHandleMouseScrollEvent(&local);
+        if (local.isAccepted())
         {
-            mrel = me;
-            mrel.translate(unaryMinus(pMouseFocus_->absoluteCoord()));
-            pMouseFocus_->doHandleMouseScrollEvent(&mrel);
-            if (!mrel.isAccepted())
-            {
-                GuiDisplayable* pParent = pMouseFocus_->parent();
-                if (pParent)
-                {
-                    mrel.translate(unaryMinus(pParent->absoluteCoord()));
-                    pParent->doHandleMouseScrollEvent(&mrel);
-                }
-            }
+            pWheelTarget_ = nullptr;
+            return true;
         }
-        else if (! handledRightClick)
-        {
-            mrel = me;
-            mrel.translate(unaryMinus(pMouseFocus_->absoluteCoord()));
-            pMouseFocus_->doHandleMouseClickEvent(mrel);
-        }
+
+        if (!pWheelTarget_ || pWheelTarget_ == boundary || !isInSubtree(pWheelTarget_, boundary))
+            break;
+        pWheelTarget_ = pWheelTarget_->parent();
+    }
+
+    pWheelTarget_ = nullptr;
+    return false;
+}
+
+void GuiManager::processMouseEvent(const GuiMouseEvent& event)
+{
+    if (!hasRoot())
+        return;
+
+    if (event.scrollDirection() != Gui::ScrollState::NO_SCROLL)
+    {
+        if (RenDevice::current()->display()->currentCursor() != nullptr)
+            dispatchMouseWheelEvent(event);
+        return;
+    }
+
+    GuiDisplayable* modal = activeModalScope();
+    if (!modal && event.rightButton() != Gui::NO_CHANGE)
+    {
+        GuiMouseEvent local = event;
+        local.translate(unaryMinus(root().absoluteCoord()));
+        if (root().doHandleRightClickEvent(local))
+            return;
+    }
+
+    if (pMouseFocus_ && isInSubtree(pMouseFocus_, modal ? modal : pRoot_))
+    {
+        GuiMouseEvent local = event;
+        local.translate(unaryMinus(pMouseFocus_->absoluteCoord()));
+        pMouseFocus_->doHandleMouseClickEvent(local);
     }
 }
 
@@ -467,29 +524,153 @@ void GuiManager::processEvents()
             GuiMouseEvent e(be.cursorCoords(), Gui::NO_CHANGE, Gui::NO_CHANGE, getScrollDirection(be.action()), mKeys);
             processMouseEvent(e);
         }
-        else if (be.isKeyEvent()) // keyboard event
+        else if (be.isKeyEvent())
         {
-            if (keyboardFocusExists())
-            {
-                GuiKeyEvent e(be.scanCode(), buttonState(be.action()), mKeys, be);
-                if (! keyboardFocus().doHandleKeyEvent(e))
-                {
-                    // If the keyboard focus doesn't want the event then maybe the char focus will
-                    if (charFocusExists() && &charFocus() != &keyboardFocus())
-                    {
-                        charFocus().doHandleKeyEvent(e);
-                    }
-                }
-            }
+            dispatchKeyEvent(GuiKeyEvent(be.scanCode(), buttonState(be.action()), mKeys, be));
         }
-        else if (be.isCharEvent()) // character event
+        else if (be.isCharEvent())
         {
-            if (charFocusExists())
-            {
-                charFocus().doHandleCharEvent(be);
-            }
+            dispatchCharEvent(be);
         }
     }
+}
+
+bool GuiManager::dispatchKeyEvent(const GuiKeyEvent& event)
+{
+    GuiRoot* root = pRoot_;
+    if (!root)
+        return false;
+
+    if (root->doHandleShortcutKeyEvent(event) || root != pRoot_)
+        return true;
+
+    GuiDisplayable* modal = activeModalScope();
+    GuiDisplayable* scope = modal;
+    if (!scope && isInSubtree(pFocusScope_, root))
+        scope = pFocusScope_;
+
+    if (scope)
+    {
+        if (navigateFocus(event, *scope))
+        {
+            if (pRoot_ == root)
+                root->didHandleFocusNavigation();
+            return true;
+        }
+        if (pRoot_ != root || activeModalScope() != modal)
+            return true;
+    }
+
+    GuiDisplayable* receiver = modal ? modal : pKeyboardFocus_;
+    if (isInSubtree(receiver, root) && receiver->doHandleKeyEvent(event))
+        return true;
+
+    if (pRoot_ == root && activeModalScope() == modal)
+    {
+        GuiDisplayable* text = activeCharFocus();
+        if (text && text != receiver && text->doHandleKeyEvent(event))
+            return true;
+    }
+    return modal != nullptr;
+}
+
+bool GuiManager::dispatchCharEvent(const GuiCharEvent& event)
+{
+    GuiDisplayable* text = activeCharFocus();
+    return text && text->doHandleCharEvent(event);
+}
+
+bool GuiManager::navigateFocus(const GuiKeyEvent& event, const GuiDisplayable& scope)
+{
+    if (event.state() != Gui::PRESSED)
+        return false;
+
+    using NavKey = GuiDisplayable::NavKey;
+    using Device::KeyCode;
+    std::optional<NavKey> navKey;
+    switch (event.key())
+    {
+        case KeyCode::TAB:
+            navKey = event.isShiftPressed() ? NavKey::TAB_BACKWARD : NavKey::TAB_FOWARD;
+            break;
+        case KeyCode::LEFT_ARROW:
+        case KeyCode::RIGHT_ARROW:
+            if (GuiDisplayable* text = activeCharFocus(); text && text != pRoot_)
+                return false;
+            navKey = event.key() == KeyCode::LEFT_ARROW ? NavKey::LEFT_ARROW : NavKey::RIGHT_ARROW;
+            break;
+        case KeyCode::UP_ARROW:
+            navKey = NavKey::UP_ARROW;
+            break;
+        case KeyCode::DOWN_ARROW:
+            navKey = NavKey::DOWN_ARROW;
+            break;
+        case KeyCode::ENTER:
+        case KeyCode::ESCAPE:
+            break;
+        default:
+            return false;
+    }
+
+    GuiDisplayable* current = nullptr;
+    GuiDisplayable* first = nullptr;
+    GuiDisplayable* last = nullptr;
+    GuiDisplayable* previous = nullptr;
+    GuiDisplayable* next = nullptr;
+    GuiDisplayable* action = nullptr;
+    for (GuiDisplayable* control : focusChain_)
+    {
+        if (!isInSubtree(control, &scope))
+            continue;
+
+        if (control->isFocusControl())
+        {
+            current = control;
+            previous = last;
+        }
+
+        if (!control->isEnabled() || !control->isFocusEnabled())
+            continue;
+
+        if (!first)
+            first = control;
+        if (current && current != control && !next)
+            next = control;
+        last = control;
+
+        if (event.key() == KeyCode::ESCAPE ? control->isEscapeControl() : control->isDefaultControl())
+            action = control;
+    }
+
+    if (!navKey)
+    {
+        if (event.key() == KeyCode::ENTER && canTakeFocus(current) && current->executeControl())
+            return true;
+        return action && (event.key() == KeyCode::ESCAPE || action != current)
+            && canTakeFocus(action) && action->executeControl();
+    }
+
+    if (!first)
+        return false;
+
+    GuiDisplayable* target = nullptr;
+    if (canTakeFocus(current) && current->doHandleNavigationKey(*navKey, &target))
+    {
+        if (!target)
+            return true;
+        if (canTakeFocus(target))
+        {
+            setFocus(target);
+            return true;
+        }
+    }
+
+    const bool backward = *navKey == NavKey::TAB_BACKWARD || *navKey == NavKey::UP_ARROW
+        || *navKey == NavKey::LEFT_ARROW;
+    GuiDisplayable* fallback = backward ? (previous ? previous : last) : (next ? next : first);
+    if (canTakeFocus(fallback))
+        setFocus(fallback);
+    return true;
 }
 
 // static
@@ -599,51 +780,82 @@ const Gui::Colour& GuiColourScheme::buttonDefault() const
 
 void GuiManager::isBeingDeleted(GuiDisplayable* pDisplayable)
 {
-    // Cancel any cached pointers
+    if (pDisplayable == pRoot_)
+        changeRoot(nullptr);
     if (pDisplayable == pMouseFocus_)
         pMouseFocus_ = nullptr;
-
+    if (pDisplayable == pWheelTarget_)
+        pWheelTarget_ = nullptr;
     if (pDisplayable == pKeyboardFocus_)
         pKeyboardFocus_ = nullptr;
-
     if (pDisplayable == pCharacterFocus_)
         pCharacterFocus_ = nullptr;
+    if (pDisplayable == pCharacterFocusOverride_)
+        pCharacterFocusOverride_ = nullptr;
+    if (pDisplayable == pModalCharacterFocus_)
+        pModalCharacterFocus_ = nullptr;
+    if (pDisplayable == pFocusScope_)
+        pFocusScope_ = nullptr;
+    if (pDisplayable == pModalFocusScope_)
+    {
+        pModalFocusScope_ = nullptr;
+        pModalCharacterFocus_ = nullptr;
+    }
 }
 
-void GuiManager::isBeingCreated(GuiDisplayable* /*pDisplayable*/)
+GuiDisplayable* GuiManager::activeCharFocus() const
 {
-}
+    if (isInSubtree(pCharacterFocusOverride_, pRoot_))
+        return pCharacterFocusOverride_;
 
-//////////////////////////////////////////////////////////////////////
+    if (const GuiDisplayable* modal = activeModalScope())
+        return isInSubtree(pModalCharacterFocus_, modal) ? pModalCharacterFocus_ : nullptr;
+    if (pCharacterFocus_ == pRoot_)
+        return pCharacterFocus_;
+
+    const GuiDisplayable* scope = isInSubtree(pFocusScope_, pRoot_) ? pFocusScope_ : pRoot_;
+    return isInSubtree(pCharacterFocus_, scope) ? pCharacterFocus_ : nullptr;
+}
 
 bool GuiManager::charFocusExists() const
 {
-    return pCharacterFocus_ != nullptr;
+    return activeCharFocus() != nullptr;
 }
 
 GuiDisplayable& GuiManager::charFocus()
 {
     PRE(charFocusExists());
-
-    return *pCharacterFocus_;
+    return *activeCharFocus();
 }
 
 void GuiManager::charFocus(GuiDisplayable* pNewCharFocus)
 {
     PRE(pNewCharFocus != nullptr);
 
-    pCharacterFocus_ = pNewCharFocus;
+    if (pNewCharFocus == pCharacterFocusOverride_)
+        return;
 
-    POST(charFocusExists());
+    if (isInSubtree(pNewCharFocus, pModalFocusScope_))
+        pModalCharacterFocus_ = pNewCharFocus;
+    else
+        pCharacterFocus_ = pNewCharFocus;
 }
 
 void GuiManager::removeCharFocus()
 {
-    pCharacterFocus_ = nullptr;
-
-    POST(! charFocusExists());
+    if (activeModalScope())
+        pModalCharacterFocus_ = nullptr;
+    else
+        pCharacterFocus_ = nullptr;
 }
 
-//////////////////////////////////////////////////////////////////////
+void GuiManager::setCharFocusOverride(GuiDisplayable& displayable)
+{
+    pCharacterFocusOverride_ = &displayable;
+}
 
-/* End MANAGER.CPP **************************************************/
+void GuiManager::clearCharFocusOverride(const GuiDisplayable& displayable)
+{
+    if (pCharacterFocusOverride_ == &displayable)
+        pCharacterFocusOverride_ = nullptr;
+}

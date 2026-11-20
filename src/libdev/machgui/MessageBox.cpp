@@ -15,7 +15,7 @@
 #include "machgui/ui/MenuText.hpp"
 
 #include "gui/GuiPainter.hpp"
-#include "gui/Manager.hpp"
+#include "gui/Event.hpp"
 #include "gui/Root.hpp"
 
 MachGuiMessageBox::MachGuiMessageBox(
@@ -23,6 +23,7 @@ MachGuiMessageBox::MachGuiMessageBox(
     : GuiDisplayable(&parent, Gui::Box(0, 0, 640, 480) * MachGui::menuScaleFactor(), GuiDisplayable::LAYER5)
     , mbType_(type)
     , parent_(parent)
+    , respond_(respond)
 {
     animations_.init(this, animationFile(type), MachGui::menuScaleFactor());
     new MachGuiMenuText(
@@ -33,7 +34,7 @@ MachGuiMessageBox::MachGuiMessageBox(
         MachGui::Menu::menuLightTextOptions(),
         Gui::AlignLeft);
 
-    displayButtons(respond);
+    displayButtons();
     changed();
     useFastSecondDisplay(false);
 }
@@ -76,7 +77,7 @@ void MachGuiMessageBox::update()
     animations_.update();
 }
 
-void MachGuiMessageBox::displayButtons(const Response& respond)
+void MachGuiMessageBox::displayButtons()
 {
     const auto scale = MachGui::menuScaleFactor();
     const Gui::Box right(348, 324, 491, 355);
@@ -86,14 +87,28 @@ void MachGuiMessageBox::displayButtons(const Response& respond)
     {
         auto* cancel = new MachGuiMenuButton(
             this, right * scale, mbType_ == MBYESNO ? IDS_MENUBTN_NO : IDS_MENUBTN_CANCEL,
-            [respond] { respond(false); });
+            [respond = respond_] { respond(false); });
         cancel->escapeControl(true);
     }
 
     auto* ok = new MachGuiMenuButton(
         this, (mbType_ == MBOK ? right : left) * scale, mbType_ == MBYESNO ? IDS_MENUBTN_YES : IDS_MENUBTN_OK,
-        [respond] { respond(true); });
-    ok->hasFocus(true);
+        [respond = respond_] { respond(true); });
+    ok->defaultControl(true);
+}
+
+bool MachGuiMessageBox::doHandleKeyEvent(const GuiKeyEvent& event)
+{
+    if (event.state() != Gui::PRESSED)
+        return false;
+
+    const GuiKey key = event.key();
+    if (key != Device::KeyCode::ESCAPE && key != Device::KeyCode::ENTER)
+        return false;
+
+    const Response respond = respond_;
+    respond(key == Device::KeyCode::ENTER);
+    return true;
 }
 
 const GuiBitmap& MachGuiMessageBox::image() const
