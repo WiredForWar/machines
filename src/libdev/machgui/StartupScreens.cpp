@@ -88,6 +88,7 @@
 
 #include "device/CD.hpp"
 #include "device/ButtonEvent.hpp"
+#include "device/Keyboard.hpp"
 #include "afx/resource.hpp"
 #include "system/WindowsAPI.hpp"
 #include <fstream>
@@ -155,6 +156,7 @@ MachGuiStartupScreens::MachGuiStartupScreens(
 
     pReporter->report(70, 100); // 70% of gui stuff done
 
+    GuiManager::instance().setFocusScope(*this);
     switchContext(CTX_LOADINGEXE);
 
     becomeRoot();
@@ -1012,76 +1014,57 @@ void MachGuiStartupScreens::updateSound(const MexTransform3d& transf)
     }
 }
 
-// virtual
+bool MachGuiStartupScreens::doHandleShortcutKeyEvent(const GuiKeyEvent& e)
+{
+    if (e.state() != Gui::PRESSED)
+        return false;
+
+    static const auto& consoleTrigger = MachGui::inputRegistry()->getBinds("ui-toggle-console"_bind);
+    if (consoleTrigger.matches(e.keyWithMods()))
+    {
+        toggleConsoleDropDown();
+        return true;
+    }
+
+    if (pConsoleDropDown_ && pConsoleDropDown_->isOpen())
+    {
+        pConsoleDropDown_->doHandleKeyEvent(e);
+        return true;
+    }
+
+    static const auto& screenshotTrigger = MachGui::inputRegistry()->getBinds("screenshot"_bind);
+    if (screenshotTrigger.matches(e.keyWithMods()))
+        requestScreenShot();
+
+    static const auto& toggleRendering = MachGui::inputRegistry()->getBinds("gfx-toggle-rendering"_bind);
+    if (toggleRendering.matches(e.keyWithMods()))
+    {
+        Config::gfxModernRendering.set(!Config::gfxModernRendering.get());
+        return true;
+    }
+
+    return false;
+}
+
+void MachGuiStartupScreens::didHandleFocusNavigation()
+{
+    popups_.dismiss();
+}
+
 bool MachGuiStartupScreens::doHandleKeyEvent(const GuiKeyEvent& e)
 {
-    // Console toggle/input handling — takes priority over everything else
     if (e.state() == Gui::PRESSED)
     {
-        static const auto& consoleTrigger = MachGui::inputRegistry()->getBinds("ui-toggle-console"_bind);
-        if (consoleTrigger.matches(e.keyWithMods()))
+        if (const std::optional<MenuTransitions::KeyTransition> route = MenuTransitions::forKey(context_, e.key()))
         {
-            toggleConsoleDropDown();
-            return true;
-        }
+            if (route->playClick)
+                MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
 
-        if (pConsoleDropDown_ && pConsoleDropDown_->isOpen())
-        {
-            pConsoleDropDown_->doHandleKeyEvent(e);
+            switchContext(route->destination);
             return true;
         }
     }
-
-    bool processed = false;
-
-    if (e.state() == Gui::PRESSED)
-    {
-        // Save menu screen shot
-        static const auto & screenshotTrigger = MachGui::inputRegistry()->getBinds("screenshot"_bind);
-        if (screenshotTrigger.matches(e.keyWithMods()))
-        {
-            requestScreenShot();
-        }
-
-        static const auto & toggleRendering = MachGui::inputRegistry()->getBinds("gfx-toggle-rendering"_bind);
-        if (toggleRendering.matches(e.keyWithMods()))
-        {
-            Config::gfxModernRendering.set(!Config::gfxModernRendering.get());
-            processed = true;
-        }
-
-        // Do we have a control with focus that can respond to the key press?
-        processed = processed || doHandleFocusNavigation(e);
-
-        // Are we dismissing a message box?
-        if (! processed && dialogs_.isOpen())
-        {
-            processed = true;
-
-            if (e.key() == Device::KeyCode::ESCAPE || e.key() == Device::KeyCode::ENTER)
-                dialogs_.respond(e.key() == Device::KeyCode::ENTER);
-        }
-
-        if (!processed)
-        {
-            if (const std::optional<MenuTransitions::KeyTransition> route = MenuTransitions::forKey(context_, e.key()))
-            {
-                if (route->playClick)
-                    MachGuiSoundManager::instance().playSound("gui/sounds/click.wav");
-
-                switchContext(route->destination);
-                processed = true;
-            }
-        }
-    }
-
-    // Still no one has processed the button event? Allow current context object to have a go...
-    if (! processed && pCurrContext_)
-    {
-        processed = pCurrContext_->doHandleKeyEvent(e);
-    }
-
-    return processed;
+    return pCurrContext_ && pCurrContext_->doHandleKeyEvent(e);
 }
 
 MexTransform3d MachGuiStartupScreens::earTransform() const
@@ -1242,8 +1225,8 @@ void MachGuiStartupScreens::loopCyclePlayingAnimation()
 
     updateCdAudio();
 
-    // Get key events. False return indicates should quit the animation.
-    if (! GuiManager::instance().update() && pPlayingSmacker_ != nullptr)
+    GuiManager::instance().update();
+    if (pPlayingSmacker_ && DevKeyboard::instance().keyCode(Device::KeyCode::KEY_Q))
         stopPlayingAnimation();
 
     // The animation may already have been finished due to a keyboard event
@@ -2009,218 +1992,6 @@ void MachGuiStartupScreens::initializeConsoleDropDown()
         }
     });
     consoleDropDownHandle_->trigger();
-}
-
-bool MachGuiStartupScreens::doHandleFocusNavigation(const GuiKeyEvent& e)
-{
-    bool processed = false;
-
-    if (e.key() == Device::KeyCode::LEFT_ARROW || e.key() == Device::KeyCode::RIGHT_ARROW)
-    {
-        if (GuiManager::instance().charFocusExists() && &GuiManager::instance().charFocus() != this)
-        {
-            // Char focus control often want to use Left and Right arrow, therefore
-            // navigation with these keys is disabled.
-            return false;
-        }
-    }
-
-    // Do we have a control with focus that can respond to the key press?
-    if (e.key() == Device::KeyCode::TAB || e.key() == Device::KeyCode::UP_ARROW || e.key() == Device::KeyCode::DOWN_ARROW
-        || e.key() == Device::KeyCode::LEFT_ARROW || e.key() == Device::KeyCode::RIGHT_ARROW || e.key() == Device::KeyCode::ENTER
-        || e.key() == Device::KeyCode::ESCAPE)
-    {
-        GuiManager& guiManager = GuiManager::instance();
-        const GuiManager::FocusChain& focusChain = guiManager.focusChain();
-
-        GuiDisplayable* pFocusControl = nullptr;
-        GuiDisplayable* pNextFocusControl = nullptr;
-        GuiDisplayable* pPreviousFocusControl = nullptr;
-        GuiDisplayable* pCurrentFocusControl = nullptr;
-        GuiDisplayable* pEscapeFocusControl = nullptr;
-        GuiDisplayable* pDefaultFocusControl = nullptr;
-
-        // Find control with escape focus
-        for (GuiManager::FocusChain::const_iterator escDefIter = focusChain.begin();
-             escDefIter != focusChain.end();
-             ++escDefIter)
-        {
-            if ((*escDefIter)->isEscapeControl() && guiManager.canTakeFocus(*escDefIter))
-            {
-                pEscapeFocusControl = (*escDefIter);
-            }
-            if ((*escDefIter)->isDefaultControl() && guiManager.canTakeFocus(*escDefIter))
-            {
-                pDefaultFocusControl = (*escDefIter);
-            }
-        }
-
-        // Find control with focus
-        for (GuiManager::FocusChain::const_iterator i = focusChain.begin();
-             i != focusChain.end() && !pFocusControl;
-             ++i)
-        {
-            // Store previous focus control for navigation purposes
-            if (pCurrentFocusControl && guiManager.canTakeFocus(pCurrentFocusControl))
-            {
-                pPreviousFocusControl = pCurrentFocusControl;
-            }
-
-            pCurrentFocusControl = *i;
-
-            if (pCurrentFocusControl->isFocusControl())
-            {
-                pFocusControl = *i;
-
-                // Store next and previous focus control for default navigation purposes.
-                // Find next control that is not disabled
-                ++i;
-                while (i != focusChain.end() && !pNextFocusControl)
-                {
-                    if (guiManager.canTakeFocus(*i))
-                    {
-                        pNextFocusControl = (*i);
-                    }
-                    else
-                    {
-                        ++i;
-                    }
-                }
-                // Need to loop back to begining
-                if (! pNextFocusControl)
-                {
-                    for (GuiManager::FocusChain::const_iterator nextIter
-                         = focusChain.begin();
-                         nextIter != focusChain.end() && !pNextFocusControl;
-                         ++nextIter)
-                    {
-                        if (guiManager.canTakeFocus(*nextIter))
-                        {
-                            pNextFocusControl = (*nextIter);
-                        }
-                    }
-                }
-
-                // Haven't got a previous focus control for navigation yet, so iterate through
-                // list of controls and find the last non-disabled control.
-                if (! pPreviousFocusControl)
-                {
-                    for (GuiManager::FocusChain::const_iterator prevIter
-                         = focusChain.begin();
-                         prevIter != focusChain.end();
-                         ++prevIter)
-                    {
-                        if (guiManager.canTakeFocus(*prevIter))
-                        {
-                            pPreviousFocusControl = (*prevIter);
-                        }
-                    }
-                }
-
-                break;
-            }
-        }
-
-        // Escape key pressed?
-        if (e.key() == Device::KeyCode::ESCAPE)
-        {
-            // Do we have a control with escape focus?
-            if (pEscapeFocusControl && guiManager.canTakeFocus(pEscapeFocusControl))
-            {
-                processed = pEscapeFocusControl->executeControl();
-            }
-        }
-        else if (pFocusControl)
-        {
-            ASSERT(pNextFocusControl, "We found a focus control so we should have found a next focus control");
-            ASSERT(pPreviousFocusControl, "We found a focus control so we should have found a previous focus control");
-
-            if (e.key() == Device::KeyCode::ENTER)
-            {
-                // Enter key executes focus control
-                if (guiManager.canTakeFocus(pFocusControl))
-                {
-                    processed = pFocusControl->executeControl();
-                }
-
-                // If the control with focus didn't use the Enter key then give the default key a chance
-                if (!processed && pDefaultFocusControl && guiManager.canTakeFocus(pDefaultFocusControl))
-                {
-                    processed = pDefaultFocusControl->executeControl();
-                }
-            }
-            else // Navigation
-            {
-                processed = true;
-
-                GuiDisplayable::NavKey navKey = GuiDisplayable::NavKey::DOWN_ARROW;
-                switch (e.key())
-                {
-                    case Device::KeyCode::UP_ARROW:
-                        navKey = GuiDisplayable::NavKey::UP_ARROW;
-                        break;
-                    case Device::KeyCode::DOWN_ARROW:
-                        navKey = GuiDisplayable::NavKey::DOWN_ARROW;
-                        break;
-                    case Device::KeyCode::RIGHT_ARROW:
-                        navKey = GuiDisplayable::NavKey::RIGHT_ARROW;
-                        break;
-                    case Device::KeyCode::LEFT_ARROW:
-                        navKey = GuiDisplayable::NavKey::LEFT_ARROW;
-                        break;
-                    case Device::KeyCode::TAB:
-                        if (e.isShiftPressed())
-                        {
-                            navKey = GuiDisplayable::NavKey::TAB_BACKWARD;
-                        }
-                        else
-                        {
-                            navKey = GuiDisplayable::NavKey::TAB_FOWARD;
-                        }
-                        break;
-                        DEFAULT_ASSERT_BAD_CASE(static_cast<int>(e.key()));
-                }
-
-                // Allow current focus control to control the navigation otherwise dropback to
-                // default navigation behaivour
-                GuiDisplayable* pNewFocusControl = nullptr;
-                if (pFocusControl->doHandleNavigationKey(navKey, &pNewFocusControl))
-                {
-                    if (pNewFocusControl)
-                    {
-                        guiManager.setFocus(pNewFocusControl);
-                        MachGuiSoundManager::instance().playSound("gui/sounds/navkey.wav");
-                    }
-                }
-                else
-                {
-                    MachGuiSoundManager::instance().playSound("gui/sounds/navkey.wav");
-
-                    switch (navKey)
-                    {
-                        case GuiDisplayable::NavKey::UP_ARROW:
-                        case GuiDisplayable::NavKey::LEFT_ARROW:
-                        case GuiDisplayable::NavKey::TAB_BACKWARD:
-                            guiManager.setFocus(pPreviousFocusControl);
-                            break;
-                        case GuiDisplayable::NavKey::DOWN_ARROW:
-                        case GuiDisplayable::NavKey::RIGHT_ARROW:
-                        case GuiDisplayable::NavKey::TAB_FOWARD:
-                            guiManager.setFocus(pNextFocusControl);
-                            break;
-                    }
-                }
-            }
-        }
-    }
-
-    // If a drop down list was displayed and keyboard navigation was used then delete the drop down list
-    if (processed)
-    {
-        popups_.dismiss();
-    }
-
-    return processed;
 }
 
 MachGuiDbScenario* MachGuiStartupScreens::workOutWhichScenarioToDefaultTo()

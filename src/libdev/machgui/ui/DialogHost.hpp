@@ -7,7 +7,6 @@
 #include <functional>
 #include <memory>
 
-class GuiDisplayable;
 class GuiRoot;
 class MachGuiMessageBox;
 
@@ -40,11 +39,9 @@ public:
 
 private:
     void show(std::string text, Actions actions, bool cancel, bool yesNo);
-    void suppressMenuFocus(bool suppressed);
 
     GuiRoot& parent_;
     std::unique_ptr<MachGuiMessageBox> dialog_{};
-    GuiDisplayable* savedCharFocus_{};
     Actions actions_{};
     std::size_t generation_{};
 };

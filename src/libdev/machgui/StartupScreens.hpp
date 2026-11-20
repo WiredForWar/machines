@@ -201,7 +201,8 @@ public:
     void ignoreHostLostSystemMessage(bool);
 
 protected:
-    bool doHandleFocusNavigation(const GuiKeyEvent& e);
+    bool doHandleShortcutKeyEvent(const GuiKeyEvent& e) override;
+    void didHandleFocusNavigation() override;
 
     void doDisplay() override;
     void update() override;
