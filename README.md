@@ -68,6 +68,12 @@ flatpak update io.github.wiredforwar.machines
 
 The logs are in `~/.var/app/io.github.wiredforwar.machines/logs`, and the save files are in `~/.var/app/io.github.wiredforwar.machines/savegame`.
 
+# Community translations
+
+Translations are distributed as mods: copy the translation folder into the game's `mods` directory.
+
+- Brazilian Portuguese (pt-BR): [cheeetz/machines-ptbr](https://github.com/cheeetz/machines-ptbr) - UI, mission briefings, objectives and hints
+
 # Development
 
 ## Followed conventions
