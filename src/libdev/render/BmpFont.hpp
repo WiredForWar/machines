@@ -64,6 +64,7 @@ public:
     ~BmpFont();
 
     size_t height() const;
+    size_t glyphHeight() const;
     int ascender() const;
     int descender() const;
     int capHeight() const;

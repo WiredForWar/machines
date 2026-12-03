@@ -525,7 +525,7 @@ void Painter::drawText(
                 {
                     blit(
                         font.fontBitmap(),
-                        Rect(font.charOffset((unsigned char)text[i]), 0, font.charWidth(text[i]) + 1, font.height()),
+                        Rect(font.charOffset((unsigned char)text[i]), 0, font.charWidth(text[i]) + 1, font.glyphHeight()),
                         absPos);
                 }
                 else
@@ -552,7 +552,7 @@ void Painter::drawText(
                     blit(
                         font.fontBitmap(),
                         Rect(
-                            font.charOffset((unsigned char)text[i]), 0, font.charWidth(text[i]) + 1, font.height()),
+                            font.charOffset((unsigned char)text[i]), 0, font.charWidth(text[i]) + 1, font.glyphHeight()),
                         absPos);
 
                     if (font.fontType() == BmpFont::PROPORTIONAL)

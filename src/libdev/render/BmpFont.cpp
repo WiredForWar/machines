@@ -21,12 +21,8 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
     fontPath_ = fontPath;
     coreCount_ = 1;
 
-    // The original art ends in one undisplayable line, whose white pixels mark where
-    // one character stops and the next starts. The upscaled fonts were produced by
-    // scaling that art whole, so the marker line became scale lines of which only the
-    // last carries the markers and the rest are transparent. That was a deliberate
-    // choice: recutting six atlases by hand to keep a single marker line would have
-    // been far more work than accounting for the scale here.
+    // Preserve the scaled line height for layout. Some upscaled glyphs extend
+    // below it into the rows above the atlas's final marker row.
     charHeight_ = fontBmp_.height() - scale;
 
     // The art is scaled whole, so the metrics of the art scale with it. An atlas
@@ -289,6 +285,11 @@ std::ostream& operator<<(std::ostream& o, const BmpFont& t)
 size_t BmpFont::height() const
 {
     return pFontCore_->charHeight_;
+}
+
+size_t BmpFont::glyphHeight() const
+{
+    return fontBitmap().height() - 1;
 }
 
 int BmpFont::ascender() const
