@@ -436,7 +436,7 @@ void MachGuiCorralSingleIconInfo::doDisplay()
         }
 
         // Render the text
-        Gui::Coord textPos(absoluteBoundary().minCorner());
+        Gui::Coord textPos(absoluteBoundary().minCorner() + Gui::Vec(1, 0) * Gui::uiScaleFactor());
         Ren::TextOptions options;
         options.setColor(MachGui::OFFWHITE());
         options.setShadow(1, 1, Gui::BLACK());
