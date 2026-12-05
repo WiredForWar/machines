@@ -94,6 +94,10 @@ struct FontManifest
 // cells to pass over. Two runs may not claim the same character.
 std::optional<FontManifest> parseFontManifest(std::string_view text, std::string* error);
 
+// Parses an atlas-only addition fragment, which has the same atlas map grammar but no
+// name or font-wide metrics and palette.
+std::optional<FontManifest> parseFontManifestFragment(std::string_view text, std::string* error);
+
 // Where to look for the manifest describing an atlas. The character a cell carries is the
 // same whatever size the art was drawn at, so one manifest serves every scale and a scaled
 // atlas is described under its unscaled name.

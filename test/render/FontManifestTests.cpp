@@ -370,6 +370,29 @@ TEST(RenFontManifestTests, AtlasWithoutAFile_MeansTheFontsOwnArt)
     EXPECT_EQ(0u, manifest.glyphs.at(U'A').atlas);
 }
 
+TEST(RenFontManifestTests, AtlasFragment_DoesNotNeedAFontName)
+{
+    std::string error;
+    const std::optional<Ren::FontManifest> fragment = Ren::parseFontManifestFragment(R"({
+        "atlases": [{ "file": "script.png", "map": [{ "list": ["U+0410"] }] }]
+    })", &error);
+
+    ASSERT_TRUE(fragment.has_value()) << error;
+    ASSERT_EQ(fragment->atlases.size(), 1u);
+    EXPECT_EQ(fragment->glyphs.at(U'А').atlas, 0u);
+    EXPECT_EQ(fragment->glyphs.at(U'А').cell, 0u);
+}
+
+TEST(RenFontManifestTests, AtlasFragment_RejectsFontWidePalette)
+{
+    std::string error;
+    EXPECT_FALSE(Ren::parseFontManifestFragment(R"({
+        "palette": { "from": "#FFFFFF" },
+        "atlases": [{ "file": "script.png", "map": [{ "list": ["U+0410"] }] }]
+    })", &error).has_value());
+    EXPECT_EQ("an atlas fragment only describes atlases", error);
+}
+
 TEST(RenFontManifestTests, AtlasPath_TakesTheScaleFromTheFontAskedFor)
 {
     // The font names the scale; every image it draws from is at that same scale.

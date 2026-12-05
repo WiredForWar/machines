@@ -401,7 +401,11 @@ FontInk FontPalette::at(double howFarDown) const
     return stops.back().ink;
 }
 
-std::optional<FontManifest> parseFontManifest(std::string_view text, std::string* error)
+namespace
+{
+
+std::optional<FontManifest> parseFontManifestText(
+    std::string_view text, std::string* error, bool isFragment)
 {
     using namespace FontManifestImpl;
 
@@ -421,12 +425,23 @@ std::optional<FontManifest> parseFontManifest(std::string_view text, std::string
 
     FontManifest manifest;
 
-    if (!document.contains("name") || !document.at("name").is_string())
+    if (isFragment
+        && (document.contains("name") || document.contains("metrics") || document.contains("palette")))
     {
-        reported = "the manifest has no name";
+        reported = "an atlas fragment only describes atlases";
         return {};
     }
-    manifest.name = document.at("name").get<std::string>();
+
+    if (!isFragment)
+    {
+        const auto name = document.find("name");
+        if (name == document.end() || !name->is_string())
+        {
+            reported = "the manifest has no name";
+            return {};
+        }
+        manifest.name = name->get<std::string>();
+    }
 
     if (document.contains("metrics"))
     {
@@ -491,6 +506,18 @@ std::optional<FontManifest> parseFontManifest(std::string_view text, std::string
     }
 
     return manifest;
+}
+
+} // namespace
+
+std::optional<FontManifest> parseFontManifest(std::string_view text, std::string* error)
+{
+    return parseFontManifestText(text, error, false);
+}
+
+std::optional<FontManifest> parseFontManifestFragment(std::string_view text, std::string* error)
+{
+    return parseFontManifestText(text, error, true);
 }
 
 namespace

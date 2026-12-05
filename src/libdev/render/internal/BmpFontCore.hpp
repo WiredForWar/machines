@@ -47,6 +47,10 @@ struct BmpFontCore
     // the manifest could be used; a font falls back to its own single image if not.
     bool readManifest(const SysPathName& fontPath);
 
+    // Adds atlas-only glyph fragments for the named menu font, skipping a fragment that
+    // is malformed or does not fit its art.
+    void readManifestAdditions(const SysPathName& fontPath);
+
     // Puts the font's colour onto art drawn as a shape. An atlas holding nothing but
     // Private Use characters is left as it was drawn: those are the icons, which carry
     // their own colours and are never generated.

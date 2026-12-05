@@ -18,6 +18,8 @@
 
 #include "spdlog/spdlog.h"
 
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -28,7 +30,11 @@ BmpFontCore::BmpFontCore(const SysPathName& fontPath, std::size_t scale, const R
     fontPath_ = fontPath;
     coreCount_ = 1;
 
-    if (!readManifest(fontPath))
+    if (readManifest(fontPath))
+    {
+        readManifestAdditions(fontPath);
+    }
+    else
     {
         // No manifest, or one that does not fit: the font is the single image it was asked
         // for, indexed by the character's own number.
@@ -144,6 +150,126 @@ bool BmpFontCore::readManifest(const SysPathName& fontPath)
     manifest_ = manifest;
 
     return true;
+}
+
+void BmpFontCore::readManifestAdditions(const SysPathName& fontPath)
+{
+    const std::string& path = fontPath.pathname();
+    if (!path.ends_with(".json"))
+        return;
+
+    const std::size_t fontSeparator = path.find_last_of("/\\");
+    const std::string fontName = fontSeparator == std::string::npos
+        ? path
+        : path.substr(fontSeparator + 1);
+    std::string additionsPath = Ren::fontManifestPath(path);
+    additionsPath.replace(additionsPath.size() - 5, 5, ".additions.json");
+
+    for (const std::string& fragmentPath : System::getFileOverrides(additionsPath))
+    {
+        std::ifstream stream(fragmentPath, std::ios::binary);
+        if (!stream)
+        {
+            spdlog::warn("Font additions {} cannot be opened", fragmentPath);
+            continue;
+        }
+
+        const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        std::string error;
+        const std::optional<Ren::FontManifest> fragment = Ren::parseFontManifestFragment(text, &error);
+        if (!fragment.has_value())
+        {
+            spdlog::warn("Font additions {} are not usable: {}", fragmentPath, error);
+            continue;
+        }
+
+        // Every fragment atlas is named, and its scale and directory come from the font
+        // being drawn and the fragment that described it, respectively. Resolving against
+        // the ordinary VFS lookup here would let a later mod shadow another mod's image.
+        const std::size_t separator = fragmentPath.find_last_of("/\\");
+        const std::string directory = separator == std::string::npos
+            ? std::string()
+            : fragmentPath.substr(0, separator + 1);
+        const std::string fragmentFontPath = directory + fontName;
+
+        std::vector<BmpFontCoreAtlas> loaded;
+        loaded.reserve(fragment->atlases.size());
+        bool usable = true;
+        for (const Ren::FontAtlas& described : fragment->atlases)
+        {
+            const std::string& file = described.file;
+            const bool absolute = file.empty() || file.front() == '/' || file.front() == '\\'
+                || (file.size() > 1 && file[1] == ':');
+            bool parentTraversal = false;
+            std::size_t componentStart = 0;
+            while (componentStart <= file.size())
+            {
+                const std::size_t componentEnd = file.find_first_of("/\\", componentStart);
+                const std::string_view component(file.data() + componentStart,
+                    (componentEnd == std::string::npos ? file.size() : componentEnd) - componentStart);
+                if (component == "..")
+                    parentTraversal = true;
+                if (componentEnd == std::string::npos)
+                    break;
+                componentStart = componentEnd + 1;
+            }
+            if (absolute || parentTraversal)
+            {
+                spdlog::warn("Font additions {} has an invalid relative atlas path '{}'; skipping it", fragmentPath, file);
+                usable = false;
+                break;
+            }
+
+            const SysPathName atlasPath(Ren::fontAtlasPath(fragmentFontPath, file));
+            if (!atlasPath.existsAsFile())
+            {
+                spdlog::warn(
+                    "Font additions {} names {}, which is not there",
+                    fragmentPath,
+                    atlasPath.pathname());
+                usable = false;
+                break;
+            }
+
+            if (Ren::readImage(atlasPath.pathname()).isEmpty())
+            {
+                spdlog::warn(
+                    "Font additions {} names unreadable art {}", fragmentPath, atlasPath.pathname());
+                usable = false;
+                break;
+            }
+
+            BmpFontCoreAtlas atlas = loadAtlas(atlasPath);
+            if (atlas.charData.size() != described.cellCount)
+            {
+                spdlog::warn(
+                    "Font additions {} describes {} cells in {}, but the art has {}",
+                    fragmentPath,
+                    described.cellCount,
+                    atlasPath.pathname(),
+                    atlas.charData.size());
+                usable = false;
+                break;
+            }
+
+            loaded.push_back(std::move(atlas));
+        }
+
+        if (!usable)
+            continue;
+
+        const std::size_t firstNewAtlas = atlases_.size();
+        for (BmpFontCoreAtlas& atlas : loaded)
+            atlases_.push_back(std::move(atlas));
+
+        for (const auto& [codepoint, location] : fragment->glyphs)
+        {
+            glyphs_[codepoint] = Ren::GlyphLocation{
+                .atlas = firstNewAtlas + location.atlas,
+                .cell = location.cell,
+            };
+        }
+    }
 }
 
 namespace
